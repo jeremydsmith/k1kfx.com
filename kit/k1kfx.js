@@ -21,11 +21,25 @@
       foxpursuit: { label: "Fox Pursuit", url: "https://hunt.k1kfx.com/foxpursuit/dashboard.html" },
       lookup: { label: "QRZ Lookup", nav: "QRZ", url: "https://k1kfx.com/qrz/" },
       qrz:  { label: "K1KFX on QRZ", url: "https://www.qrz.com/db/K1KFX" },
-      sc:   { label: "Smith Counseling", url: "https://smithcounseling.org/" },
-      mrc:  { label: "Marriage Recovery Course", url: "https://www.marriagerecoverycourse.com/" }
+      // track: true adds UTM tags, so the business sites' Google Analytics can count visitors sent from here
+      sc:   { label: "Smith Counseling", url: "https://smithcounseling.org/", track: true },
+      mrc:  { label: "Marriage Recovery Course", url: "https://www.marriagerecoverycourse.com/", track: true }
     }
   };
   window.K1KFX = K;
+
+  // Adds UTM tags to a tracked link. In Google Analytics a visit then shows as
+  // source "k1kfx.com", medium "referral", campaign "k1kfx", and content = which page and which spot
+  // sent it (for example "pota.k1kfx.com-footer" or "k1kfx.com-card").
+  function href(key, spot) {
+    var l = K.links[key];
+    if (!l.track) return l.url;
+    var host = String(location.hostname || "k1kfx.com").replace(/^www./, "");
+    return l.url + (l.url.indexOf("?") < 0 ? "?" : "&") +
+      "utm_source=k1kfx.com&utm_medium=referral&utm_campaign=k1kfx&utm_content=" +
+      encodeURIComponent(host + "-" + spot);
+  }
+  K.href = href;
 
   function esc(s) {
     return String(s).replace(/[&<>"]/g, function (c) {
@@ -36,7 +50,7 @@
   function a(key, current, inNav) {
     var l = K.links[key], label = (inNav && l.nav) || l.label;
     if (!l.url) return '<span class="todo">' + esc(label) + "</span>";
-    return '<a href="' + esc(l.url) + '"' + (key === current ? ' aria-current="page"' : "") + ">" + esc(label) + "</a>";
+    return '<a href="' + esc(href(key, "footer")) + '"' + (key === current ? ' aria-current="page"' : "") + ">" + esc(label) + "</a>";
   }
   function li(keys, current, inNav) {
     return keys.map(function (k) { return "<li>" + a(k, current, inNav) + "</li>"; }).join("");
@@ -44,8 +58,8 @@
 
   function render() {
     document.querySelectorAll("[data-k1kfx-link]").forEach(function (el) {
-      var l = K.links[el.getAttribute("data-k1kfx-link")];
-      if (l && l.url) el.href = l.url;
+      var key = el.getAttribute("data-k1kfx-link"), l = K.links[key];
+      if (l && l.url) el.href = href(key, el.getAttribute("data-k1kfx-spot") || "card");
     });
 
     document.querySelectorAll("header[data-k1kfx-nav]").forEach(function (el) {
