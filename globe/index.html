@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>K1KFX Globe · every contact, around the world</title>
+<meta name="description" content="A 3D globe of every K1KFX radio contact, with live mode for kids in the field.">
+<meta name="theme-color" content="#04060c">
+<link rel="stylesheet" href="/kit/k1kfx.css">
+<link rel="icon" href="/qrz/icon-32.png">
+<style>
+  :root {
+    --space: #04060c;
+    --glass: rgba(10, 14, 24, 0.74);
+    --glass-2: rgba(18, 24, 38, 0.82);
+    --edge: rgba(255, 255, 255, 0.09);
+    --edge-2: rgba(255, 255, 255, 0.16);
+    --txt: #eef1f7;
+    --dim: #8d97ab;
+    --hot: #ff4a2b;
+    --hot-2: #ff7a5c;
+    color-scheme: dark;
+  }
+  html, body { height: 100%; overflow: hidden; background: var(--space); color: var(--txt); }
+  body { font-size: 15px; line-height: 1.4; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  #globe { position: fixed; inset: 0; }
+  #globe canvas { outline: none; }
+  .mono { font-family: var(--font-mono); }
+  .glass { background: var(--glass); border: 1px solid var(--edge); border-radius: 16px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+
+  /* ── top bar ── */
+  .top { position: fixed; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 12px; padding: 12px 16px; padding-top: max(12px, env(safe-area-inset-top)); pointer-events: none; z-index: 5; }
+  .top > * { pointer-events: auto; }
+  .brand { font-family: var(--font-display); font-size: 20px; letter-spacing: -0.02em; color: var(--txt); text-decoration: none; }
+  .brand b { color: var(--hot); font-weight: normal; }
+  .brand-sub { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.18em; color: var(--dim); text-transform: uppercase; }
+  .spacer { flex: 1; pointer-events: none; }
+  .pill { height: 40px; padding: 0 14px; border-radius: 999px; display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 13px; }
+  .clock { color: #ffd479; }
+  .clock small { color: var(--dim); font-size: 10px; margin-left: 2px; }
+  .live-btn { font-weight: 600; letter-spacing: 0.08em; }
+  .live-btn .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--dim); }
+  .live-btn.on { background: rgba(255, 74, 43, 0.18); border-color: rgba(255, 74, 43, 0.6); color: #fff; box-shadow: 0 0 18px rgba(255, 74, 43, 0.35); }
+  .live-btn.on .dot { background: var(--hot); animation: blink 1.2s infinite; }
+  @keyframes blink { 50% { opacity: 0.25; } }
+  .icon-btn { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 18px; }
+
+  /* ── filter panel ── */
+  .panel { position: fixed; left: 14px; top: 68px; width: 300px; max-height: calc(100% - 84px); overflow: auto; padding: 14px 14px 12px; z-index: 4; scrollbar-width: thin; }
+  .panel-toggle { display: none; }
+  .lbl { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); margin: 2px 0 8px; display: flex; justify-content: space-between; }
+  .lbl button { font-size: 10.5px; color: var(--dim); letter-spacing: 0.1em; }
+  .lbl button:hover { color: var(--txt); }
+  .sec + .sec { margin-top: 14px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    --c: #8d97ab;
+    min-width: 50px; height: 34px; padding: 0 11px; border-radius: 10px;
+    font-family: var(--font-mono); font-size: 12.5px; font-weight: 500; color: var(--dim);
+    background: rgba(255, 255, 255, 0.03); border: 1px solid var(--edge);
+    transition: background .15s, color .15s, box-shadow .15s, border-color .15s, opacity .15s;
+  }
+  .chip.on {
+    color: #fff;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--c) 46%, transparent), color-mix(in srgb, var(--c) 16%, transparent));
+    border-color: color-mix(in srgb, var(--c) 55%, transparent);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 22%, transparent), 0 0 14px color-mix(in srgb, var(--c) 22%, transparent);
+  }
+  .chip.zero:not(.on) { opacity: 0.45; }
+  .chip.zero.on { opacity: 0.7; }
+  .chip .n { opacity: 0.6; font-size: 10.5px; margin-left: 4px; }
+  .seg { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  .seg .chip { min-width: 0; padding: 0 4px; }
+  .seg .chip.on { --c: var(--hot); }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+  .tile { background: rgba(255, 255, 255, 0.035); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 12px 9px; }
+  .tile .v { font-family: var(--font-display); font-size: 22px; letter-spacing: -0.02em; line-height: 1.1; }
+  .tile .k { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); margin-top: 3px; }
+  .tile.wide { grid-column: span 2; }
+  .tile .v small { font-family: var(--font-body); font-size: 12px; color: var(--dim); letter-spacing: 0; margin-left: 4px; }
+  .foot { font-family: var(--font-mono); font-size: 10.5px; color: var(--dim); margin-top: 12px; }
+  .foot a { color: var(--dim); }
+
+  /* ── contact card ── */
+  .card { position: fixed; right: 14px; bottom: 14px; width: 300px; padding: 16px 16px 14px; z-index: 6; }
+  .card .x { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; border-radius: 10px; color: var(--dim); font-size: 18px; }
+  .card .call { font-family: var(--font-display); font-size: 28px; letter-spacing: -0.02em; line-height: 1; }
+  .card .where { color: var(--dim); margin-top: 4px; }
+  .card .big { font-family: var(--font-display); font-size: 22px; margin: 12px 0 2px; }
+  .card .big small { font-family: var(--font-body); font-size: 13px; color: var(--dim); }
+  .card .rows { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 13.5px; margin-top: 10px; }
+  .card .rows span:nth-child(odd) { color: var(--dim); }
+  .card .tag { display: inline-block; font-family: var(--font-mono); font-size: 11px; padding: 2px 8px; border-radius: 6px; margin-right: 4px; background: rgba(255, 255, 255, 0.07); }
+  .card a.qrz { display: inline-block; margin-top: 12px; font-size: 13px; color: var(--dim); }
+  .card .more { margin-top: 10px; font-size: 13px; color: var(--dim); }
+
+  /* ── menu ── */
+  .menu { position: fixed; right: 14px; top: 64px; width: 290px; max-height: calc(100% - 80px); overflow: auto; padding: 8px; z-index: 8; }
+  .menu button, .menu a { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 12px; border-radius: 10px; text-align: left; text-decoration: none; color: var(--txt); font-size: 14.5px; }
+  .menu button:hover, .menu a:hover { background: rgba(255, 255, 255, 0.06); }
+  .menu .val { font-family: var(--font-mono); font-size: 12px; color: var(--dim); }
+  .menu hr { border: 0; border-top: 1px solid var(--edge); margin: 6px 4px; }
+  .menu .head { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); padding: 8px 12px 4px; }
+  .live-list { padding: 0 4px 4px; }
+  .live-list .row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; font-size: 13.5px; }
+  .live-list .row .c { font-family: var(--font-mono); font-weight: 500; }
+  .live-list .row .d { color: var(--dim); flex: 1; font-size: 12.5px; }
+  .live-list .row button { width: auto; padding: 4px 8px; color: var(--dim); }
+  .live-list .none { color: var(--dim); font-size: 13px; padding: 4px 8px 8px; }
+
+  /* ── live bar ── */
+  .livebar { position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; z-index: 5; }
+  .where-btn { height: 56px; padding: 0 18px; border-radius: 18px; font-size: 14.5px; max-width: 42vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .add-btn { height: 64px; padding: 0 30px; border-radius: 20px; background: var(--hot); color: #fff; font-family: var(--font-display); font-size: 22px; letter-spacing: -0.01em; box-shadow: 0 10px 30px rgba(255, 74, 43, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.3); }
+  .add-btn:active { transform: scale(0.97); }
+
+  /* ── sheets (add contact, where am I) ── */
+  .scrim { position: fixed; inset: 0; background: rgba(2, 4, 10, 0.55); z-index: 9; display: grid; place-items: center; padding: 16px; }
+  .sheet { width: min(560px, 100%); max-height: calc(100% - 20px); overflow: auto; padding: 22px; background: var(--glass-2); }
+  .sheet h2 { font-size: 26px; margin: 0 0 14px; }
+  .sheet label.l { display: block; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); margin: 16px 0 8px; }
+  .sheet input[type=text], .sheet select {
+    width: 100%; height: 54px; border-radius: 14px; border: 1px solid var(--edge-2); background: rgba(0, 0, 0, 0.35); color: #fff;
+    padding: 0 16px; font: inherit; font-size: 18px;
+  }
+  .sheet input.call-in { height: 72px; font-family: var(--font-display); font-size: 36px; letter-spacing: 0.02em; text-transform: uppercase; text-align: center; }
+  .sheet input:focus, .sheet select:focus { outline: 2px solid var(--hot); outline-offset: 1px; }
+  .sheet .chips .chip { height: 44px; min-width: 62px; font-size: 14px; }
+  .sheet .actions { display: flex; gap: 10px; margin-top: 22px; }
+  .btn { height: 54px; padding: 0 20px; border-radius: 14px; font-weight: 600; border: 1px solid var(--edge-2); }
+  .btn.go { flex: 1; background: var(--hot); border-color: var(--hot); color: #fff; font-family: var(--font-display); font-weight: normal; font-size: 22px; }
+  .btn.go:disabled { opacity: 0.5; }
+  .msg { margin-top: 12px; min-height: 20px; color: var(--hot-2); font-size: 14px; }
+  .msg.ok { color: var(--dim); }
+  .hint { color: var(--dim); font-size: 13px; margin-top: 6px; }
+
+  /* ── the drama ── */
+  .drama { position: fixed; left: 50%; top: 16%; transform: translateX(-50%); text-align: center; z-index: 7; pointer-events: none; width: min(92vw, 760px); }
+  .drama .who { font-family: var(--font-display); font-size: clamp(28px, 5vw, 46px); letter-spacing: -0.02em; text-shadow: 0 4px 30px rgba(0, 0, 0, 0.9); opacity: 0; transform: translateY(8px); transition: all .4s; }
+  .drama .who small { display: block; font-family: var(--font-body); font-size: clamp(15px, 2.4vw, 20px); color: #c8d0e0; letter-spacing: 0; margin-top: 4px; }
+  .drama .num { font-family: var(--font-display); font-size: clamp(64px, 14vw, 150px); line-height: 0.95; letter-spacing: -0.04em; color: #fff; text-shadow: 0 0 40px rgba(255, 74, 43, 0.65), 0 6px 40px rgba(0, 0, 0, 0.9); margin-top: 8px; opacity: 0; transition: opacity .3s; font-variant-numeric: tabular-nums; }
+  .drama .num small { font-size: 0.32em; letter-spacing: 0; margin-left: 0.18em; color: #ffd2c7; }
+  .drama .cmp { font-size: clamp(16px, 2.6vw, 22px); margin-top: 10px; color: #fff; text-shadow: 0 2px 16px rgba(0, 0, 0, 0.95); opacity: 0; transition: opacity .5s; }
+  .drama .cmp div + div { margin-top: 4px; color: #ffd479; }
+  .drama .badges { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  .badge { font-family: var(--font-display); font-size: clamp(18px, 3vw, 26px); padding: 10px 18px; border-radius: 16px; background: linear-gradient(180deg, #ffcc4d, #ff8a2b); color: #1a0d00; box-shadow: 0 10px 30px rgba(255, 138, 43, 0.5); animation: pop .6s cubic-bezier(.2, 1.6, .4, 1) both; }
+  .badge.blue { background: linear-gradient(180deg, #7ee7ff, #3a8dff); color: #001428; box-shadow: 0 10px 30px rgba(58, 141, 255, 0.5); }
+  .badge.green { background: linear-gradient(180deg, #a6f7a1, #2fbf6a); color: #002a10; box-shadow: 0 10px 30px rgba(47, 191, 106, 0.5); }
+  @keyframes pop { from { transform: scale(0.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .drama.show .who, .drama.show .num { opacity: 1; transform: none; }
+  .drama.show .cmp.in { opacity: 1; }
+  .confetti { position: fixed; top: -20px; width: 10px; height: 16px; z-index: 7; pointer-events: none; border-radius: 2px; animation: fall linear forwards; }
+  @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+  .dismiss { position: fixed; inset: 0; z-index: 6; }
+
+  .empty { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 14px 20px; color: var(--dim); z-index: 3; pointer-events: none; text-align: center; }
+  .toast { position: fixed; left: 50%; top: 72px; transform: translateX(-50%); padding: 10px 16px; z-index: 10; font-size: 14px; }
+  [hidden] { display: none !important; }
+
+  /* tooltip from globe.gl */
+  .scene-tooltip, .float-tooltip-kap { font-family: var(--font-body) !important; }
+  .tip { background: rgba(8, 12, 22, 0.92); border: 1px solid var(--edge-2); border-radius: 10px; padding: 7px 10px; font-size: 13px; line-height: 1.35; }
+  .tip b { font-family: var(--font-mono); font-size: 14px; }
+  .tip span { color: var(--dim); }
+
+  @media (max-width: 820px) {
+    .brand-sub, .clock { display: none; }
+    .panel { top: 64px; width: auto; right: 14px; padding: 0; max-height: calc(100% - 170px); }
+    .panel-toggle { display: flex; width: 100%; justify-content: space-between; align-items: center; padding: 12px 14px; font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); }
+    .panel-body { padding: 0 14px 12px; }
+    .panel.closed .panel-body { display: none; }
+    .card { left: 14px; right: 14px; width: auto; bottom: 96px; }
+  }
+  @media (min-width: 821px) { .panel-body { display: block !important; } }
+</style>
+</head>
+<body>
+<div id="globe"></div>
+
+<header class="top">
+  <div>
+    <a class="brand" href="/">K1KFX <b>Globe</b></a>
+    <div class="brand-sub">Every contact · around the world</div>
+  </div>
+  <div class="spacer"></div>
+  <button class="pill glass live-btn" id="liveBtn" aria-pressed="false"><span class="dot"></span>LIVE</button>
+  <div class="pill glass clock mono" id="clock">--:--:--<small>UTC</small></div>
+  <button class="icon-btn glass" id="menuBtn" aria-label="Menu" aria-expanded="false">☰</button>
+</header>
+
+<aside class="panel glass" id="panel">
+  <button class="panel-toggle" id="panelToggle"><span>Filters</span><span id="panelSummary"></span></button>
+  <div class="panel-body">
+    <div class="sec"><div class="lbl"><span>Bands</span><button data-all="bands">all</button></div><div class="chips" id="bands"></div></div>
+    <div class="sec"><div class="lbl"><span>Modes</span><button data-all="modes">all</button></div><div class="chips" id="modes"></div></div>
+    <div class="sec"><div class="lbl"><span>Where</span></div><div class="chips" id="regions"></div></div>
+    <div class="sec"><div class="lbl"><span>When</span></div><div class="seg" id="times"></div></div>
+    <div class="stats" id="stats"></div>
+    <div class="foot" id="foot"></div>
+  </div>
+</aside>
+
+<div class="card glass" id="card" hidden></div>
+<div class="empty glass" id="empty" hidden></div>
+<div class="toast glass" id="toast" hidden></div>
+
+<nav class="menu glass" id="menu" hidden></nav>
+
+<div class="livebar" id="livebar" hidden>
+  <button class="where-btn glass" id="whereBtn">📍 Where are you?</button>
+  <button class="add-btn" id="addBtn">+ Contact</button>
+</div>
+
+<div class="scrim" id="addScrim" hidden>
+  <form class="sheet glass" id="addForm" autocomplete="off">
+    <h2>Who did we talk to?</h2>
+    <input class="call-in" id="callIn" type="text" placeholder="CALLSIGN" autocapitalize="characters" spellcheck="false" inputmode="text" aria-label="Callsign">
+    <label class="l">Band</label>
+    <div class="chips" id="addBands"></div>
+    <label class="l">Mode</label>
+    <div class="chips" id="addModes"></div>
+    <label class="l" for="stateIn">Their state or province <span style="text-transform:none;letter-spacing:0">(if you know it)</span></label>
+    <select id="stateIn"><option value="">Don't know</option></select>
+    <div class="msg" id="addMsg"></div>
+    <div class="actions">
+      <button type="button" class="btn" id="addCancel">Cancel</button>
+      <button type="submit" class="btn go" id="addGo">Send it! 🚀</button>
+    </div>
+  </form>
+</div>
+
+<div class="scrim" id="whereScrim" hidden>
+  <form class="sheet glass" id="whereForm" autocomplete="off">
+    <h2>Where are you?</h2>
+    <button type="button" class="btn go" id="gpsBtn" style="width:100%">📍 Use this device's GPS</button>
+    <label class="l" for="whereIn">Or type a grid square or park</label>
+    <input type="text" id="whereIn" placeholder="EN10 or US-13629" autocapitalize="characters" spellcheck="false">
+    <div class="msg ok" id="whereMsg"></div>
+    <div class="actions">
+      <button type="button" class="btn" id="whereCancel">Cancel</button>
+      <button type="submit" class="btn" style="flex:1">Set location</button>
+    </div>
+  </form>
+</div>
+
+<div class="drama" id="drama" hidden>
+  <div class="who" id="dWho"></div>
+  <div class="num" id="dNum"></div>
+  <div class="cmp" id="dCmp"></div>
+  <div class="badges" id="dBadges"></div>
+</div>
+<div class="dismiss" id="dismiss" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/globe.gl@2/dist/globe.gl.min.js"></script>
+<script src="geo.js"></script>
+<script src="qrz.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

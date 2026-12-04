@@ -1,0 +1,689 @@
+/* K1KFX Globe — every contact on a spinning 3D globe, plus live mode for the kids. */
+(function () {
+  "use strict";
+  var G = window.K1Geo;
+  var $ = function (s) { return document.querySelector(s); };
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+
+  // ── colours (band palette after IU2VWK's WK Reporter) ──
+  var BAND_ORDER = ["160m", "80m", "60m", "40m", "30m", "20m", "17m", "15m", "12m", "10m", "6m", "2m", "70cm"];
+  var BAND_COLOR = {
+    "160m": "#8b7bff", "80m": "#5f86ff", "60m": "#2fa3e6", "40m": "#22c7b8", "30m": "#35cf8d", "20m": "#e3b62e",
+    "17m": "#e8913a", "15m": "#f0566a", "12m": "#e95aa8", "10m": "#b26bff", "6m": "#9fb4d6", "2m": "#c9d2e3", "70cm": "#e6eaf2"
+  };
+  var MODE_BASE = ["FT8", "FT4", "SSB", "CW"];
+  var MODE_COLOR = { FT8: "#22c7b8", FT4: "#5f86ff", SSB: "#f0566a", CW: "#e3b62e", FM: "#b26bff" };
+  var HOT = "#ff4a2b";
+  function bandColor(b) { return BAND_COLOR[b] || "#9aa3b5"; }
+  function rgba(hex, a) {
+    var n = parseInt(hex.slice(1), 16);
+    return "rgba(" + (n >> 16) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")";
+  }
+
+  // ── saved settings ──
+  var PREF_KEY = "k1kfxGlobePrefs", LIVE_KEY = "k1kfxGlobeLive";
+  function load(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
+  function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  var prefs = Object.assign({ bandsOff: [], modesOff: [], usa: true, dx: true, time: "all", units: "mi", sound: true, showLog: true, lastBand: "20m", lastMode: "SSB" }, load(PREF_KEY, {}));
+  var live = Object.assign({ on: false, me: null, qsos: [] }, load(LIVE_KEY, {}));
+  function savePrefs() { save(PREF_KEY, prefs); }
+  function saveLive() { save(LIVE_KEY, live); }
+
+  var hist = [];         // published log
+  var meta = null;       // qsos.json header
+  var shown = [];        // after filters
+
+  // ── the globe ──
+  var el = $("#globe");
+  var world;
+  try { world = Globe({ animateIn: true })(el); } catch (e) { world = new Globe(el, { animateIn: true }); }
+  var IMG = "https://cdn.jsdelivr.net/npm/three-globe@2/example/img/";
+  world
+    .globeImageUrl(IMG + "earth-night.jpg")
+    .bumpImageUrl(IMG + "earth-topology.png")
+    .backgroundImageUrl(IMG + "night-sky.png")
+    .showAtmosphere(true).atmosphereColor("#4f8dff").atmosphereAltitude(0.2)
+    .width(window.innerWidth).height(window.innerHeight)
+    .pointOfView({ lat: 28, lng: -55, altitude: window.innerWidth < 820 ? 3.1 : 2.4 }, 0);
+  try {
+    var mat = world.globeMaterial();
+    mat.emissive && mat.emissive.setHex(0x0b1d3a);
+    mat.emissiveIntensity = 0.9;
+    mat.shininess = 6;
+  } catch (e) {}
+  try { world.renderer().setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); } catch (e) {}
+
+  // points = contact stations
+  world
+    .pointsData([])
+    .pointLat("lat").pointLng("lng")
+    .pointColor("color")
+    .pointAltitude(function (d) { return d.live ? 0.02 : 0.006; })
+    .pointRadius(function (d) { return d.live ? 0.42 : 0.26; })
+    .pointResolution(10)
+    .pointsMerge(false)
+    .pointsTransitionDuration(400)
+    .pointLabel(function (d) {
+      var q = d.q;
+      return '<div class="tip"><b>' + esc(q.c) + "</b> " + (q.live ? "· live" : "") + "<br><span>" + esc(placeName(q)) + "</span><br>" +
+        esc(q.b) + " · " + esc(q.m) + " · " + esc(fmtDist(q.km)) + "</div>";
+    })
+    .onPointClick(function (d) { showCard(d.q); })
+    .onGlobeClick(function () { hideCard(); });
+
+  // arcs = the signals
+  world
+    .arcsData([])
+    .arcStartLat("sLat").arcStartLng("sLng").arcEndLat("eLat").arcEndLng("eLng")
+    .arcColor("color")
+    .arcStroke(function (d) { return d.stroke == null ? null : d.stroke; })
+    .arcDashLength("dl").arcDashGap("dg").arcDashInitialGap("di").arcDashAnimateTime("at")
+    .arcAltitudeAutoScale(0.42)
+    .arcsTransitionDuration(900);
+
+  // rings = where we operated from (and live pings)
+  world
+    .ringsData([])
+    .ringLat("lat").ringLng("lng")
+    .ringColor(function (d) { return function (t) { return rgba(d.color, Math.max(0, 1 - t) * (d.a || 0.9)); }; })
+    .ringMaxRadius("r").ringPropagationSpeed("speed").ringRepeatPeriod("period");
+
+  var controls = world.controls();
+  controls.autoRotate = true;
+  controls.autoRotateSpeed = 0.32;
+  controls.enableDamping = true;
+  var idleTimer = null;
+  controls.addEventListener("start", function () { controls.autoRotate = false; clearTimeout(idleTimer); });
+  controls.addEventListener("end", function () { clearTimeout(idleTimer); idleTimer = setTimeout(function () { if (!busy) controls.autoRotate = true; }, 25000); });
+  window.addEventListener("resize", function () { world.width(window.innerWidth).height(window.innerHeight); });
+
+  // ── data ──
+  function loadLog() {
+    return fetch("../logs/qsos.json?ts=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (j) { meta = j; hist = (j.qsos || []).filter(function (q) { return q.la != null && q.q !== "none"; }); })
+      .catch(function () { meta = null; hist = []; });
+  }
+
+  // ── filters ──
+  var TIMES = [["today", "Today"], ["week", "Week"], ["month", "Month"], ["year", "Year"], ["all", "All"]];
+  function since(t) {
+    var now = new Date();
+    if (t === "today") { var d = new Date(now); d.setHours(0, 0, 0, 0); return d.getTime(); }
+    if (t === "week") return now.getTime() - 7 * 864e5;
+    if (t === "month") return now.getTime() - 30 * 864e5;
+    if (t === "year") return now.getTime() - 365 * 864e5;
+    return 0;
+  }
+  function pool() {
+    var list = prefs.showLog || !live.on ? hist.slice() : [];
+    if (live.on || live.qsos.length) list = list.concat(live.qsos);
+    return list;
+  }
+  function passes(q, ignore) {
+    if (ignore !== "band" && prefs.bandsOff.indexOf(q.b) >= 0) return false;
+    if (ignore !== "mode" && prefs.modesOff.indexOf(q.m) >= 0) return false;
+    if (q.usa ? !prefs.usa : !prefs.dx) return false;
+    if (Date.parse(q.t) < since(prefs.time)) return false;
+    return true;
+  }
+
+  function chip(label, color, on, count, attrs) {
+    return '<button class="chip' + (on ? " on" : "") + (count === 0 ? " zero" : "") + '" style="--c:' + color + '" ' + (attrs || "") + ">" +
+      esc(label) + (count ? '<span class="n">' + count + "</span>" : "") + "</button>";
+  }
+  function counts(field, ignore) {
+    var c = {};
+    pool().forEach(function (q) { if (passes(q, ignore)) c[q[field]] = (c[q[field]] || 0) + 1; });
+    return c;
+  }
+  function bandList() {
+    var seen = {};
+    pool().forEach(function (q) { seen[q.b] = 1; });
+    var list = BAND_ORDER.filter(function (b) { return BAND_ORDER.indexOf(b) <= 10 || seen[b]; });
+    Object.keys(seen).forEach(function (b) { if (list.indexOf(b) < 0 && b) list.push(b); });
+    return list;
+  }
+  function modeList() {
+    var list = MODE_BASE.slice();
+    pool().forEach(function (q) { if (q.m && list.indexOf(q.m) < 0) list.push(q.m); });
+    return list;
+  }
+  function drawFilters() {
+    var bc = counts("b", "band"), mc = counts("m", "mode");
+    $("#bands").innerHTML = bandList().map(function (b) {
+      return chip(b, bandColor(b), prefs.bandsOff.indexOf(b) < 0, bc[b] || 0, 'data-band="' + b + '"');
+    }).join("");
+    $("#modes").innerHTML = modeList().map(function (m) {
+      return chip(m, MODE_COLOR[m] || "#9aa3b5", prefs.modesOff.indexOf(m) < 0, mc[m] || 0, 'data-mode="' + m + '"');
+    }).join("");
+    $("#regions").innerHTML = chip("USA", "#5f86ff", prefs.usa, 0, 'data-region="usa"') + chip("DX", "#f0566a", prefs.dx, 0, 'data-region="dx"');
+    $("#regions").querySelectorAll(".chip").forEach(function (c) { c.classList.remove("zero"); });
+    $("#times").innerHTML = TIMES.map(function (t) { return chip(t[1], HOT, prefs.time === t[0], 0, 'data-time="' + t[0] + '"'); }).join("");
+    $("#times").querySelectorAll(".chip").forEach(function (c) { c.classList.remove("zero"); });
+    var off = prefs.bandsOff.length + prefs.modesOff.length + (prefs.usa ? 0 : 1) + (prefs.dx ? 0 : 1);
+    $("#panelSummary").textContent = (TIMES.filter(function (t) { return t[0] === prefs.time; })[0] || [0, ""])[1] + (off ? " · filtered" : "") + " ▾";
+  }
+  var tapTimes = {};
+  $("#panel").addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.all) {
+      var key = b.dataset.all === "bands" ? "bandsOff" : "modesOff";
+      prefs[key] = prefs[key].length ? [] : (b.dataset.all === "bands" ? bandList() : modeList());
+    } else if (b.dataset.band || b.dataset.mode) {
+      var k2 = b.dataset.band ? "bandsOff" : "modesOff", v = b.dataset.band || b.dataset.mode;
+      var all = b.dataset.band ? bandList() : modeList();
+      var now = Date.now(), dbl = tapTimes[v] && now - tapTimes[v] < 350;
+      tapTimes[v] = now;
+      if (dbl) prefs[k2] = all.filter(function (x) { return x !== v; }); // double-tap: only this one
+      else {
+        var i = prefs[k2].indexOf(v);
+        if (i >= 0) prefs[k2].splice(i, 1); else prefs[k2].push(v);
+      }
+    } else if (b.dataset.region) {
+      prefs[b.dataset.region] = !prefs[b.dataset.region];
+      if (!prefs.usa && !prefs.dx) prefs[b.dataset.region === "usa" ? "dx" : "usa"] = true;
+    } else if (b.dataset.time) {
+      prefs.time = b.dataset.time;
+    } else if (b.id === "panelToggle") {
+      $("#panel").classList.toggle("closed");
+      return;
+    } else return;
+    savePrefs();
+    render();
+  });
+
+  // ── stats ──
+  function fmtDist(km) {
+    if (km == null) return "?";
+    return prefs.units === "km" ? Math.round(km).toLocaleString() + " km" : Math.round(km / G.KM_PER_MI).toLocaleString() + " mi";
+  }
+  function distNum(km) { return prefs.units === "km" ? km : km / G.KM_PER_MI; }
+  function drawStats() {
+    var countries = {}, states = {}, parks = {}, bands = {}, far = null;
+    shown.forEach(function (q) {
+      if (q.co) countries[q.co] = 1;
+      if (q.usa && q.st && G.STATES[q.st] && !G.CA_PROV[q.st]) states[q.st] = 1;
+      if (q.p) parks[q.p] = 1;
+      bands[q.b] = (bands[q.b] || 0) + 1;
+      if (q.km != null && (!far || q.km > far.km)) far = q;
+    });
+    var busiest = Object.keys(bands).sort(function (a, b) { return bands[b] - bands[a]; })[0];
+    function tile(v, k, wide) { return '<div class="tile' + (wide ? " wide" : "") + '"><div class="v">' + v + '</div><div class="k">' + k + "</div></div>"; }
+    $("#stats").innerHTML =
+      tile(shown.length.toLocaleString(), "Contacts") +
+      tile(Object.keys(countries).length, "Countries") +
+      tile(Object.keys(states).length, "US states") +
+      tile(Object.keys(parks).length, "Parks") +
+      tile(busiest ? '<span style="color:' + bandColor(busiest) + '">' + busiest + "</span>" : "–", "Busiest band") +
+      tile(far ? Math.round(distNum(far.km)).toLocaleString() + "<small>" + prefs.units + "</small>" : "–", "Farthest") +
+      (far ? tile(esc(far.c) + "<small>" + esc(far.co || "") + "</small>", "Farthest contact", true) : "");
+    var upd = meta && meta.updated ? new Date(meta.updated) : null;
+    $("#foot").innerHTML = (upd ? "Log updated " + upd.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "No log uploaded yet") +
+      (live.qsos.length ? " · " + live.qsos.length + " live on this device" : "") +
+      ' · <a href="https://iu2vwk.com/wkreporter/" target="_blank" rel="noopener">style after WK Reporter</a>';
+  }
+
+  // ── draw the globe layers ──
+  var ANIMATED_MAX = 220;
+  var dramaArcs = [], dramaRings = [];
+  function render() {
+    shown = pool().filter(function (q) { return passes(q); });
+    drawFilters();
+    drawStats();
+    var pts = shown.map(function (q) {
+      return { lat: q.la, lng: q.lo, color: q.live ? "#ffffff" : bandColor(q.b), q: q, live: !!q.live };
+    });
+    // Live dots get a coloured ring so they stand out.
+    var arcs = [];
+    var recent = shown.filter(function (q) { return q.ml; }).slice().sort(function (a, b) { return a.t < b.t ? 1 : -1; });
+    recent.forEach(function (q, i) {
+      var c = bandColor(q.b), base = { sLat: q.ml[0], sLng: q.ml[1], eLat: q.la, eLng: q.lo, q: q };
+      arcs.push(Object.assign({}, base, { color: rgba(c, q.live ? 0.5 : 0.17), dl: 1, dg: 0, di: 0, at: 0 }));
+      if (i < ANIMATED_MAX) {
+        var speed = 2600 + Math.min(4000, (q.km || 2000) * 0.25);
+        arcs.push(Object.assign({}, base, { color: [rgba(c, 0.15), rgba(c, 0.95)], dl: 0.22, dg: 1.6, di: Math.random() * 1.8, at: speed }));
+        arcs.push({ sLat: q.la, sLng: q.lo, eLat: q.ml[0], eLng: q.ml[1], q: q, color: [rgba(c, 0.15), rgba(c, 0.75)], dl: 0.14, dg: 2.2, di: Math.random() * 2.3, at: speed * 1.1 });
+      }
+    });
+    world.pointsData(pts).arcsData(arcs.concat(dramaArcs));
+    drawRings();
+    var emp = $("#empty");
+    if (!pool().length) { emp.hidden = false; emp.innerHTML = live.on ? "Tap <b>+ Contact</b> when you make a contact!" : "No contacts yet."; }
+    else if (!shown.length) { emp.hidden = false; emp.textContent = "No contacts match these filters."; }
+    else emp.hidden = true;
+  }
+  function drawRings() {
+    var seen = {}, rings = [];
+    shown.forEach(function (q) {
+      if (!q.ml) return;
+      var k = q.ml[0] + "," + q.ml[1];
+      if (seen[k]) return;
+      seen[k] = 1;
+      rings.push({ lat: q.ml[0], lng: q.ml[1], color: HOT, r: 2.2, speed: 1.6, period: 1600, a: 0.8 });
+    });
+    if (live.on && live.me) rings.push({ lat: live.me.lat, lng: live.me.lon, color: "#ffffff", r: 3, speed: 2.2, period: 1100, a: 0.9 });
+    world.ringsData(rings.slice(0, 60).concat(dramaRings));
+  }
+
+  // ── contact card ──
+  function placeName(q) {
+    var s = q.st && G.STATES[q.st] && (q.usa || q.d === 1) ? G.STATES[q.st][2] : "";
+    return [s, q.co].filter(Boolean).join(", ") || "Unknown place";
+  }
+  function showCard(q) {
+    var d = new Date(q.t);
+    var rough = q.q === "state" ? "Shown in the middle of the state" : (q.q === "dxcc" || q.q === "prefix") ? "Shown in the middle of the country" : "";
+    var rows = [
+      ["When", d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) + " · " + q.t.slice(11, 16) + " UTC"],
+      ["Band", '<span class="tag" style="background:' + rgba(bandColor(q.b), 0.3) + '">' + esc(q.b) + '</span><span class="tag">' + esc(q.m) + "</span>"]
+    ];
+    if (q.rs || q.rr) rows.push(["Signals", "sent " + esc(q.rs || "–") + " · got " + esc(q.rr || "–")]);
+    if (q.p) rows.push(["From park", esc(q.p)]);
+    else if (q.mg) rows.push(["From", esc(q.mg)]);
+    if (q.g) rows.push(["Their grid", esc(q.g)]);
+    var card = $("#card");
+    card.innerHTML = '<button class="x" aria-label="Close">×</button>' +
+      '<div class="call">' + esc(q.c) + "</div>" +
+      '<div class="where">' + esc(placeName(q)) + (q.live ? " · live" : "") + "</div>" +
+      '<div class="big">' + esc(fmtDist(q.km)) + " <small>away" + (q.km != null ? " · " + esc(prefs.units === "km" ? Math.round(q.km / G.KM_PER_MI).toLocaleString() + " mi" : Math.round(q.km).toLocaleString() + " km") : "") + "</small></div>" +
+      '<div class="rows">' + rows.map(function (r) { return "<span>" + r[0] + "</span><span>" + r[1] + "</span>"; }).join("") + "</div>" +
+      (rough ? '<div class="more">' + rough + "</div>" : "") +
+      '<a class="qrz" href="https://www.qrz.com/db/' + encodeURIComponent(G.baseCall(q.c)) + '" target="_blank" rel="noopener">Look up on QRZ ↗</a>';
+    card.hidden = false;
+    card.querySelector(".x").onclick = hideCard;
+  }
+  function hideCard() { $("#card").hidden = true; }
+
+  // ── clock ──
+  function tick() {
+    var d = new Date();
+    $("#clock").innerHTML = d.toISOString().slice(11, 19) + "<small>UTC</small>";
+  }
+  setInterval(tick, 1000); tick();
+
+  // ── menu ──
+  function drawMenu() {
+    var lq = live.qsos.slice().reverse();
+    $("#menu").innerHTML =
+      '<button data-act="live">Live mode <span class="val">' + (live.on ? "ON" : "off") + "</span></button>" +
+      (live.on ? '<button data-act="showlog">Show my logbook too <span class="val">' + (prefs.showLog ? "yes" : "no") + "</span></button>" : "") +
+      '<button data-act="sound">Sounds <span class="val">' + (prefs.sound ? "on" : "off") + "</span></button>" +
+      '<button data-act="units">Distance in <span class="val">' + (prefs.units === "km" ? "km" : "miles") + "</span></button>" +
+      '<button data-act="home">Spin to where we are</button>' +
+      "<hr><div class=\"head\">Live contacts on this device</div>" +
+      '<div class="live-list">' + (lq.length ? lq.map(function (q) {
+        return '<div class="row"><span class="c">' + esc(q.c) + '</span><span class="d">' + esc(q.b) + " · " + esc(fmtDist(q.km)) + '</span><button data-del="' + esc(q.id) + '" aria-label="Remove ' + esc(q.c) + '">✕</button></div>';
+      }).join("") : '<div class="none">None yet. Turn on Live mode and tap + Contact.</div>') + "</div>" +
+      (lq.length ? '<button data-act="clearlive">Clear live contacts <span class="val">' + lq.length + "</span></button>" : "") +
+      "<hr>" +
+      '<a href="../logs/">Upload logs <span class="val">K1KFX only</span></a>' +
+      '<a href="/">k1kfx.com</a>';
+  }
+  function toggleMenu(open) {
+    var m = $("#menu");
+    if (open == null) open = m.hidden;
+    if (open) drawMenu();
+    m.hidden = !open;
+    $("#menuBtn").setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  $("#menuBtn").addEventListener("click", function (e) { e.stopPropagation(); toggleMenu(); });
+  document.addEventListener("click", function (e) { if (!$("#menu").hidden && !e.target.closest("#menu") && !e.target.closest("#menuBtn")) toggleMenu(false); });
+  $("#menu").addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b) return;
+    var act = b.dataset.act;
+    if (b.dataset.del) {
+      if (!confirm("Remove this live contact?")) return;
+      live.qsos = live.qsos.filter(function (q) { return q.id !== b.dataset.del; });
+      saveLive(); render(); drawMenu(); return;
+    }
+    if (act === "live") setLive(!live.on);
+    else if (act === "showlog") { prefs.showLog = !prefs.showLog; savePrefs(); render(); }
+    else if (act === "sound") { prefs.sound = !prefs.sound; savePrefs(); if (prefs.sound) ding(); }
+    else if (act === "units") { prefs.units = prefs.units === "km" ? "mi" : "km"; savePrefs(); render(); }
+    else if (act === "home") { toggleMenu(false); flyHome(); return; }
+    else if (act === "clearlive") {
+      if (!confirm("Remove all " + live.qsos.length + " live contacts from this device? Your uploaded log is not affected.")) return;
+      live.qsos = []; saveLive(); render();
+    }
+    drawMenu();
+  });
+  function flyHome() {
+    var p = live.on && live.me ? [live.me.lat, live.me.lon] : (shown[shown.length - 1] || hist[hist.length - 1] || {}).ml;
+    if (p) world.pointOfView({ lat: p[0] - 4, lng: p[1] + 25, altitude: 2.2 }, 1500);
+  }
+
+  // ── live mode ──
+  function setLive(on) {
+    live.on = on; saveLive();
+    $("#liveBtn").classList.toggle("on", on);
+    $("#liveBtn").setAttribute("aria-pressed", on ? "true" : "false");
+    $("#livebar").hidden = !on;
+    drawWhere();
+    if (on) {
+      if (!live.me || Date.now() - (live.me.at || 0) > 6 * 3600e3) useGps(true);
+      else flyHome();
+      if (window.innerWidth < 820) $("#panel").classList.add("closed");
+    }
+    render();
+  }
+  $("#liveBtn").addEventListener("click", function () { setLive(!live.on); });
+
+  function drawWhere() {
+    $("#whereBtn").textContent = live.me ? "📍 " + live.me.label : "📍 Where are you?";
+  }
+  function setMe(lat, lon, label) {
+    live.me = { lat: Math.round(lat * 1000) / 1000, lon: Math.round(lon * 1000) / 1000, grid: G.latLonToGrid(lat, lon, 6), label: label, at: Date.now() };
+    saveLive(); drawWhere(); render();
+    world.pointOfView({ lat: lat - 4, lng: lon + 25, altitude: 2.2 }, 1500);
+  }
+  function useGps(quiet) {
+    var msg = $("#whereMsg");
+    if (!navigator.geolocation) { if (!quiet) msg.textContent = "This device can't share its location. Type a grid or park instead."; else openWhere(); return; }
+    msg.textContent = "Asking the GPS…";
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      var la = pos.coords.latitude, lo = pos.coords.longitude;
+      setMe(la, lo, G.latLonToGrid(la, lo, 6) + " · GPS");
+      msg.textContent = "";
+      closeWhere();
+    }, function () {
+      msg.textContent = "Couldn't get GPS. Type a grid square or park number.";
+      if (quiet) openWhere();
+    }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 10 * 60e3 });
+  }
+  function openWhere() { $("#whereScrim").hidden = false; $("#whereIn").value = ""; }
+  function closeWhere() { $("#whereScrim").hidden = true; }
+  $("#whereBtn").addEventListener("click", function () { $("#whereMsg").textContent = ""; openWhere(); });
+  $("#whereCancel").addEventListener("click", closeWhere);
+  $("#gpsBtn").addEventListener("click", function () { useGps(false); });
+  $("#whereForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var v = $("#whereIn").value.trim().toUpperCase(), msg = $("#whereMsg");
+    var ll = G.gridToLatLon(v);
+    if (ll && /^[A-R]{2}\d{2}([A-X]{2})?$/.test(v)) { setMe(ll[0], ll[1], v); closeWhere(); return; }
+    if (/^[A-Z0-9]{1,4}-\d{4,5}$/.test(v)) {
+      msg.textContent = "Looking up " + v + "…";
+      parkLocation(v).then(function (p) {
+        if (!p) { msg.textContent = "Couldn't find park " + v + "."; return; }
+        setMe(p.lat, p.lon, v + (p.name ? " · " + p.name : ""));
+        closeWhere();
+      }, function () { msg.textContent = "Couldn't reach the POTA site. Try a grid square instead."; });
+      return;
+    }
+    msg.textContent = "Type a grid like EN10 or a park like US-13629.";
+  });
+  function timeoutFetch(url, ms) {
+    var ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, ms || 6000);
+    return fetch(url, { signal: ctl.signal, credentials: "omit", referrerPolicy: "no-referrer" }).finally(function () { clearTimeout(t); });
+  }
+  function parkLocation(ref) {
+    return timeoutFetch("https://api.pota.app/park/" + encodeURIComponent(ref), 8000).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || j.latitude == null) return null;
+      return { lat: +j.latitude, lon: +j.longitude, name: j.name || "" };
+    });
+  }
+
+  // ── add a contact ──
+  var ADD_BANDS = ["160m", "80m", "60m", "40m", "30m", "20m", "17m", "15m", "12m", "10m", "6m", "2m"];
+  var ADD_MODES = ["SSB", "FT8", "FT4", "CW", "FM"];
+  var addBand = prefs.lastBand, addMode = prefs.lastMode;
+  function drawAddChips() {
+    $("#addBands").innerHTML = ADD_BANDS.map(function (b) { return chip(b, bandColor(b), b === addBand, 0, 'data-b="' + b + '" type="button"'); }).join("");
+    $("#addModes").innerHTML = ADD_MODES.map(function (m) { return chip(m, MODE_COLOR[m] || "#9aa3b5", m === addMode, 0, 'data-m="' + m + '" type="button"'); }).join("");
+    document.querySelectorAll("#addBands .chip, #addModes .chip").forEach(function (c) { c.classList.remove("zero"); });
+  }
+  (function fillStates() {
+    var us = [], ca = [];
+    Object.keys(G.STATES).forEach(function (k) { (G.CA_PROV[k] ? ca : us).push([k, G.STATES[k][2]]); });
+    function opts(list) { return list.sort(function (a, b) { return a[1] < b[1] ? -1 : 1; }).map(function (s) { return '<option value="' + s[0] + '">' + esc(s[1]) + "</option>"; }).join(""); }
+    $("#stateIn").insertAdjacentHTML("beforeend", '<optgroup label="United States">' + opts(us) + '</optgroup><optgroup label="Canada">' + opts(ca) + "</optgroup>");
+  })();
+  $("#addBands").addEventListener("click", function (e) { var b = e.target.closest("[data-b]"); if (b) { addBand = b.dataset.b; drawAddChips(); } });
+  $("#addModes").addEventListener("click", function (e) { var b = e.target.closest("[data-m]"); if (b) { addMode = b.dataset.m; drawAddChips(); } });
+  $("#addBtn").addEventListener("click", function () {
+    if (!live.me) { openWhere(); $("#whereMsg").textContent = "First, where are you?"; return; }
+    drawAddChips();
+    $("#callIn").value = ""; $("#stateIn").value = ""; $("#addMsg").textContent = "";
+    $("#addGo").disabled = false;
+    $("#addScrim").hidden = false;
+    setTimeout(function () { $("#callIn").focus(); }, 50);
+  });
+  $("#addCancel").addEventListener("click", function () { $("#addScrim").hidden = true; });
+  $("#callIn").addEventListener("input", function (e) { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9/]/g, ""); });
+  $("#addForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var call = $("#callIn").value.trim().toUpperCase(), msg = $("#addMsg");
+    if (!/^[A-Z0-9/]{3,15}$/.test(call) || !/\d/.test(call)) { msg.textContent = "That doesn't look like a callsign. It needs letters and a number."; return; }
+    prefs.lastBand = addBand; prefs.lastMode = addMode; savePrefs();
+    $("#addGo").disabled = true;
+    msg.className = "msg ok"; msg.textContent = "Finding " + call + " on the map…";
+    findStation(call, $("#stateIn").value).then(function (loc) {
+      msg.className = "msg";
+      if (!loc) { msg.textContent = "Couldn't work out where " + call + " is. Check the callsign?"; $("#addGo").disabled = false; return; }
+      var q = {
+        id: "L" + Date.now().toString(36), live: true, c: call, t: new Date().toISOString().slice(0, 19) + "Z", b: addBand, m: addMode,
+        la: loc.lat, lo: loc.lon, g: loc.grid || undefined, q: loc.how, st: loc.st || undefined, d: loc.dxcc || undefined, co: loc.country || undefined,
+        usa: loc.dxcc ? G.isUSA(loc.dxcc) : false, ml: [live.me.lat, live.me.lon], mg: live.me.grid ? live.me.grid.slice(0, 4) : undefined
+      };
+      q.km = Math.round(G.distKm(q.ml, [q.la, q.lo]));
+      var badges = badgesFor(q);
+      live.qsos.push(q); saveLive();
+      $("#addScrim").hidden = true;
+      drama(q, badges);
+    }).catch(function () {
+      msg.className = "msg"; msg.textContent = "Something went wrong. Try again?"; $("#addGo").disabled = false;
+    });
+  });
+
+  // Where is this station? QRZ (if signed in on this device) → callook (US) → chosen state → callsign prefix.
+  function findStation(call, chosenState) {
+    var where = G.locationPart(call) || call;
+    var ent = G.prefixLookup(call);
+    function fromGrid(grid, how, extra) {
+      var g = G.grid4(grid), ll = g && G.gridToLatLon(g);
+      if (!ll) return null;
+      return Object.assign({ lat: ll[0], lon: ll[1], grid: g, how: how, dxcc: ent && ent.dxcc, country: ent && ent.name }, extra || {});
+    }
+    var steps = Promise.resolve(null);
+    if (window.K1Qrz && K1Qrz.available()) {
+      steps = steps.then(function () {
+        return K1Qrz.locate(where, 6000).then(function (r) {
+          if (!r) return null;
+          var grid = r.grid || (r.lat != null ? G.latLonToGrid(r.lat, r.lon, 4) : "");
+          var e2 = r.dxcc && G.entityByDxcc(r.dxcc);
+          return fromGrid(grid, "qrz", { dxcc: r.dxcc || (ent && ent.dxcc), country: (e2 && e2.name) || r.country || (ent && ent.name), st: r.state || undefined });
+        }).catch(function () { return null; });
+      });
+    }
+    if (ent && G.isUSA(ent.dxcc) && where.indexOf("/") < 0) {
+      steps = steps.then(function (hit) {
+        if (hit) return hit;
+        return timeoutFetch("https://callook.info/" + encodeURIComponent(where) + "/json", 5000).then(function (r) { return r.json(); }).then(function (j) {
+          if (!j || j.status !== "VALID" || !j.location) return null;
+          var g = j.location.gridsquare || (j.location.latitude ? G.latLonToGrid(+j.location.latitude, +j.location.longitude, 4) : "");
+          var st = /,\s*([A-Z]{2})\s+\d{5}/.exec((j.address && j.address.line2) || "");
+          var dx = st && G.STATES[st[1]] ? (st[1] === "AK" ? 6 : st[1] === "HI" ? 110 : 291) : (ent && ent.dxcc) || 291;
+          var e3 = G.entityByDxcc(dx);
+          return fromGrid(g, "callook", { dxcc: dx, country: e3 ? e3.name : "United States", st: st ? st[1] : undefined });
+        }).catch(function () { return null; });
+      });
+    }
+    return steps.then(function (hit) {
+      if (hit) { if (chosenState && !hit.st) hit.st = chosenState; return hit; }
+      if (chosenState) {
+        var dx = G.CA_PROV[chosenState] ? 1 : 291;
+        var s = G.stateCentre(chosenState, dx);
+        if (s) return { lat: s.lat, lon: s.lon, how: "state", st: chosenState, dxcc: dx, country: dx === 1 ? "Canada" : "United States" };
+      }
+      if (ent) return { lat: ent.lat, lon: ent.lon, how: "prefix", dxcc: ent.dxcc, country: ent.name };
+      return null;
+    });
+  }
+
+  function badgesFor(q) {
+    var all = hist.concat(live.qsos);
+    var dayStart = since("today");
+    var today = all.filter(function (x) { return Date.parse(x.t) >= dayStart; });
+    var b = [];
+    var key = q.co || "";
+    if (key && !all.some(function (x) { return x.co === key; })) b.push(["🌍 First ever " + key + "!", ""]);
+    else if (key && !q.usa && !today.some(function (x) { return x.co === key; })) b.push(["🌍 New country today!", "blue"]);
+    if (q.usa && q.st && G.STATES[q.st] && !today.some(function (x) { return x.usa && x.st === q.st; })) b.push(["⭐ New state today: " + G.STATES[q.st][2], "green"]);
+    var prevFar = today.reduce(function (m, x) { return x.km != null && x.km > m ? x.km : m; }, 0);
+    if (today.length && q.km > prevFar) b.push(["🏆 Farthest today!", ""]);
+    return b;
+  }
+
+  // ── the drama ──
+  var busy = false;
+  function slerpMid(a, b) {
+    var r = Math.PI / 180;
+    function v(p) { return [Math.cos(p[0] * r) * Math.cos(p[1] * r), Math.cos(p[0] * r) * Math.sin(p[1] * r), Math.sin(p[0] * r)]; }
+    var A = v(a), B = v(b), m = [A[0] + B[0], A[1] + B[1], A[2] + B[2]], n = Math.hypot(m[0], m[1], m[2]) || 1;
+    return { lat: Math.asin(m[2] / n) / r, lng: Math.atan2(m[1], m[0]) / r };
+  }
+  function drama(q, badges) {
+    busy = true;
+    hideCard(); toggleMenu(false);
+    controls.autoRotate = false;
+    // make sure the new contact isn't hidden by a filter
+    if (prefs.bandsOff.indexOf(q.b) >= 0) prefs.bandsOff.splice(prefs.bandsOff.indexOf(q.b), 1);
+    if (prefs.modesOff.indexOf(q.m) >= 0) prefs.modesOff.splice(prefs.modesOff.indexOf(q.m), 1);
+    if (q.usa) prefs.usa = true; else prefs.dx = true;
+    savePrefs();
+    var mid = slerpMid(q.ml, [q.la, q.lo]);
+    var alt = Math.max(0.9, Math.min(2.9, 0.55 + q.km / 5200));
+    world.pointOfView({ lat: mid.lat, lng: mid.lng, altitude: alt }, 1500);
+    whoosh(1.6);
+    var c = bandColor(q.b);
+    setTimeout(function () {
+      dramaArcs = [
+        { sLat: q.ml[0], sLng: q.ml[1], eLat: q.la, eLng: q.lo, color: ["#ffffff", c], dl: 0.45, dg: 0.55, di: 1, at: 1100, stroke: 0.9 },
+        { sLat: q.ml[0], sLng: q.ml[1], eLat: q.la, eLng: q.lo, color: [rgba(HOT, 0.9), rgba(c, 0.9)], dl: 1, dg: 0, di: 0, at: 0, stroke: 0.35 }
+      ];
+      dramaRings = [{ lat: q.ml[0], lng: q.ml[1], color: "#ffffff", r: 5, speed: 5, period: 500, a: 1 }];
+      render();
+    }, 500);
+    setTimeout(function () {
+      dramaRings = [{ lat: q.la, lng: q.lo, color: c, r: 9, speed: 7, period: 380, a: 1 }, { lat: q.la, lng: q.lo, color: "#ffffff", r: 5, speed: 4, period: 700, a: 1 }];
+      render();
+      ding(badges.length);
+      showDrama(q, badges);
+    }, 1700);
+  }
+  function showDrama(q, badges) {
+    var d = $("#drama"), dist = distNum(q.km), unit = prefs.units === "km" ? "km" : "miles";
+    $("#dWho").innerHTML = esc(q.c) + "<small>" + esc(placeName(q)) + "</small>";
+    $("#dNum").innerHTML = '<span id="dCount">0</span><small>' + unit + "</small>";
+    var mi = q.km / G.KM_PER_MI, hrs = mi / 65, pct = Math.round(mi / 24901 * 100);
+    var line1 = mi >= 2500 ? "That's " + pct + "% of the way around the whole Earth! 🌍"
+      : hrs >= 24 ? "That's " + (Math.round(hrs / 24 * 10) / 10) + " days of driving, non-stop! 🚗"
+      : hrs >= 1 ? "That's about " + Math.round(hrs) + " hour" + (Math.round(hrs) === 1 ? "" : "s") + " of driving, non-stop! 🚗"
+      : "That's about " + Math.max(1, Math.round(hrs * 60)) + " minutes of driving 🚗";
+    var sec = q.km / 299792;
+    var line2 = "…and your voice got there in " + (sec < 0.001 ? "less than a thousandth" : sec < 0.01 ? (Math.round(sec * 1000) + " thousandths") : (Math.round(sec * 100) + " hundredths")) + " of a second ⚡";
+    $("#dCmp").innerHTML = "<div>" + esc(line1) + "</div><div>" + esc(line2) + "</div>";
+    $("#dCmp").classList.remove("in");
+    $("#dBadges").innerHTML = "";
+    d.hidden = false;
+    requestAnimationFrame(function () { d.classList.add("show"); });
+    var t0 = performance.now(), dur = 1700;
+    (function step(now) {
+      var p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+      var n = $("#dCount");
+      if (n) n.textContent = Math.round(dist * e).toLocaleString();
+      if (p < 1) { if (p > 0.1 && Math.random() < 0.35) tickSound(); requestAnimationFrame(step); }
+      else {
+        $("#dCmp").classList.add("in");
+        badges.forEach(function (b, i) {
+          setTimeout(function () {
+            $("#dBadges").insertAdjacentHTML("beforeend", '<div class="badge ' + b[1] + '">' + esc(b[0]) + "</div>");
+            fanfare(i);
+          }, 350 + i * 450);
+        });
+        if (badges.some(function (b) { return /country|First/.test(b[0]); })) confetti();
+      }
+    })(t0);
+    $("#dismiss").hidden = false;
+    clearTimeout(showDrama.t);
+    showDrama.t = setTimeout(endDrama, 9500 + badges.length * 600);
+  }
+  function endDrama() {
+    clearTimeout(showDrama.t);
+    var d = $("#drama");
+    d.classList.remove("show");
+    d.hidden = true;
+    $("#dismiss").hidden = true;
+    dramaArcs = []; dramaRings = [];
+    busy = false;
+    render();
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(function () { controls.autoRotate = true; }, 20000);
+  }
+  $("#dismiss").addEventListener("click", endDrama);
+  function confetti() {
+    var colors = ["#ff4a2b", "#ffd479", "#22c7b8", "#5f86ff", "#e95aa8", "#35cf8d"];
+    for (var i = 0; i < 70; i++) {
+      var s = document.createElement("div");
+      s.className = "confetti";
+      s.style.left = Math.random() * 100 + "vw";
+      s.style.background = colors[i % colors.length];
+      s.style.animationDuration = 2.2 + Math.random() * 2 + "s";
+      s.style.animationDelay = Math.random() * 0.6 + "s";
+      s.style.transform = "rotate(" + Math.random() * 360 + "deg)";
+      document.body.appendChild(s);
+      setTimeout(s.remove.bind(s), 5200);
+    }
+  }
+
+  // ── sounds (made in the browser, nothing to download) ──
+  var ac = null;
+  function audio() {
+    if (!prefs.sound) return null;
+    try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === "suspended") ac.resume(); } catch (e) { return null; }
+    return ac;
+  }
+  function whoosh(sec) {
+    var a = audio(); if (!a) return;
+    var len = Math.floor(a.sampleRate * sec), buf = a.createBuffer(1, len, a.sampleRate), data = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    var src = a.createBufferSource(); src.buffer = buf;
+    var f = a.createBiquadFilter(); f.type = "bandpass"; f.Q.value = 2.5;
+    f.frequency.setValueAtTime(250, a.currentTime); f.frequency.exponentialRampToValueAtTime(3200, a.currentTime + sec * 0.85);
+    var g = a.createGain(); g.gain.setValueAtTime(0.0001, a.currentTime); g.gain.exponentialRampToValueAtTime(0.35, a.currentTime + sec * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + sec);
+    src.connect(f); f.connect(g); g.connect(a.destination); src.start(); src.stop(a.currentTime + sec);
+  }
+  function tone(freq, start, dur, vol, type) {
+    var a = audio(); if (!a) return;
+    var o = a.createOscillator(), g = a.createGain();
+    o.type = type || "sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, a.currentTime + start);
+    g.gain.exponentialRampToValueAtTime(vol || 0.25, a.currentTime + start + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + start + dur);
+    o.connect(g); g.connect(a.destination); o.start(a.currentTime + start); o.stop(a.currentTime + start + dur + 0.05);
+  }
+  function ding() { tone(880, 0, 0.5, 0.25); tone(1320, 0.08, 0.7, 0.18); }
+  function tickSound() { tone(1800 + Math.random() * 400, 0, 0.03, 0.04, "square"); }
+  function fanfare(i) { [523, 659, 784, 1047].forEach(function (f, k) { tone(f * (1 + i * 0.12), k * 0.09, 0.35, 0.16, "triangle"); }); }
+
+  // ── start ──
+  function toast(t, ms) { var el2 = $("#toast"); el2.textContent = t; el2.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { el2.hidden = true; }, ms || 3000); }
+  if (window.innerWidth < 820) $("#panel").classList.add("closed");
+  $("#liveBtn").classList.toggle("on", live.on);
+  $("#livebar").hidden = !live.on;
+  drawWhere();
+  loadLog().then(function () {
+    render();
+    if (live.on && live.me) flyHome();
+    else if (hist.length) { var last = hist[hist.length - 1]; if (last.ml) world.pointOfView({ lat: last.ml[0] - 6, lng: last.ml[1] + 32, altitude: window.innerWidth < 820 ? 3.1 : 2.4 }, 2000); }
+    if (!hist.length && !live.qsos.length) toast("No log uploaded yet. Turn on LIVE to add contacts.", 5000);
+  });
+  // Pick up a new upload when the tab comes back.
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && !busy) loadLog().then(render); });
+
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  }
+})();
