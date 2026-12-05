@@ -295,11 +295,12 @@
       if (id !== runId) return;
       existing = existing || { qsos: [], parks: {} };
       var parks = Object.assign({}, existing.parks || {});
-      var incoming = [], others = 0, skipped = 0;
+      var incoming = [], others = 0, skipped = 0, notHF = 0;
       files.forEach(function (f) {
         f.parsed.records.forEach(function (r) {
           var q = A.normalise(r, f.parsed.program);
           if (!q) { skipped++; return; }
+          if (!A.onHF(q)) { notHF++; return; }
           if (!isMe(q.op)) { others++; if (!includeOthers) return; }
           incoming.push(q);
         });
@@ -316,7 +317,7 @@
         fallbackGrid: fallback
       }).then(function () {
         if (id !== runId) return;
-        result = { existing: existing, merged: m, parks: parks, others: others, skipped: skipped, fallback: fallback };
+        result = { existing: existing, merged: m, parks: parks, others: others, skipped: skipped, notHF: notHF, fallback: fallback };
         $("#working").textContent = "";
         drawPreview();
       });
@@ -342,6 +343,9 @@
       "<div><b>" + m.dupes + "</b><span>already saved</span></div>" +
       "<div><b>" + (result.existing.qsos || []).length + "→" + m.qsos.length + "</b><span>total in log</span></div>" +
       "</div>";
+    if (result.notHF) {
+      html += '<p class="muted" style="font-size:14px;margin-top:10px">' + result.notHF + " contact" + (result.notHF === 1 ? " is" : "s are") + " on 6m or higher (or has no band) and " + (result.notHF === 1 ? "stays" : "stay") + " off the globe, which shows HF only.</p>";
+    }
     if (result.skipped) {
       html += '<div class="warn">' + result.skipped + " record" + (result.skipped === 1 ? " was" : "s were") + " skipped: no callsign, or a date or time that doesn't exist.</div>";
     }
@@ -438,7 +442,7 @@
     saving.forEach(function (f) {
       tree.push({ path: "logs/adif/" + firstDate(f.parsed) + "_" + slug(f.parsed.program) + "_" + hash(f.text) + ".adi", mode: "100644", type: "blob",
         content: A.cleanAdif(f.parsed, {
-          keep: recordIsMe,
+          keep: function (r) { var q = A.normalise(r, f.parsed.program); return recordIsMe(r) && (!q || A.onHF(q)); },
           mode: function (r, q) { return q ? modeOf[q.src[0] + "|" + q.t + "|" + G.baseCall(q.c)] || q.m : null; }
         }) });
     });

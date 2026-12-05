@@ -6,11 +6,13 @@
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 
   // ── colours (band palette after IU2VWK's WK Reporter) ──
-  var BAND_ORDER = ["160m", "80m", "60m", "40m", "30m", "20m", "17m", "15m", "12m", "10m", "6m", "2m", "70cm"];
+  // HF only: VHF and up (6m, 2m, 70cm…) is local and never shown, even if it's in a log.
+  var BAND_ORDER = ["2200m", "630m", "160m", "80m", "60m", "40m", "30m", "20m", "17m", "15m", "12m", "10m"];
   var BAND_COLOR = {
     "160m": "#8b7bff", "80m": "#5f86ff", "60m": "#2fa3e6", "40m": "#22c7b8", "30m": "#35cf8d", "20m": "#e3b62e",
-    "17m": "#e8913a", "15m": "#f0566a", "12m": "#e95aa8", "10m": "#b26bff", "6m": "#9fb4d6", "2m": "#c9d2e3", "70cm": "#e6eaf2"
+    "17m": "#e8913a", "15m": "#f0566a", "12m": "#e95aa8", "10m": "#b26bff"
   };
+  function onHF(q) { return BAND_ORDER.indexOf(q.b) >= 0; }
   var MODE_BASE = ["FT8", "FT4", "SSB"];
   var PLAIN = "#aeb8cc"; // chips that are not bands: colour only means "on"
   var HOT = "#ff4a2b";
@@ -158,7 +160,7 @@
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (j) {
         if (meta && j && meta.updated === j.updated) return false;
-        meta = j; hist = (j.qsos || []).filter(function (q) { return q.la != null && q.q !== "none"; });
+        meta = j; hist = (j.qsos || []).filter(function (q) { return q.la != null && q.q !== "none" && onHF(q); });
         return true;
       })
       .catch(function () { return false; });
@@ -182,7 +184,8 @@
   function pool() {
     var withLog = prefs.showLog || !live.on;
     var list = withLog ? hist.slice() : [];
-    list = list.concat(withLog ? live.qsos.filter(function (q) { return !inLog(q); }) : live.qsos);
+    var lq = live.qsos.filter(onHF);
+    list = list.concat(withLog ? lq.filter(function (q) { return !inLog(q); }) : lq);
     return list;
   }
   function passes(q, ignore) {
@@ -534,9 +537,9 @@
   }
 
   // ── add a contact ──
-  var ADD_BANDS = ["160m", "80m", "60m", "40m", "30m", "20m", "17m", "15m", "12m", "10m", "6m", "2m"];
+  var ADD_BANDS = ["160m", "80m", "60m", "40m", "30m", "20m", "17m", "15m", "12m", "10m"];
   var ADD_MODES = ["SSB", "FT8", "FT4", "FM", "FreeDV", "CW"];
-  var addBand = prefs.lastBand, addMode = prefs.lastMode;
+  var addBand = ADD_BANDS.indexOf(prefs.lastBand) >= 0 ? prefs.lastBand : "20m", addMode = prefs.lastMode;
   function drawAddChips() {
     $("#addBands").innerHTML = ADD_BANDS.map(function (b) { return chip(b, bandColor(b), b === addBand, 0, 'data-b="' + b + '" type="button"'); }).join("");
     $("#addModes").innerHTML = ADD_MODES.map(function (m) { return chip(m, PLAIN, m === addMode, 0, 'data-m="' + m + '" type="button"'); }).join("");

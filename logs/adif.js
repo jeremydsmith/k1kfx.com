@@ -397,7 +397,10 @@
     return out;
   }
 
-  var api = { parseAdif: parseAdif, normalise: normalise, merge: merge, locate: locate, buildFile: buildFile, cleanAdif: cleanAdif, publicRecord: publicRecord, PRECISE: PRECISE };
+  // The globe is about HF: VHF and up (6m, 2m, 70cm…) is local and stays out of the log.
+  function onHF(q) { return !!(q && HF[q.b]); }
+
+  var api = { onHF: onHF, parseAdif: parseAdif, normalise: normalise, merge: merge, locate: locate, buildFile: buildFile, cleanAdif: cleanAdif, publicRecord: publicRecord, PRECISE: PRECISE };
   root.K1Adif = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
