@@ -19,6 +19,7 @@
       planner: { label: "Satellite Pass Planner", url: "https://sats.k1kfx.com/planner/" },
       hunt: { label: "Fox Hunting", url: "https://hunt.k1kfx.com/" },
       foxpursuit: { label: "Fox Pursuit", url: "https://hunt.k1kfx.com/foxpursuit/dashboard.html" },
+      globe: { label: "QSO Globe", nav: "Globe", url: "https://k1kfx.com/globe/" },
       lookup: { label: "QRZ Lookup", nav: "QRZ", url: "https://k1kfx.com/qrz/" },
       qrz:  { label: "K1KFX on QRZ", url: "https://www.qrz.com/db/K1KFX" },
       // track: true adds UTM tags, so the business sites' Google Analytics can count visitors sent from here
@@ -68,7 +69,7 @@
       el.innerHTML =
         '<div class="k-wrap">' +
         '<a class="k-nav-home" href="' + esc(K.links.home.url) + '">K1KFX</a>' +
-        '<nav aria-label="K1KFX sites"><ul>' + li(["pota", "sats", "hunt", "lookup"], cur, true) + "</ul></nav>" +
+        '<nav aria-label="K1KFX sites"><ul>' + li(["pota", "sats", "hunt", "globe", "lookup"], cur, true) + "</ul></nav>" +
         "</div>";
     });
 
@@ -78,7 +79,7 @@
       el.innerHTML =
         '<div class="k-wrap">' +
         "<div><h4>K1KFX</h4><ul>" + li(["home", "qrz"]) + "<li>Lincoln, Nebraska</li></ul></div>" +
-        "<div><h4>On the air</h4><ul>" + li(["pota", "sats", "hunt", "lookup"]) + "</ul></div>" +
+        "<div><h4>On the air</h4><ul>" + li(["pota", "sats", "hunt", "globe", "lookup"]) + "</ul></div>" +
         "<div><h4>At work</h4><ul>" + li(["sc", "mrc"]) + "</ul></div>" +
         (extra ? '<div class="k-extra">' + extra + "</div>" : "") +
         "</div>";
