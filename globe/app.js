@@ -231,16 +231,21 @@
     $("#regions").querySelectorAll(".chip").forEach(function (c) { c.classList.remove("zero"); });
     $("#times").innerHTML = TIMES.map(function (t) { return chip(t[1], HOT, prefs.time === t[0], 0, 'data-time="' + t[0] + '"'); }).join("");
     $("#times").querySelectorAll(".chip").forEach(function (c) { c.classList.remove("zero"); });
+    // The toggle says what it will do: "none" while everything shown is on, "all" once anything is off.
+    $('[data-all="bands"]').textContent = anyOff("bandsOff", bandList()) ? "all" : "none";
+    $('[data-all="modes"]').textContent = anyOff("modesOff", modeList()) ? "all" : "none";
     var off = prefs.bandsOff.length + prefs.modesOff.length + (prefs.usa ? 0 : 1) + (prefs.dx ? 0 : 1);
     $("#panelSummary").textContent = (TIMES.filter(function (t) { return t[0] === prefs.time; })[0] || [0, ""])[1] + (off ? " · filtered" : "") + " ▾";
   }
+  function anyOff(key, list) { return list.some(function (x) { return prefs[key].indexOf(x) >= 0; }); }
   var tapTimes = {};
   $("#panel").addEventListener("click", function (e) {
     var b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.all) {
       var key = b.dataset.all === "bands" ? "bandsOff" : "modesOff";
-      prefs[key] = prefs[key].length ? [] : (b.dataset.all === "bands" ? bandList() : modeList());
+      var shown = b.dataset.all === "bands" ? bandList() : modeList();
+      prefs[key] = anyOff(key, shown) ? [] : shown;
     } else if (b.dataset.band || b.dataset.mode) {
       var k2 = b.dataset.band ? "bandsOff" : "modesOff", v = b.dataset.band || b.dataset.mode;
       var all = b.dataset.band ? bandList() : modeList();

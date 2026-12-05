@@ -136,7 +136,8 @@
     // Some logbooks drop the submode: an MFSK contact whose comment says JS8 was JS8.
     if (q.m === "MFSK" && /\bJS8/i.test(rec.comment || "")) q.m = "JS8";
     // One fingerprint per logger copy, so re-uploading a file is recognised even after merging.
-    q.fp = [program + "|" + t + "|" + q.m];
+    // The band is part of it, so a copy whose band was corrected in the logger counts as an edit, not a dupe.
+    q.fp = [program + "|" + t + "|" + q.m + "|" + band];
     if (!q.mg && rec.my_lat && rec.my_lon) {
       var la = adifCoord(rec.my_lat), lo = adifCoord(rec.my_lon);
       if (la != null && lo != null) q.mg = G.latLonToGrid(la, lo, 4);
@@ -219,7 +220,12 @@
   function merge(existing, incoming, opts) {
     opts = opts || {};
     var separate = opts.separate || {}, keepBoth = opts.keepBoth || {};
-    var list = existing.map(function (q) { var c = Object.assign({}, q); c.src = (q.src || []).slice(); c.saved = true; c.savedSrc = c.src.slice(); return c; });
+    var list = existing.map(function (q) {
+      var c = Object.assign({}, q); c.src = (q.src || []).slice(); c.saved = true; c.savedSrc = c.src.slice();
+      // Fingerprints saved before 2026-12-05 had no band: it was the record's own.
+      c.fp = (q.fp || []).map(function (f) { return f.split("|").length === 3 ? f + "|" + q.b : f; });
+      return c;
+    });
     var stats = { added: 0, merged: 0, dupes: 0, edited: 0 };
     incoming.slice().sort(function (a, b) { return a.t < b.t ? -1 : 1; }).forEach(function (inc) {
       var key = inc.fp[0];
