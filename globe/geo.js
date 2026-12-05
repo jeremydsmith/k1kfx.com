@@ -27,6 +27,14 @@
     g = String(g || "").trim().toUpperCase();
     return /^[A-R]{2}\d{2}/.test(g) ? g.slice(0, 4) : "";
   }
+  // Six characters (about 3 × 4 miles) when the log has them, else four. Never more than six.
+  function grid6(g) {
+    var s = String(g || "").trim();
+    if (/^[A-R]{2}\d{2}[A-X]{2}/i.test(s)) return s.slice(0, 2).toUpperCase() + s.slice(2, 4) + s.slice(4, 6).toLowerCase();
+    return grid4(s);
+  }
+  // Size of a grid square in degrees: [lat, lon].
+  function gridSize(g) { return String(g || "").length >= 6 ? [1 / 24, 1 / 12] : [1, 2]; }
   function round(x) { return Math.round(x * 1000) / 1000; }
   function distKm(a, b) {
     var r = Math.PI / 180, la1 = a[0] * r, la2 = b[0] * r, dla = la2 - la1, dlo = (b[1] - a[1]) * r;
@@ -406,7 +414,7 @@
   }
 
   var api = {
-    gridToLatLon: gridToLatLon, latLonToGrid: latLonToGrid, grid4: grid4, distKm: distKm, KM_PER_MI: KM_PER_MI,
+    gridToLatLon: gridToLatLon, latLonToGrid: latLonToGrid, grid4: grid4, grid6: grid6, gridSize: gridSize, distKm: distKm, KM_PER_MI: KM_PER_MI,
     STATES: STATES, CA_PROV: CA_PROV, entities: BY_NAME,
     baseCall: baseCall, callsMatch: callsMatch, locationPart: locationPart,
     prefixLookup: prefixLookup, entityByDxcc: entityByDxcc, isUSA: isUSA, stateCentre: stateCentre

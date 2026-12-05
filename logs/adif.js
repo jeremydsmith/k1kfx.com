@@ -123,7 +123,7 @@
       b: band,
       m: normMode(rec.mode, rec.submode, freq, band),
       f: freq || undefined,
-      g: G.grid4(rec.gridsquare) || undefined,
+      g: G.grid6(rec.gridsquare) || undefined,
       st: String(rec.state || "").toUpperCase() || undefined,
       d: rec.dxcc ? +rec.dxcc : undefined,
       p: park || undefined,
@@ -143,8 +143,11 @@
     }
     if (!q.g && rec.lat && rec.lon) {
       var la2 = adifCoord(rec.lat), lo2 = adifCoord(rec.lon);
-      if (la2 != null && lo2 != null) q.g = G.latLonToGrid(la2, lo2, 4);
+      if (la2 != null && lo2 != null) q.g = G.latLonToGrid(la2, lo2, 6);
     }
+    // JJ00 is 0°,0° in the Gulf of Guinea: a logbook's "no position", never a real station.
+    if (G.grid4(q.g) === "JJ00") delete q.g;
+    if (G.grid4(q.mg) === "JJ00") delete q.mg;
     return q;
   }
   // ADIF location "N041 30.000" → 41.5
@@ -169,6 +172,8 @@
     FIELDS.forEach(function (k) { var v = hi[k] != null ? hi[k] : lo[k]; if (v != null) out[k] = v; });
     // A call written with its portable prefix (VP2V/WE9G) says more than the bare one.
     if (lo.c.length > hi.c.length && G.callsMatch(lo.c, hi.c)) out.c = lo.c;
+    // Likewise a six-character grid in the same square says more than a four-character one.
+    if (lo.g && out.g && lo.g.length > out.g.length && G.grid4(lo.g) === G.grid4(out.g)) out.g = lo.g;
     out.src = uniq(hi.src.concat(lo.src));
     out.fp = uniq((hi.fp || []).concat(lo.fp || []));
     ["la", "lo", "q", "co", "ml", "km"].forEach(function (k) { if (hi[k] != null) out[k] = hi[k]; else if (lo[k] != null) out[k] = lo[k]; });
@@ -304,10 +309,10 @@
             if (r && (r.grid || r.lat != null)) {
               if (!q.d && r.dxcc) q.d = +r.dxcc;
               if (!q.st && r.state) q.st = String(r.state).toUpperCase();
-              var g4 = G.grid4(r.grid);
-              if (!g4 && r.lat != null && r.lon != null) g4 = G.latLonToGrid(+r.lat, +r.lon, 4);
-              if (g4 === "JJ00") g4 = ""; // 0°,0°: the lookup had no real position
-              if (g4) { q.g = g4; return setContact(q, G.gridToLatLon(g4), r.how || "qrz"); }
+              var g6 = G.grid6(r.grid);
+              if (!g6 && r.lat != null && r.lon != null) g6 = G.latLonToGrid(+r.lat, +r.lon, 6);
+              if (G.grid4(g6) === "JJ00") g6 = ""; // 0°,0°: the lookup had no real position
+              if (g6) { q.g = g6; return setContact(q, G.gridToLatLon(g6), r.how || "qrz"); }
             }
             return roughPlace(q);
           }, function () { return roughPlace(q); });
@@ -388,7 +393,9 @@
       Object.keys(rec).forEach(function (k) {
         if (!KEEP[k]) return;
         var v = String(rec[k] == null ? "" : rec[k]).trim();
-        if (k === "gridsquare" || k === "my_gridsquare") v = G.grid4(v);
+        // The other station's grid keeps six characters; K1KFX's own location stays at four.
+        if (k === "gridsquare") v = G.grid6(v);
+        if (k === "my_gridsquare") v = G.grid4(v);
         if (v === "") return;
         parts.push("<" + k.toUpperCase() + ":" + utf8Len(v) + ">" + v);
       });

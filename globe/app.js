@@ -319,8 +319,9 @@
     var key = G.baseCall(q.c) + "|" + (q.g || q.st || q.co || "");
     var u = hash01(key, 1) - 0.5, v = hash01(key, 2) - 0.5;
     if (q.g && G.grid4(q.g) && /^(grid|qrz|callook)$/.test(q.q || "grid")) {
-      var c = G.gridToLatLon(G.grid4(q.g)); // centre of the square: 2° wide, 1° tall
-      s = [c[0] + v * 0.96, c[1] + u * 1.92];
+      // Somewhere inside the square: 2° × 1° for four characters, 5′ × 2.5′ (about 4 × 3 miles) for six.
+      var g = G.grid6(q.g), c = G.gridToLatLon(g), size = G.gridSize(g);
+      s = [c[0] + v * size[0] * 0.96, c[1] + u * size[1] * 0.96];
     } else {
       s = [q.la + v * 0.9, q.lo + u * 1.2];
     }
@@ -630,7 +631,7 @@
     var where = G.locationPart(call) || call;
     var ent = G.prefixLookup(call);
     function fromGrid(grid, how, extra) {
-      var g = G.grid4(grid), ll = g && g !== "JJ00" && G.gridToLatLon(g); // JJ00 = 0°,0°: no real position
+      var g = G.grid6(grid), ll = g && G.grid4(g) !== "JJ00" && G.gridToLatLon(g); // JJ00 = 0°,0°: no real position
       if (!ll) return null;
       return Object.assign({ lat: ll[0], lon: ll[1], grid: g, how: how, dxcc: ent && ent.dxcc, country: ent && ent.name }, extra || {});
     }
@@ -639,7 +640,7 @@
       steps = steps.then(function () {
         return K1Qrz.locate(where, 6000).then(function (r) {
           if (!r) return null;
-          var grid = r.grid || (r.lat != null ? G.latLonToGrid(r.lat, r.lon, 4) : "");
+          var grid = r.grid || (r.lat != null ? G.latLonToGrid(r.lat, r.lon, 6) : "");
           var e2 = r.dxcc && G.entityByDxcc(r.dxcc);
           return fromGrid(grid, "qrz", { dxcc: r.dxcc || (ent && ent.dxcc), country: (e2 && e2.name) || r.country || (ent && ent.name), st: r.state || undefined });
         }).catch(function () { return null; });
@@ -650,7 +651,7 @@
         if (hit) return hit;
         return timeoutFetch("https://callook.info/" + encodeURIComponent(where) + "/json", 5000).then(function (r) { return r.json(); }).then(function (j) {
           if (!j || j.status !== "VALID" || !j.location) return null;
-          var g = j.location.gridsquare || (j.location.latitude ? G.latLonToGrid(+j.location.latitude, +j.location.longitude, 4) : "");
+          var g = j.location.gridsquare || (j.location.latitude ? G.latLonToGrid(+j.location.latitude, +j.location.longitude, 6) : "");
           var st = /,\s*([A-Z]{2})\s+\d{5}/.exec((j.address && j.address.line2) || "");
           var dx = st && G.STATES[st[1]] ? (st[1] === "AK" ? 6 : st[1] === "HI" ? 110 : 291) : (ent && ent.dxcc) || 291;
           var e3 = G.entityByDxcc(dx);
