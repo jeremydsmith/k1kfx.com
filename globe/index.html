@@ -114,6 +114,12 @@
   .where-btn { height: 56px; padding: 0 18px; border-radius: 18px; font-size: 14.5px; max-width: 42vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .add-btn { height: 64px; padding: 0 30px; border-radius: 20px; background: var(--hot); color: #fff; font-family: var(--font-display); font-size: 22px; letter-spacing: -0.01em; box-shadow: 0 10px 30px rgba(255, 74, 43, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.3); }
   .add-btn:active { transform: scale(0.97); }
+  .add-btn { white-space: nowrap; flex: none; }
+  @media (max-width: 480px) {
+    .livebar { left: 12px; right: 12px; transform: none; }
+    .where-btn { flex: 1; min-width: 0; max-width: none; padding: 0 12px; }
+    .add-btn { padding: 0 20px; font-size: 20px; }
+  }
 
   /* ── sheets (add contact, where am I) ── */
   .scrim { position: fixed; inset: 0; background: rgba(2, 4, 10, 0.55); z-index: 9; display: grid; place-items: center; padding: 16px; }

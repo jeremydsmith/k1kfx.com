@@ -59,7 +59,7 @@
     .pointLat("lat").pointLng("lng")
     .pointColor("color")
     .pointAltitude(function (d) { return d.live ? 0.02 : 0.006; })
-    .pointRadius(function (d) { return d.live ? 0.42 : 0.26; })
+    .pointRadius(function (d) { var k = window.innerWidth < 600 ? 1.5 : 1; return (d.live ? 0.42 : 0.26) * k; })
     .pointResolution(10)
     .pointsMerge(false)
     .pointsTransitionDuration(400)
@@ -95,7 +95,46 @@
   var idleTimer = null;
   controls.addEventListener("start", function () { controls.autoRotate = false; clearTimeout(idleTimer); });
   controls.addEventListener("end", function () { clearTimeout(idleTimer); idleTimer = setTimeout(function () { if (!busy) controls.autoRotate = true; }, 25000); });
-  window.addEventListener("resize", function () { world.width(window.innerWidth).height(window.innerHeight); });
+  // ── fit the globe into the space the panels leave free ──
+  // The canvas stays full-screen (stars everywhere), but the camera's view is
+  // shifted so the globe is centred in the open area, and zoom is worked out
+  // from that area's size so nothing ends up under a panel or off the edge.
+  function wide() { return window.innerWidth > 820; }
+  function freeRect() {
+    var W = window.innerWidth, H = window.innerHeight, l = 0, t = 60, r = 0, b = 12;
+    if (wide()) l = $("#panel").getBoundingClientRect().right + 8;
+    else t = 116; // top bar + the folded Filters bar
+    if (live.on) b = 104; // + Contact bar
+    return { x: l, y: t, w: Math.max(120, W - l - r), h: Math.max(120, H - t - b), W: W, H: H };
+  }
+  function applyView() {
+    var R = freeRect(), cam = world.camera();
+    var cx = R.x + R.w / 2, cy = R.y + R.h / 2;
+    cam.setViewOffset(R.W, R.H, R.W / 2 - cx, R.H / 2 - cy, R.W, R.H);
+    cam.updateProjectionMatrix();
+  }
+  // Largest half-angle (radians) the camera can use and still keep things inside the free area.
+  function allowance(mv, mh) {
+    var R = freeRect(), cam = world.camera(), t = Math.tan((cam.fov || 50) * Math.PI / 360);
+    return Math.atan(Math.min(t * (R.h / R.H) * mv, t * (R.w / R.H) * mh));
+  }
+  // Altitude that shows the whole globe.
+  function wholeAlt() {
+    // Live mode keeps the whole globe on screen with a margin so every dot is visible.
+    return Math.max(1.2, Math.min(6, 1 / Math.sin(allowance(0.72, live.on ? 0.9 : 1.1)) - 1));
+  }
+  // Altitude that keeps two points (central angle theta, radians) on screen with room to spare.
+  function spanAlt(theta) {
+    var phi = Math.min(1.45, theta / 2 + 0.14), a = allowance(0.8, 0.8);
+    var D = Math.cos(phi) + Math.sin(phi) / Math.tan(a);
+    return Math.max(0.5, Math.min(6, D - 1));
+  }
+  function relayout() {
+    world.width(window.innerWidth).height(window.innerHeight);
+    applyView();
+  }
+  window.addEventListener("resize", relayout);
+  window.addEventListener("orientationchange", function () { setTimeout(function () { relayout(); world.pointOfView({ altitude: wholeAlt() }, 600); }, 300); });
 
   // ── data ──
   function loadLog() {
@@ -352,7 +391,7 @@
   });
   function flyHome() {
     var p = live.on && live.me ? [live.me.lat, live.me.lon] : (shown[shown.length - 1] || hist[hist.length - 1] || {}).ml;
-    if (p) world.pointOfView({ lat: p[0] - 4, lng: p[1] + 25, altitude: 2.2 }, 1500);
+    if (p) world.pointOfView({ lat: p[0] - 4, lng: p[1] + 25, altitude: wholeAlt() }, 1500);
   }
 
   // ── live mode ──
@@ -361,6 +400,7 @@
     $("#liveBtn").classList.toggle("on", on);
     $("#liveBtn").setAttribute("aria-pressed", on ? "true" : "false");
     $("#livebar").hidden = !on;
+    applyView();
     drawWhere();
     if (on) {
       if (!live.me || Date.now() - (live.me.at || 0) > 6 * 3600e3) useGps(true);
@@ -377,7 +417,7 @@
   function setMe(lat, lon, label) {
     live.me = { lat: Math.round(lat * 1000) / 1000, lon: Math.round(lon * 1000) / 1000, grid: G.latLonToGrid(lat, lon, 6), label: label, at: Date.now() };
     saveLive(); drawWhere(); render();
-    world.pointOfView({ lat: lat - 4, lng: lon + 25, altitude: 2.2 }, 1500);
+    world.pointOfView({ lat: lat - 4, lng: lon + 25, altitude: wholeAlt() }, 1500);
   }
   function useGps(quiet) {
     var msg = $("#whereMsg");
@@ -554,7 +594,7 @@
     if (q.usa) prefs.usa = true; else prefs.dx = true;
     savePrefs();
     var mid = slerpMid(q.ml, [q.la, q.lo]);
-    var alt = Math.max(0.9, Math.min(2.9, 0.55 + q.km / 5200));
+    var alt = spanAlt(q.km / 6371);
     world.pointOfView({ lat: mid.lat, lng: mid.lng, altitude: alt }, 1500);
     whoosh(1.6);
     var c = bandColor(q.b);
@@ -673,11 +713,13 @@
   if (window.innerWidth < 820) $("#panel").classList.add("closed");
   $("#liveBtn").classList.toggle("on", live.on);
   $("#livebar").hidden = !live.on;
+  applyView();
+  world.pointOfView({ altitude: wholeAlt() }, 0);
   drawWhere();
   loadLog().then(function () {
     render();
     if (live.on && live.me) flyHome();
-    else if (hist.length) { var last = hist[hist.length - 1]; if (last.ml) world.pointOfView({ lat: last.ml[0] - 6, lng: last.ml[1] + 32, altitude: window.innerWidth < 820 ? 3.1 : 2.4 }, 2000); }
+    else if (hist.length) { var last = hist[hist.length - 1]; if (last.ml) world.pointOfView({ lat: last.ml[0] - 6, lng: last.ml[1] + 32, altitude: wholeAlt() }, 2000); }
     if (!hist.length && !live.qsos.length) toast("No log uploaded yet. Turn on LIVE to add contacts.", 5000);
   });
   // Pick up a new upload when the tab comes back.
