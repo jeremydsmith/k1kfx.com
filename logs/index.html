@@ -209,12 +209,18 @@
   function loadExisting() {
     if (token()) {
       return gh("/repos/" + OWNER + "/" + REPO + "/contents/" + PATH + "?ref=" + BRANCH, { raw: true, headers: { Accept: "application/vnd.github.raw+json" } })
-        .then(function (t) { return JSON.parse(t); }, function (e) { if (e.status === 404) return null; return fetchSite(); });
+        .then(function (t) { return JSON.parse(t); }, function (e) { if (e.status === 404) return fetchSite(); throw e; });
     }
     return fetchSite();
   }
+  // Only a real "not there" means there's no log yet. Anything else (offline, a server error)
+  // stops here, so a preview or download never starts from an empty log by mistake.
   function fetchSite() {
-    return fetch("qsos.json?ts=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+    return fetch("qsos.json?ts=" + Date.now(), { cache: "no-store" }).then(function (r) {
+      if (r.status === 404) return null;
+      if (!r.ok) throw new Error("Couldn't read the published log (" + r.status + "). Check the connection and try again.");
+      return r.json();
+    }, function () { throw new Error("Couldn't reach k1kfx.com to read the published log. Check the connection and try again."); });
   }
 
   // ── files ──
@@ -252,35 +258,52 @@
 
   // ── build the preview ──
   var result = null, includeOthers = false, runId = 0;
-  function parkGrid(ref) {
-    return fetch("https://api.pota.app/park/" + encodeURIComponent(ref), { credentials: "omit", referrerPolicy: "no-referrer" })
+  // Lookups are remembered for this visit, so ticking a box in the preview doesn't ask again.
+  // A failed one is forgotten after a minute, so it can be retried.
+  function memo(fn) {
+    var cache = {};
+    return function (k) {
+      if (!cache[k]) {
+        cache[k] = fn(k);
+        cache[k].then(function (v) { if (v == null) setTimeout(function () { delete cache[k]; }, 60000); }, function () { delete cache[k]; });
+      }
+      return cache[k];
+    };
+  }
+  function timed(url, ms) {
+    var ctl = window.AbortController ? new AbortController() : null;
+    var timer = ctl && setTimeout(function () { ctl.abort(); }, ms);
+    return fetch(url, { credentials: "omit", referrerPolicy: "no-referrer", signal: ctl && ctl.signal })
+      .finally(function () { if (timer) clearTimeout(timer); });
+  }
+  var parkGrid = memo(function (ref) {
+    return timed("https://api.pota.app/park/" + encodeURIComponent(ref), 8000)
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) { return j && j.latitude != null ? G.latLonToGrid(+j.latitude, +j.longitude, 4) : null; });
-  }
+  });
   // Where is a station? QRZ when signed in on this device, then the free FCC lookup (callook.info) for US calls.
   var US_DXCC = { 291: 1, 6: 1, 110: 1, 202: 1, 9: 1, 103: 1, 123: 1, 166: 1, 182: 1, 285: 1, 297: 1, 515: 1 };
   function callook(call) {
     var e = G.prefixLookup(call);
     if (e && !US_DXCC[e.dxcc]) return Promise.resolve(null);
-    var ctl = window.AbortController ? new AbortController() : null;
-    var timer = ctl && setTimeout(function () { ctl.abort(); }, 6000);
-    return fetch("https://callook.info/" + encodeURIComponent(call) + "/json", { credentials: "omit", referrerPolicy: "no-referrer", signal: ctl && ctl.signal })
+    return timed("https://callook.info/" + encodeURIComponent(call) + "/json", 6000)
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) {
-        if (timer) clearTimeout(timer);
         if (!j || j.status !== "VALID" || !j.location) return null;
         if (!+j.location.latitude && !+j.location.longitude) j.location = { gridsquare: "" }; // no geocode on file
         var st = /,\s*([A-Z]{2})\s+\d{5}/.exec((j.address && j.address.line2) || "");
-        st = st && G.STATES[st[1]] ? st[1] : "";
+        st = st && G.STATES[st[1]] && !G.CA_PROV[st[1]] ? st[1] : "";
+        // The mailing address decides: a KL7 call living in Texas is in the United States.
+        var dx = st ? (st === "AK" ? 6 : st === "HI" ? 110 : 291) : (e && e.dxcc) || 291;
         return { grid: j.location.gridsquare || "", lat: j.location.latitude != null ? +j.location.latitude : null, lon: j.location.longitude != null ? +j.location.longitude : null,
-          state: st, dxcc: st === "AK" ? 6 : st === "HI" ? 110 : (e && e.dxcc) || 291, how: "callook" };
+          state: st, dxcc: dx, how: "callook" };
       })
       .catch(function () { return null; });
   }
-  function lookupStation(call) {
-    var qrz = window.K1Qrz && K1Qrz.available() ? K1Qrz.locate(call).catch(function () { return null; }) : Promise.resolve(null);
-    return qrz.then(function (r) { return r && (r.grid || r.lat != null) ? r : callook(call); });
-  }
+  var lookupStation = memo(function (call) {
+    var qrz = window.K1Qrz && K1Qrz.available() ? K1Qrz.locate(call, 6000).catch(function () { return null; }) : Promise.resolve(null);
+    return qrz.then(function (r) { return r && (r.grid || r.lat != null) ? r : callook(call).then(function (c) { return c || r; }); });
+  });
   var PRECISE = { grid: 1, qrz: 1, callook: 1 };
   function isMe(op) { return !op || G.callsMatch(op, ME); }
   function recordIsMe(r) { return includeOthers || isMe(String(r.station_callsign || r.operator || "").toUpperCase()); }
@@ -295,8 +318,8 @@
       if (id !== runId) return;
       existing = existing || { qsos: [], parks: {} };
       var parks = Object.assign({}, existing.parks || {});
-      var incoming = [], others = 0, skipped = 0, notHF = 0;
-      files.forEach(function (f) {
+      var incoming = [], others = 0, skipped = 0, notHF = 0, used = files.slice();
+      used.forEach(function (f) {
         f.parsed.records.forEach(function (r) {
           var q = A.normalise(r, f.parsed.program);
           if (!q) { skipped++; return; }
@@ -317,7 +340,7 @@
         fallbackGrid: fallback
       }).then(function () {
         if (id !== runId) return;
-        result = { existing: existing, merged: m, parks: parks, others: others, skipped: skipped, notHF: notHF, fallback: fallback };
+        result = { existing: existing, merged: m, parks: parks, others: others, skipped: skipped, notHF: notHF, fallback: fallback, files: used };
         $("#working").textContent = "";
         drawPreview();
       });
@@ -436,13 +459,13 @@
     btn.disabled = true; btn.textContent = "Saving…"; out.innerHTML = "";
     var file = A.buildFile(res.merged.qsos, res.parks);
     var tree = [{ path: PATH, mode: "100644", type: "blob", content: JSON.stringify(file) }];
-    var saving = withFiles ? files.slice() : [];
+    var saving = withFiles ? (res.files || []) : [];
     var modeOf = {};
     res.merged.qsos.forEach(function (q) { (q.fp || []).forEach(function (f) { modeOf[f.split("|").slice(0, 2).join("|") + "|" + G.baseCall(q.c)] = f.split("|")[2]; }); });
     saving.forEach(function (f) {
       tree.push({ path: "logs/adif/" + firstDate(f.parsed) + "_" + slug(f.parsed.program) + "_" + hash(f.text) + ".adi", mode: "100644", type: "blob",
         content: A.cleanAdif(f.parsed, {
-          keep: function (r) { var q = A.normalise(r, f.parsed.program); return recordIsMe(r) && (!q || A.onHF(q)); },
+          keep: function (r) { var q = A.normalise(r, f.parsed.program); return !!q && recordIsMe(r) && A.onHF(q); },
           mode: function (r, q) { return q ? modeOf[q.src[0] + "|" + q.t + "|" + G.baseCall(q.c)] || q.m : null; }
         }) });
     });
@@ -476,7 +499,12 @@
         " on their way. The globe picks them up in a minute or two once GitHub finishes publishing. " +
         '<a href="../globe/">Open the globe →</a></div>';
       btn.textContent = "Saved";
-      if (withFiles) { files = []; resetChoices(); drawFiles(); }
+      if (withFiles) {
+        // Only the files that were in this save: any dropped in meanwhile get a fresh preview.
+        files = files.filter(function (f) { return saving.indexOf(f) < 0; });
+        resetChoices(); drawFiles();
+        if (files.length) run();
+      }
     }).catch(function (e) {
       out.innerHTML = '<div class="err">' + esc(e.message) + ' <button class="link retry">Check again</button></div>';
       btn.disabled = false; btn.textContent = "Save";

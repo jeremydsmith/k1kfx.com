@@ -85,7 +85,8 @@
     "Jersey|122|49.2|-2.1|GJ MJ 2J GH MH",
     "Guernsey|106|49.45|-2.6|GU MU 2U GP MP",
     "Ireland|245|53.3|-7.7|EI EJ",
-    "France|227|46.8|2.4|F TM TK TO TP TQ TV TW TX",
+    // TO and TX are used for many French overseas places, so they aren't guessed from the prefix.
+    "France|227|46.8|2.4|F TM TK TP TQ TV TW",
     "Germany|230|51.0|9.5|DA DB DC DD DE DF DG DH DI DJ DK DL DM DN DO DP DQ DR",
     "Spain|281|40.3|-3.7|EA EB EC ED EE EF EG EH AM AN AO",
     "Balearic Islands|21|39.6|3.0|EA6 EB6 EC6 ED6 EE6 EF6 EG6 EH6",
@@ -354,11 +355,14 @@
   function callParts(call) {
     return String(call || "").toUpperCase().trim().split("/").filter(function (x) { return x.length >= 3 && /\d/.test(x) && /[A-Z]/.test(x); });
   }
-  // The station's own call (longest piece) — used to match the same contact across loggers.
+  // A piece that is only a country prefix (VP2V, KH6, EA8) rather than someone's own call.
+  function isPrefixOnly(p) { return !!PREFIX[p] || /^[A-Z0-9]{1,3}d$/.test(p); }
+  // The station's own call (the longest piece that isn't just a prefix) — used to match the
+  // same contact across loggers. VP2V/WE9G → WE9G.
   function baseCall(call) {
     var parts = callParts(call);
     if (!parts.length) return String(call || "").toUpperCase().trim();
-    return parts.slice().sort(function (a, b) { return b.length - a.length; })[0];
+    return parts.slice().sort(function (a, b) { return (isPrefixOnly(a) - isPrefixOnly(b)) || (b.length - a.length); })[0];
   }
   // Same station: the same own call (W1ABC/VE3 is not K2XYZ/VE3). A bare call that is one
   // piece of the other still matches, because some loggers keep only half (VP2V vs VP2V/WE9G).
@@ -377,7 +381,7 @@
     var real = segs.filter(function (s) { return !SUFFIX.test(s); });
     if (!real.length) return segs[0];
     if (real.length === 1) return real[0];
-    return real.slice().sort(function (a, b) { return a.length - b.length; })[0];
+    return real.slice().sort(function (a, b) { return (isPrefixOnly(b) - isPrefixOnly(a)) || (a.length - b.length); })[0];
   }
   function russia(c) {
     var m = /^(U[A-I]|R[A-Z]?)(\d)/.exec(c);

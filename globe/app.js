@@ -161,6 +161,9 @@
       .then(function (j) {
         if (meta && j && meta.updated === j.updated) return false;
         meta = j; hist = (j.qsos || []).filter(function (q) { return q.la != null && q.q !== "none" && onHF(q); });
+        indexHist();
+        // Thousands of pins: fewer sides each, so phones keep up.
+        world.pointResolution(hist.length > 1500 ? 5 : hist.length > 600 ? 7 : 10);
         return true;
       })
       .catch(function () { return false; });
@@ -177,22 +180,33 @@
     return 0;
   }
   // A live contact that has since been uploaded in a log is already in hist: count it once.
+  var histByCall = {};
+  function callKeys(c) { return [G.baseCall(c)].concat(String(c).split("/")); }
+  function indexHist() {
+    histByCall = {};
+    hist.forEach(function (h) { h._ms = Date.parse(h.t); callKeys(h.c).forEach(function (k) { (histByCall[k] = histByCall[k] || []).push(h); }); });
+  }
   function inLog(q) {
     var t = Date.parse(q.t);
-    return hist.some(function (h) { return h.b === q.b && Math.abs(Date.parse(h.t) - t) <= 15 * 60e3 && G.callsMatch(h.c, q.c); });
+    return callKeys(q.c).some(function (k) {
+      return (histByCall[k] || []).some(function (h) { return h.b === q.b && Math.abs(h._ms - t) <= 15 * 60e3 && G.callsMatch(h.c, q.c); });
+    });
   }
-  function pool() {
+  // Built once per render (and reused by the filters, counts and stats it draws).
+  var poolCache = null;
+  function buildPool() {
     var withLog = prefs.showLog || !live.on;
     var list = withLog ? hist.slice() : [];
     var lq = live.qsos.filter(onHF);
     list = list.concat(withLog ? lq.filter(function (q) { return !inLog(q); }) : lq);
     return list;
   }
+  function pool() { return poolCache || (poolCache = buildPool()); }
   function passes(q, ignore) {
     if (ignore !== "band" && prefs.bandsOff.indexOf(q.b) >= 0) return false;
     if (ignore !== "mode" && prefs.modesOff.indexOf(q.m) >= 0) return false;
     if (q.usa ? !prefs.usa : !prefs.dx) return false;
-    if (Date.parse(q.t) < since(prefs.time)) return false;
+    if ((q._ms || (q._ms = Date.parse(q.t))) < since(prefs.time)) return false;
     return true;
   }
 
@@ -234,7 +248,8 @@
     // The toggle says what it will do: "none" while everything shown is on, "all" once anything is off.
     $('[data-all="bands"]').textContent = anyOff("bandsOff", bandList()) ? "all" : "none";
     $('[data-all="modes"]').textContent = anyOff("modesOff", modeList()) ? "all" : "none";
-    var off = prefs.bandsOff.length + prefs.modesOff.length + (prefs.usa ? 0 : 1) + (prefs.dx ? 0 : 1);
+    var bl = bandList(), ml = modeList();
+    var off = prefs.bandsOff.filter(function (b) { return bl.indexOf(b) >= 0; }).length + prefs.modesOff.filter(function (m) { return ml.indexOf(m) >= 0; }).length + (prefs.usa ? 0 : 1) + (prefs.dx ? 0 : 1);
     $("#panelSummary").textContent = (TIMES.filter(function (t) { return t[0] === prefs.time; })[0] || [0, ""])[1] + (off ? " · filtered" : "") + " ▾";
   }
   function anyOff(key, list) { return list.some(function (x) { return prefs[key].indexOf(x) >= 0; }); }
@@ -279,7 +294,7 @@
     var countries = {}, states = {}, parks = {}, bands = {}, far = null;
     shown.forEach(function (q) {
       if (q.co) countries[q.co] = 1;
-      if (q.usa && q.st && G.STATES[q.st] && !G.CA_PROV[q.st]) states[q.st] = 1;
+      if (q.usa && q.st && G.STATES[q.st] && !G.CA_PROV[q.st] && q.st !== "DC") states[q.st] = 1;
       if (q.p) parks[q.p] = 1;
       bands[q.b] = (bands[q.b] || 0) + 1;
       if (q.km != null && (!far || q.km > far.km)) far = q;
@@ -303,6 +318,8 @@
   // ── draw the globe layers ──
   // Animated signals cost the most; small screens (usually small GPUs) get fewer.
   var ANIMATED_MAX = Math.min(window.innerWidth, window.innerHeight) < 600 ? 90 : 160;
+  // Faint lines for every contact add up; past this many only the newest get one (all keep their pin).
+  var STILL_MAX = Math.min(window.innerWidth, window.innerHeight) < 600 ? 500 : 1200;
   var dramaArcs = [], dramaRings = [];
   // The globe library rebuilds any object it hasn't seen before, so each contact keeps the
   // same point and arc objects between renders; a filter tap then only adds or removes some.
@@ -353,6 +370,7 @@
   }
   function same(a, b) { if (!a || a.length !== b.length) return false; for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; }
   function render() {
+    poolCache = buildPool();
     shown = pool().filter(function (q) { return passes(q); });
     drawFilters();
     drawStats();
@@ -361,7 +379,7 @@
     var recent = shown.filter(function (q) { return q.ml; }).slice().sort(function (a, b) { return a.t < b.t ? 1 : -1; });
     recent.forEach(function (q, i) {
       var a = arcsFor(q);
-      arcs.push(a.still);
+      if (i < STILL_MAX) arcs.push(a.still);
       if (i < ANIMATED_MAX) arcs.push(a.moving);
     });
     arcs = arcs.concat(dramaArcs);
@@ -521,16 +539,19 @@
     saveLive(); drawWhere(); render();
     world.pointOfView({ lat: lat - 4, lng: lon + 25, altitude: wholeAlt() }, 1500);
   }
+  var gpsSeq = 0; // a late GPS answer must not replace a place typed in meanwhile
   function useGps(quiet) {
-    var msg = $("#whereMsg");
+    var msg = $("#whereMsg"), ticket = ++gpsSeq;
     if (!navigator.geolocation) { if (!quiet) msg.textContent = "This device can't share its location. Type a grid or park instead."; else openWhere(); return; }
     msg.textContent = "Asking the GPS…";
     navigator.geolocation.getCurrentPosition(function (pos) {
+      if (ticket !== gpsSeq) return;
       var la = pos.coords.latitude, lo = pos.coords.longitude;
       setMe(la, lo, G.latLonToGrid(la, lo, 6) + " · GPS");
       msg.textContent = "";
       closeWhere();
     }, function () {
+      if (ticket !== gpsSeq) return;
       msg.textContent = "Couldn't get GPS. Type a grid square or park number.";
       if (quiet) openWhere();
     }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 10 * 60e3 });
@@ -538,11 +559,12 @@
   function openWhere() { $("#whereScrim").hidden = false; $("#whereIn").value = ""; }
   function closeWhere() { $("#whereScrim").hidden = true; }
   $("#whereBtn").addEventListener("click", function () { $("#whereMsg").textContent = ""; openWhere(); });
-  $("#whereCancel").addEventListener("click", closeWhere);
+  $("#whereCancel").addEventListener("click", function () { gpsSeq++; closeWhere(); });
   $("#gpsBtn").addEventListener("click", function () { useGps(false); });
   $("#whereForm").addEventListener("submit", function (e) {
     e.preventDefault();
     var v = $("#whereIn").value.trim().toUpperCase(), msg = $("#whereMsg");
+    gpsSeq++;
     var ll = G.gridToLatLon(v);
     if (ll && /^[A-R]{2}\d{2}([A-X]{2})?$/.test(v)) { setMe(ll[0], ll[1], v); closeWhere(); return; }
     if (/^[A-Z0-9]{1,4}-\d{4,5}$/.test(v)) {
@@ -568,6 +590,8 @@
   }
 
   // ── add a contact ──
+  // Places whose stations are in the FCC database (callook.info).
+  var US_FCC = { 291: 1, 6: 1, 110: 1, 202: 1, 9: 1, 103: 1, 123: 1, 166: 1, 182: 1, 285: 1, 297: 1, 515: 1 };
   var ADD_BANDS = ["160m", "80m", "60m", "40m", "30m", "20m", "17m", "15m", "12m", "10m"];
   var ADD_MODES = ["SSB", "FT8", "FT4", "FM", "FreeDV", "CW"];
   var addBand = ADD_BANDS.indexOf(prefs.lastBand) >= 0 ? prefs.lastBand : "20m", addMode = prefs.lastMode;
@@ -600,12 +624,11 @@
     setTimeout(function () { $("#callIn").focus(); }, 50);
   });
   $("#addCancel").addEventListener("click", function () { addSeq++; $("#addScrim").hidden = true; });
-  $("#callIn").addEventListener("input", function (e) { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9/]/g, ""); });
   $("#addForm").addEventListener("submit", function (e) {
     e.preventDefault();
-    var call = $("#callIn").value.trim().toUpperCase(), msg = $("#addMsg");
+    var call = $("#callIn").value.toUpperCase().replace(/[^A-Z0-9/]/g, ""), msg = $("#addMsg");
     if (!/^[A-Z0-9/]{3,15}$/.test(call) || !/\d/.test(call)) { msg.textContent = "That doesn't look like a callsign. It needs letters and a number."; return; }
-    if (busy) return;
+    if (busy) endDrama();
     audio();
     prefs.lastBand = addBand; prefs.lastMode = addMode; savePrefs();
     $("#addGo").disabled = true;
@@ -640,10 +663,10 @@
       if (!ll) return null;
       return Object.assign({ lat: ll[0], lon: ll[1], grid: g, how: how, dxcc: ent && ent.dxcc, country: ent && ent.name }, extra || {});
     }
-    var steps = Promise.resolve(null);
+    var qrzP = Promise.resolve(null), callookP = Promise.resolve(null);
     if (window.K1Qrz && K1Qrz.available()) {
-      steps = steps.then(function () {
-        return K1Qrz.locate(where, 6000).then(function (r) {
+      qrzP = Promise.resolve().then(function () {
+        return K1Qrz.locate(where, 5000).then(function (r) {
           if (!r) return null;
           var grid = r.grid || (r.lat != null ? G.latLonToGrid(r.lat, r.lon, 6) : "");
           var e2 = r.dxcc && G.entityByDxcc(r.dxcc);
@@ -651,29 +674,32 @@
         }).catch(function () { return null; });
       });
     }
-    if ((ent ? G.isUSA(ent.dxcc) : /^[AKNW]/.test(where)) && where.indexOf("/") < 0) {
-      steps = steps.then(function (hit) {
-        if (hit) return hit;
+    if ((ent ? US_FCC[ent.dxcc] : /^[AKNW]/.test(where)) && where.indexOf("/") < 0) {
+      callookP = Promise.resolve().then(function () {
         return timeoutFetch("https://callook.info/" + encodeURIComponent(where) + "/json", 5000).then(function (r) { return r.json(); }).then(function (j) {
           if (!j || j.status !== "VALID" || !j.location) return null;
           var g = j.location.gridsquare || (j.location.latitude ? G.latLonToGrid(+j.location.latitude, +j.location.longitude, 6) : "");
           var st = /,\s*([A-Z]{2})\s+\d{5}/.exec((j.address && j.address.line2) || "");
-          var dx = st && G.STATES[st[1]] ? (st[1] === "AK" ? 6 : st[1] === "HI" ? 110 : 291) : (ent && ent.dxcc) || 291;
+          if (st && (!G.STATES[st[1]] || G.CA_PROV[st[1]])) st = null;
+          var dx = st ? (st[1] === "AK" ? 6 : st[1] === "HI" ? 110 : 291) : (ent && ent.dxcc) || 291;
           var e3 = G.entityByDxcc(dx);
           return fromGrid(g, "callook", { dxcc: dx, country: e3 ? e3.name : "United States", st: st ? st[1] : undefined });
         }).catch(function () { return null; });
       });
     }
+    // QRZ first, else callook, but never more than 7 seconds in all: then the fallbacks below.
+    var steps = qrzP.then(function (hit) { return hit || callookP; });
+    var deadline = new Promise(function (r) { setTimeout(function () { r(null); }, 7000); });
     var picked = /^dx:(\d+)$/.exec(chosenState || "");
     var pickedEnt = picked && G.entityByDxcc(+picked[1]);
     if (picked) chosenState = "";
-    return steps.then(function (hit) {
+    return Promise.race([steps, deadline]).then(function (hit) {
       if (hit) { if (chosenState && !hit.st) hit.st = chosenState; return hit; }
       if (pickedEnt) return { lat: pickedEnt.lat, lon: pickedEnt.lon, how: "dxcc", dxcc: pickedEnt.dxcc, country: pickedEnt.name };
       if (chosenState) {
-        var dx = G.CA_PROV[chosenState] ? 1 : 291;
+        var dx = G.CA_PROV[chosenState] ? 1 : chosenState === "AK" ? 6 : chosenState === "HI" ? 110 : 291;
         var s = G.stateCentre(chosenState, dx);
-        if (s) return { lat: s.lat, lon: s.lon, how: "state", st: chosenState, dxcc: dx, country: dx === 1 ? "Canada" : "United States" };
+        if (s) return { lat: s.lat, lon: s.lon, how: "state", st: chosenState, dxcc: dx, country: (G.entityByDxcc(dx) || {}).name || "United States" };
       }
       if (ent) return { lat: ent.lat, lon: ent.lon, how: "prefix", dxcc: ent.dxcc, country: ent.name };
       return null;
@@ -688,7 +714,7 @@
     var key = q.co || "";
     if (key && !all.some(function (x) { return x.co === key; })) b.push(["🌍 First ever " + key + "!", ""]);
     else if (key && !q.usa && !today.some(function (x) { return x.co === key; })) b.push(["🌍 New country today!", "blue"]);
-    if (q.usa && q.st && G.STATES[q.st] && !today.some(function (x) { return x.usa && x.st === q.st; })) b.push(["⭐ New state today: " + G.STATES[q.st][2], "green"]);
+    if (q.usa && q.st && G.STATES[q.st] && q.st !== "DC" && !today.some(function (x) { return x.usa && x.st === q.st; })) b.push(["⭐ New state today: " + G.STATES[q.st][2], "green"]);
     var prevFar = today.reduce(function (m, x) { return x.km != null && x.km > m ? x.km : m; }, 0);
     if (today.length && q.km > prevFar) b.push(["🏆 Farthest today!", ""]);
     return b;

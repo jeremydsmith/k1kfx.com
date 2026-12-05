@@ -33,7 +33,9 @@
       if (Object.keys(r.fields).length) recs.push(r.fields);
       rest = rest.slice(r.next);
     }
-    return { program: program.replace(/\s+/g, " ").trim(), header: hdr, records: recs };
+    // The name ends up in fingerprints, commit messages and file names: keep it short and plain.
+    program = program.replace(/[^\w .\/+-]/g, "").replace(/\s+/g, " ").trim().slice(0, 40) || "Unknown logger";
+    return { program: program, header: hdr, records: recs };
   }
   // Reads <name:len[:type]>value tokens until <eor> (when stopAtEor) or the end.
   function readFields(s, stopAtEor) {
@@ -90,10 +92,22 @@
     if (sub === "FT4") return "FT4";
     if (mode === "USB" || mode === "LSB" || sub === "USB" || sub === "LSB") return "SSB";
     if (mode === "MFSK" && sub) return sub;
+    if (mode === "MFSK" && freq) return digiByFreq(freq) || "MFSK";
     // FreeDV is a submode of DIGITALVOICE; on HF, plain DIGITALVOICE can only be FreeDV.
     if (mode === "FREEDV" || sub === "FREEDV") return "FreeDV";
     if (mode === "DIGITALVOICE") return sub ? sub : ((freq && freq < 30) || HF[band] ? "FreeDV" : "Digital voice");
     return mode || "?";
+  }
+  // Some logbooks (QRZ) drop FT8/FT4/JS8 to plain MFSK. Their standard dial frequencies tell
+  // them apart: a signal sits 0–3.2 kHz above the dial. Where two modes share a dial, no guess.
+  var DIALS = {
+    FT8: [1.84, 3.573, 5.357, 7.074, 10.136, 14.074, 18.1, 21.074, 24.915, 28.074],
+    FT4: [3.575, 7.0475, 10.14, 14.08, 18.104, 21.14, 24.919, 28.18],
+    JS8: [3.578, 7.078, 10.13, 14.078, 18.104, 21.078, 24.922, 28.078]
+  };
+  function digiByFreq(f) {
+    var hits = Object.keys(DIALS).filter(function (m) { return DIALS[m].some(function (d) { return f >= d - 0.0001 && f <= d + 0.0032; }); });
+    return hits.length === 1 ? hits[0] : "";
   }
   function isoTime(d, t) {
     d = String(d || "").trim();
@@ -112,10 +126,14 @@
   function normalise(rec, program) {
     var call = String(rec.call || "").toUpperCase().trim();
     var t = isoTime(rec.qso_date, rec.time_on);
-    if (!call || !t) return null;
+    if (!CALL_RE.test(call) || !t) return null;
     var freq = freqMHz(parseFloat(rec.freq) || 0);
     var band = String(rec.band || "").toLowerCase().trim();
     if (!BAND_NAMES[band]) band = bandFromFreq(freq) || band;
+    // A band label is trusted over the frequency (a fixed band often keeps the old frequency),
+    // except that a VHF/UHF frequency always wins: the log is HF only.
+    var fb = bandFromFreq(freq);
+    if (fb && !HF[fb]) band = fb;
     var park = String(rec.my_pota_ref || (/pota/i.test(rec.my_sig || "") ? rec.my_sig_info : "") || "").toUpperCase().split(",")[0].trim();
     var q = {
       c: call,
@@ -124,20 +142,21 @@
       m: normMode(rec.mode, rec.submode, freq, band),
       f: freq || undefined,
       g: G.grid6(rec.gridsquare) || undefined,
-      st: String(rec.state || "").toUpperCase() || undefined,
-      d: rec.dxcc ? +rec.dxcc : undefined,
-      p: park || undefined,
+      st: shaped("state", rec.state) || undefined,
+      d: rec.dxcc && /^\d{1,3}$/.test(String(rec.dxcc).trim()) ? +rec.dxcc : undefined,
+      p: REF.test(park) ? park : undefined,
       mg: G.grid4(rec.my_gridsquare) || undefined,
-      op: String(rec.station_callsign || rec.operator || "").toUpperCase() || undefined,
-      rs: rec.rst_sent || undefined,
-      rr: rec.rst_rcvd || undefined,
+      op: shaped("station_callsign", rec.station_callsign) || shaped("operator", rec.operator) || undefined,
+      rs: shaped("rst_sent", rec.rst_sent) || undefined,
+      rr: shaped("rst_rcvd", rec.rst_rcvd) || undefined,
       src: [program]
     };
     // Some logbooks drop the submode: an MFSK contact whose comment says JS8 was JS8.
     if (q.m === "MFSK" && /\bJS8/i.test(rec.comment || "")) q.m = "JS8";
-    // One fingerprint per logger copy, so re-uploading a file is recognised even after merging.
-    // The band is part of it, so a copy whose band was corrected in the logger counts as an edit, not a dupe.
-    q.fp = [program + "|" + t + "|" + q.m + "|" + band];
+    if (!/^[A-Z0-9][A-Z0-9 -]{0,15}$/i.test(q.m)) q.m = "?";
+    // One fingerprint per logger copy, so re-uploading a file is recognised even after merging:
+    // logger | time | mode | band | a short check of what it says (call, grid, state, park, reports).
+    // The band and the check make a copy corrected in the logger count as an edit, not a dupe.
     if (!q.mg && rec.my_lat && rec.my_lon) {
       var la = adifCoord(rec.my_lat), lo = adifCoord(rec.my_lon);
       if (la != null && lo != null) q.mg = G.latLonToGrid(la, lo, 4);
@@ -149,7 +168,41 @@
     // JJ00 is 0°,0° in the Gulf of Guinea: a logbook's "no position", never a real station.
     if (G.grid4(q.g) === "JJ00") delete q.g;
     if (G.grid4(q.mg) === "JJ00") delete q.mg;
+    q.fp = [program + "|" + t + "|" + q.m + "|" + band + "|" + contentHash(q)];
     return q;
+  }
+  function contentHash(q) {
+    var s = [q.c, q.g || "", q.st || "", q.p || "", q.rs || "", q.rr || ""].join("|"), h = 2166136261;
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return (h >>> 0).toString(36);
+  }
+  // Values must look like what the field holds, so a name typed into OPERATOR (or junk in a
+  // signal report) never reaches the public log or archive.
+  var CALL_RE = /^(?=.*\d)(?=.*[A-Z])[A-Z0-9\/]{3,20}$/;
+  var REF = /^[A-Z0-9]{1,4}-\d{1,6}$/;
+  var SHAPE = {
+    call: CALL_RE, station_callsign: CALL_RE, operator: CALL_RE,
+    rst_sent: /^[+-]?\d{1,3}$/, rst_rcvd: /^[+-]?\d{1,3}$/,
+    state: /^[A-Z]{2,3}$/, my_state: /^[A-Z]{2,3}$/,
+    qso_date: /^\d{8}$/, qso_date_off: /^\d{8}$/, time_on: /^\d{3,6}$/, time_off: /^\d{3,6}$/,
+    band: /^[0-9.]{1,6}(m|cm|mm)$/i, band_rx: /^[0-9.]{1,6}(m|cm|mm)$/i,
+    freq: /^\d{1,7}(\.\d{1,9})?$/, freq_rx: /^\d{1,7}(\.\d{1,9})?$/,
+    mode: /^[A-Z0-9-]{1,16}$/i, submode: /^[A-Z0-9-]{1,16}$/i, tx_pwr: /^\d{1,5}(\.\d{1,3})?\s*W?$/i,
+    dxcc: /^\d{1,3}$/, my_dxcc: /^\d{1,3}$/, cqz: /^\d{1,2}$/, ituz: /^\d{1,2}$/, my_cq_zone: /^\d{1,2}$/, my_itu_zone: /^\d{1,2}$/,
+    cont: /^[A-Z]{2}$/i, pfx: /^[A-Z0-9]{1,8}$/i,
+    sig: /^[A-Z0-9 _-]{1,16}$/i, my_sig: /^[A-Z0-9 _-]{1,16}$/i,
+    sig_info: /^[A-Z0-9\/@,. -]{1,80}$/i, my_sig_info: /^[A-Z0-9\/@,. -]{1,80}$/i,
+    pota_ref: /^[A-Z0-9\/@,. -]{1,80}$/i, my_pota_ref: /^[A-Z0-9\/@,. -]{1,80}$/i,
+    sota_ref: /^[A-Z0-9\/-]{1,20}$/i, my_sota_ref: /^[A-Z0-9\/-]{1,20}$/i,
+    wwff_ref: /^[A-Z0-9-]{1,20}$/i, my_wwff_ref: /^[A-Z0-9-]{1,20}$/i,
+    iota: /^[A-Z]{2}-\d{3}$/i, my_iota: /^[A-Z]{2}-\d{3}$/i,
+    prop_mode: /^[A-Z0-9-]{1,12}$/i, sat_name: /^[A-Z0-9 -]{1,20}$/i
+  };
+  // → the trimmed value if it has the right shape, else "".
+  function shaped(k, v) {
+    v = String(v == null ? "" : v).trim();
+    if (/^(call|station_callsign|operator|state|my_state)$/.test(k)) v = v.toUpperCase();
+    return v && (!SHAPE[k] || SHAPE[k].test(v)) ? v : "";
   }
   // ADIF location "N041 30.000" → 41.5
   function adifCoord(s) {
@@ -160,15 +213,33 @@
   }
 
   // ── merging ──
+  var LIVE = /K1KFX Globe live/i;
+  var LOOKUP = { qrz: 1, callook: 1 }; // places found by looking the call up, not written in a log
   function score(q) {
     var s = 0;
     if (q.src.some(function (x) { return AUTO.test(x); })) s += 4;
-    if (q.g) s += 2;
+    if (q.g && !LOOKUP[q.q]) s += 2; // a grid the logger itself recorded
     if (q.rs && !/^\+?0$/.test(q.rs)) s += 1;
+    // A contact tapped in live mode is a quick note: any real logger's copy beats it.
+    if (q.src.length && q.src.every(function (x) { return LIVE.test(x); })) s -= 20;
     return s;
   }
   var FIELDS = ["c", "t", "b", "m", "f", "g", "st", "d", "p", "mg", "op", "rs", "rr"];
-  function combine(a, b) {
+  var PLACE = ["la", "lo", "q", "co", "ml", "km"];
+  // A looked-up location is a guess about the station's home. Drop it when the other copy has
+  // a grid of its own, or writes the call so it says somewhere else (VP2V/WE9G vs WE9G), so the
+  // contact is placed again from what the logs say.
+  function forgetLookup(q, other) {
+    if (!LOOKUP[q.q]) return q;
+    var moved = G.locationPart(other.c) !== G.locationPart(q.c);
+    if (!moved && !(other.g && !LOOKUP[other.q])) return q;
+    var c = Object.assign({}, q);
+    ["g", "la", "lo", "q", "km", "co"].forEach(function (k) { delete c[k]; });
+    if (moved) { delete c.st; delete c.d; }
+    return c;
+  }
+  function combine(a0, b0) {
+    var a = forgetLookup(a0, b0), b = forgetLookup(b0, a0);
     var hi = score(b) > score(a) ? b : a, lo = hi === a ? b : a, out = {};
     FIELDS.forEach(function (k) { var v = hi[k] != null ? hi[k] : lo[k]; if (v != null) out[k] = v; });
     // A call written with its portable prefix (VP2V/WE9G) says more than the bare one.
@@ -177,7 +248,8 @@
     if (lo.g && out.g && lo.g.length > out.g.length && G.grid4(lo.g) === G.grid4(out.g)) out.g = lo.g;
     out.src = uniq(hi.src.concat(lo.src));
     out.fp = uniq((hi.fp || []).concat(lo.fp || []));
-    ["la", "lo", "q", "co", "ml", "km"].forEach(function (k) { if (hi[k] != null) out[k] = hi[k]; else if (lo[k] != null) out[k] = lo[k]; });
+    PLACE.forEach(function (k) { if (hi[k] != null) out[k] = hi[k]; else if (lo[k] != null) out[k] = lo[k]; });
+    if (out.la == null) PLACE.forEach(function (k) { if (k !== "ml") delete out[k]; });
     unplaceIfGridMoved(out, hi.la != null ? hi : lo);
     return out;
   }
@@ -186,92 +258,149 @@
     if (out.la != null && out.g && placed.g !== out.g) { delete out.la; delete out.lo; delete out.q; delete out.km; }
   }
   function uniq(a) { return a.filter(function (x, i) { return a.indexOf(x) === i; }); }
-  function minutesApart(a, b) { return Math.abs(Date.parse(a.t) - Date.parse(b.t)) / 60000; }
+  var msCache = {};
+  function ms(t) { var v = msCache[t]; if (v === undefined) v = msCache[t] = Date.parse(t); return v; }
+  function minutesApart(a, b) { return Math.abs(ms(a.t) - ms(b.t)) / 60000; }
   function shareSource(a, b) { return a.src.some(function (x) { return b.src.indexOf(x) >= 0; }); }
   var AGGREGATOR = /qrzlog|lotw|clublog|eqsl|hrdlog/i;
   function sharedAreAggregators(a, b) {
     return a.src.filter(function (x) { return b.src.indexOf(x) >= 0; }).every(function (x) { return AGGREGATOR.test(x); });
   }
+  function diffParks(a, b) { return !!(a.p && b.p && a.p !== b.p); }
 
-  // Decide what an incoming record is relative to one already kept.
-  //  "dupe"  – the same record uploaded again (same logger, same call/band/mode, same minute)
-  //  "merge" – the same contact from a different logger (±10 min, mode may differ)
-  function relation(kept, inc) {
-    if (kept.b !== inc.b || !G.callsMatch(kept.c, inc.c)) return null;
-    if (kept.fp && inc.fp && kept.fp.indexOf(inc.fp[0]) >= 0) return "dupe";
+  // Is this the same contact from a different logger? (±10 min, mode may differ)
+  function sameContact(kept, inc) {
+    if (kept.b !== inc.b || !G.callsMatch(kept.c, inc.c)) return false;
     // Logged at two different parks: two real contacts (a park-to-park or a second activation).
-    if (kept.p && inc.p && kept.p !== inc.p) return null;
+    if (diffParks(kept, inc)) return false;
     // One logger never logs the same contact twice, but an online logbook (QRZ, LoTW…)
     // collects uploads from several loggers, so copies inside it are merged — but only when
     // they are close together, since its times are rounded rather than off by minutes.
     if (shareSource(kept, inc)) {
-      if (!sharedAreAggregators(kept, inc)) return null;
-      return minutesApart(kept, inc) <= 3 ? "merge" : null;
+      if (!sharedAreAggregators(kept, inc)) return false;
+      return minutesApart(kept, inc) <= 3;
     }
-    return minutesApart(kept, inc) <= 10 ? "merge" : null;
+    return minutesApart(kept, inc) <= 10;
   }
   function brief(q) { return { t: q.t, m: q.m, c: q.c, b: q.b, src: (q.src || []).join(" + ") }; }
+  // Fingerprint: logger | time | mode | band | content check. Older ones lack the last part (or two).
+  function fpBase(f) { return f.split("|").slice(0, 4).join("|"); }
+  function fpProgram(f) { return f.split("|")[0]; }
+  function callKeys(c) { return uniq([G.baseCall(c)].concat(String(c).split("/").filter(Boolean))); }
 
   /* merge(existing, incoming, opts) → { qsos, added, merged, dupes, edited }
      existing: already-published records; incoming: normalised new records.
-     opts.separate: { fp: true } incoming copies the user chose not to merge
-     opts.keepBoth: { fp: true } incoming copies the user chose not to treat as an edit
+     opts.separate: { key: true } incoming copies the user chose not to merge
+     opts.keepBoth: { key: true } incoming copies the user chose not to treat as an edit
+     (key = the copy's fingerprint + "|" + its base call, as in note.key)
      Records get .note = { kind: "merge" | "edit", key, was, now, gap, flag } for the preview. */
   function merge(existing, incoming, opts) {
     opts = opts || {};
     var separate = opts.separate || {}, keepBoth = opts.keepBoth || {};
-    var list = existing.map(function (q) {
+    var list = [], byFp = {}, byCall = {}, byMinute = {}, consumed = {};
+    function index(i) {
+      var q = list[i];
+      (q.fp || []).forEach(function (f) { byFp[f] = i; });
+      callKeys(q.c).forEach(function (k) { (byCall[k] = byCall[k] || []).push(i); });
+      var mk = q.t.slice(0, 16);
+      (byMinute[mk] = byMinute[mk] || []).push(i);
+    }
+    existing.forEach(function (q) {
       var c = Object.assign({}, q); c.src = (q.src || []).slice(); c.saved = true; c.savedSrc = c.src.slice();
       // Fingerprints saved before 2026-12-05 had no band: it was the record's own.
       c.fp = (q.fp || []).map(function (f) { return f.split("|").length === 3 ? f + "|" + q.b : f; });
-      return c;
+      list.push(c); index(list.length - 1);
     });
+    // Every copy in this upload, so a saved contact whose own copy is still in the files is
+    // never mistaken for one that was edited away.
+    var incFull = {}, incBase = {};
+    incoming.forEach(function (q) { q.fp.forEach(function (f) { incFull[f] = 1; incBase[fpBase(f)] = 1; }); });
+    function copyStillHere(old, prog) {
+      return (old.fp || []).some(function (f) {
+        if (fpProgram(f) !== prog) return false;
+        return f.split("|").length >= 5 ? !!incFull[f] : !!incBase[f];
+      });
+    }
+    function candidates(inc) {
+      var seen = {}, out = [];
+      callKeys(inc.c).concat([]).forEach(function (k) { (byCall[k] || []).forEach(function (i) { if (!seen[i]) { seen[i] = 1; out.push(i); } }); });
+      return out;
+    }
     var stats = { added: 0, merged: 0, dupes: 0, edited: 0 };
+    function replaceWithEdit(j, inc, key) {
+      var old = list[j];
+      var base = forgetLookup(old, inc), out = {};
+      FIELDS.forEach(function (k) { var v = inc[k] != null ? inc[k] : base[k]; if (v != null) out[k] = v; });
+      out.src = uniq(old.src.concat(inc.src));
+      out.fp = uniq((old.fp || []).concat(inc.fp));
+      // Same call and grid: the pin stays. Anything else is placed again.
+      if (old.c === out.c && old.g === out.g && base.la != null) ["la", "lo", "q", "co", "km"].forEach(function (k) { if (base[k] != null) out[k] = base[k]; });
+      out.saved = true; out.savedSrc = old.savedSrc; out.wasEdited = true;
+      out.note = { kind: "edit", key: key, was: brief(old), now: brief(inc), gap: minutesApart(old, inc), flag: true };
+      list[j] = out; consumed[j] = 1; index(j);
+      stats.edited++;
+    }
     incoming.slice().sort(function (a, b) { return a.t < b.t ? -1 : 1; }).forEach(function (inc) {
-      var key = inc.fp[0];
-      var best = null, bestRel = null, bestDt = 1e9;
-      for (var i = 0; i < list.length; i++) {
-        var rel = relation(list[i], inc);
-        if (!rel) continue;
-        if (rel === "merge" && separate[key]) continue;
-        var dt = minutesApart(list[i], inc);
-        if (rel === "dupe") { best = i; bestRel = rel; break; }
-        if (dt < bestDt) { best = i; bestRel = rel; bestDt = dt; }
+      var f = inc.fp[0], base = fpBase(f), prog = inc.src[0];
+      var key = f + "|" + G.baseCall(inc.c);
+      // 1. This very copy is already in the log (even if that contact was edited since).
+      if (byFp[f] !== undefined) { stats.dupes++; return; }
+      var cands = candidates(inc), i, k;
+      // An older fingerprint without the content check: nothing more to compare, so a dupe.
+      for (i = 0; i < cands.length; i++) {
+        k = list[cands[i]];
+        if (G.callsMatch(k.c, inc.c) && !diffParks(k, inc) && (k.fp || []).indexOf(base) >= 0) { stats.dupes++; return; }
       }
-      // An older copy of a contact that was since edited (band or mode corrected) is a dupe too.
-      if (bestRel !== "dupe" && list.some(function (k) { return k.fp && k.fp.indexOf(key) >= 0 && G.callsMatch(k.c, inc.c); })) bestRel = "dupe";
-      if (bestRel === "dupe") { stats.dupes++; return; }
-      if (bestRel === "merge") {
+      // 2. The same logger's copy at the same time, band and mode now says something else
+      //    (a fixed grid, report, state or prefix), and the old version isn't in this upload.
+      if (!keepBoth[key]) {
+        for (i = 0; i < cands.length; i++) {
+          var j0 = cands[i]; k = list[j0];
+          if (!k.saved || consumed[j0] || !G.callsMatch(k.c, inc.c) || diffParks(k, inc)) continue;
+          if (!(k.fp || []).some(function (x) { return fpBase(x) === base; }) || copyStillHere(k, prog)) continue;
+          replaceWithEdit(j0, inc, key);
+          return;
+        }
+      }
+      // 3. The same contact from another logger.
+      var best = null, bestDt = 1e9;
+      if (!separate[key]) {
+        for (i = 0; i < cands.length; i++) {
+          if (!sameContact(list[cands[i]], inc)) continue;
+          var dt = minutesApart(list[cands[i]], inc);
+          if (dt < bestDt) { best = cands[i]; bestDt = dt; }
+        }
+      }
+      if (best != null) {
         var was = list[best];
-        var gap = minutesApart(was, inc);
         list[best] = combine(was, inc);
-        ["isNew", "saved", "savedSrc"].forEach(function (k) { if (was[k]) list[best][k] = was[k]; });
+        ["isNew", "saved", "savedSrc"].forEach(function (x) { if (was[x]) list[best][x] = was[x]; });
         list[best].wasMerged = true;
-        list[best].note = { kind: "merge", key: key, was: brief(was), now: brief(inc), gap: gap, flag: gap > 3 || was.m !== inc.m };
+        list[best].note = { kind: "merge", key: key, was: brief(was), now: brief(inc), gap: bestDt, flag: bestDt > 3 || was.m !== inc.m };
+        index(best);
         stats.merged++;
         return;
       }
-      // Same logger, same station, within 10 minutes of a saved contact, but not the same
-      // copy: almost always the contact was edited in the logger and exported again.
+      // 4. Edited in the logger and exported again: the same logger's saved copy is gone from
+      //    this upload, and this one is close to it. A time fix keeps band and mode; a band or
+      //    mode fix keeps the time; a callsign fix keeps time (to the second), band and mode.
       if (!keepBoth[key]) {
-        for (var j = 0; j < list.length; j++) {
-          var old = list[j];
-          if (!old.saved || old.savedSrc.indexOf(inc.src[0]) < 0 || !G.callsMatch(old.c, inc.c) || minutesApart(old, inc) > 10) continue;
-          if (old.p && inc.p && old.p !== inc.p) continue;
-          var out = {};
-          FIELDS.forEach(function (k) { var v = inc[k] != null ? inc[k] : old[k]; if (v != null) out[k] = v; });
-          out.src = uniq(old.src.concat(inc.src));
-          out.fp = uniq((old.fp || []).concat(inc.fp));
-          if (old.c !== inc.c || old.g !== out.g) { /* placed again below */ } else ["la", "lo", "q", "co", "km"].forEach(function (k) { if (old[k] != null) out[k] = old[k]; });
-          out.saved = true; out.savedSrc = old.savedSrc; out.wasEdited = true;
-          out.note = { kind: "edit", key: key, was: brief(old), now: brief(inc), gap: minutesApart(old, inc), flag: true };
-          list[j] = out;
-          stats.edited++;
+        var pool = cands.slice();
+        if (!/:00Z$/.test(inc.t)) (byMinute[inc.t.slice(0, 16)] || []).forEach(function (x) { if (pool.indexOf(x) < 0) pool.push(x); });
+        for (i = 0; i < pool.length; i++) {
+          var j = pool[i], old = list[j];
+          if (!old.saved || consumed[j] || old.savedSrc.indexOf(prog) < 0 || diffParks(old, inc)) continue;
+          if (copyStillHere(old, prog)) continue;
+          var sameMin = old.t.slice(0, 16) === inc.t.slice(0, 16), sameBM = old.b === inc.b && old.m === inc.m;
+          var ok = G.callsMatch(old.c, inc.c) ? minutesApart(old, inc) <= 10 && (sameMin || sameBM)
+            : old.t === inc.t && sameBM && !/:00Z$/.test(inc.t);
+          if (!ok) continue;
+          replaceWithEdit(j, inc, key);
           return;
         }
       }
       var n = Object.assign({}, inc); n.isNew = true;
-      list.push(n); stats.added++;
+      list.push(n); index(list.length - 1); stats.added++;
     });
     list.sort(function (a, b) { return a.t < b.t ? -1 : a.t > b.t ? 1 : 0; });
     return { qsos: list, added: stats.added, merged: stats.merged, dupes: stats.dupes, edited: stats.edited };
@@ -300,21 +429,30 @@
         // At a park, the park's own location wins: some logbooks (QRZ) stamp the home grid on everything.
         if (!q.p) return;
         if (parks[q.p]) { q.mg = parks[q.p]; return; }
-        if (!opts.parkLookup) { if (q.mg) parks[q.p] = q.mg; return; }
+        // Only the POTA site's answer is remembered for the park. If it can't be reached, this
+        // record keeps its own grid, and the park is asked about again next time.
+        if (!opts.parkLookup) return;
         return opts.parkLookup(q.p).then(function (g) {
-          if (g) { parks[q.p] = g; q.mg = g; } else if (q.mg) parks[q.p] = q.mg;
-        }, function () { if (q.mg) parks[q.p] = q.mg; });
+          if (g) { parks[q.p] = g; q.mg = g; }
+        }, function () {});
       })
       .then(function () {
         // The fallback is for the files being added now, never for contacts already published.
         if (!q.mg && opts.fallbackGrid && (q.isNew || q.wasEdited)) { q.mg = G.grid4(opts.fallbackGrid); q.usedFallback = true; }
         if (!needContact) return;
+        // A portable station (W1AW/4, VE3/K1ABC) isn't at home: some logbooks fill in the home
+        // grid anyway. If it is far from the state the log gives, trust the state instead.
+        var portable = q.c.indexOf("/") >= 0, sc = q.st && G.stateCentre(q.st, q.d || (G.prefixLookup(q.c) || {}).dxcc);
+        if (q.g && portable && sc && G.distKm([sc.lat, sc.lon], G.gridToLatLon(q.g)) > 900) delete q.g;
         if (q.g) return setContact(q, G.gridToLatLon(q.g), "grid");
+        // A lookup finds the home address, which is wrong for a portable call with a known state.
+        if (portable && sc) return roughPlace(q);
         if (opts.qrz) {
           return opts.qrz(G.locationPart(q.c) || q.c).then(function (r) {
+            // A state or country is worth keeping even when the lookup has no position.
+            if (r && !q.d && r.dxcc) q.d = +r.dxcc;
+            if (r && !q.st && /^[A-Z]{2,3}$/i.test(r.state || "")) q.st = String(r.state).toUpperCase();
             if (r && (r.grid || r.lat != null)) {
-              if (!q.d && r.dxcc) q.d = +r.dxcc;
-              if (!q.st && r.state) q.st = String(r.state).toUpperCase();
               var g6 = G.grid6(r.grid);
               if (!g6 && r.lat != null && r.lon != null) g6 = G.latLonToGrid(+r.lat, +r.lon, 6);
               if (G.grid4(g6) === "JJ00") g6 = ""; // 0°,0°: the lookup had no real position
@@ -362,7 +500,7 @@
       v: 1,
       updated: new Date().toISOString(),
       parks: parks || {},
-      qsos: qsos.map(publicRecord)
+      qsos: qsos.filter(onHF).map(publicRecord) // HF only, whatever came in
     };
   }
 
@@ -398,10 +536,11 @@
       var parts = [];
       Object.keys(rec).forEach(function (k) {
         if (!KEEP[k]) return;
-        var v = String(rec[k] == null ? "" : rec[k]).trim();
+        var v = shaped(k, rec[k]);
         // The other station's grid keeps six characters; K1KFX's own location stays at four.
         if (k === "gridsquare") v = G.grid6(v);
         if (k === "my_gridsquare") v = G.grid4(v);
+        if ((k === "gridsquare" || k === "my_gridsquare") && G.grid4(v) === "JJ00") v = "";
         if (v === "") return;
         parts.push("<" + k.toUpperCase() + ":" + utf8Len(v) + ">" + v);
       });
