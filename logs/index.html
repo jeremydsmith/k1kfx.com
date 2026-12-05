@@ -56,6 +56,10 @@
   .warn { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: #fff4d6; color: #6b4b00; font-size: 14.5px; }
   @media (prefers-color-scheme: dark) { .warn { background: #33280a; color: #ffd982; } }
   .warn .row { margin-top: 8px; }
+  .warn ul.checks { margin: 8px 0 0; padding-left: 18px; }
+  .warn ul.checks li { margin: 6px 0; line-height: 1.45; }
+  .warn ul.checks .link { min-height: 36px; padding: 0 6px; }
+  .warn ul.checks .muted { color: inherit; opacity: .8; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 14px; }
   th { text-align: left; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--line); }
   td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -229,8 +233,11 @@
         files.push({ name: f.name, text: text, parsed: parsed });
       });
     });
-    Promise.all(reads).then(function () { drawFiles(); run(); });
+    Promise.all(reads).then(function () { resetChoices(); drawFiles(); run(); });
   }
+  // Choices made in the preview ("keep separate", "keep both") belong to this set of files.
+  var separate = {}, keepBoth = {}, sessionFallback = "";
+  function resetChoices() { separate = {}; keepBoth = {}; }
   function drawFiles() {
     $("#files").innerHTML = files.map(function (f, i) {
       return '<div class="file"><span class="n">' + esc(f.name) + '</span><span class="m">' + esc(f.parsed.program) + " · " + f.parsed.records.length + '</span><button data-i="' + i + '" aria-label="Remove">✕</button></div>';
@@ -239,7 +246,7 @@
   $("#files").addEventListener("click", function (e) {
     var b = e.target.closest("button[data-i]");
     if (!b) return;
-    files.splice(+b.dataset.i, 1); drawFiles();
+    files.splice(+b.dataset.i, 1); resetChoices(); drawFiles();
     if (files.length) run(); else $("#previewBox").hidden = true;
   });
 
@@ -263,7 +270,7 @@
         if (timer) clearTimeout(timer);
         if (!j || j.status !== "VALID" || !j.location) return null;
         if (!+j.location.latitude && !+j.location.longitude) j.location = { gridsquare: "" }; // no geocode on file
-        var st = /,s*([A-Z]{2})s+d{5}/.exec((j.address && j.address.line2) || "");
+        var st = /,\s*([A-Z]{2})\s+\d{5}/.exec((j.address && j.address.line2) || "");
         st = st && G.STATES[st[1]] ? st[1] : "";
         return { grid: j.location.gridsquare || "", lat: j.location.latitude != null ? +j.location.latitude : null, lon: j.location.longitude != null ? +j.location.longitude : null,
           state: st, dxcc: st === "AK" ? 6 : st === "HI" ? 110 : (e && e.dxcc) || 291, how: "callook" };
@@ -276,29 +283,32 @@
   }
   var PRECISE = { grid: 1, qrz: 1, callook: 1 };
   function isMe(op) { return !op || G.callsMatch(op, ME); }
+  function recordIsMe(r) { return includeOthers || isMe(String(r.station_callsign || r.operator || "").toUpperCase()); }
+  function touchedOf(m) { return m.qsos.filter(function (q) { return q.isNew || q.wasMerged || q.wasEdited; }); }
   function run() {
     var id = ++runId;
     $("#previewBox").hidden = false;
     $("#preview").innerHTML = "";
+    $("#improveOut").innerHTML = "";
     $("#working").textContent = "Reading the log…";
     loadExisting().then(function (existing) {
       if (id !== runId) return;
       existing = existing || { qsos: [], parks: {} };
       var parks = Object.assign({}, existing.parks || {});
-      var incoming = [], others = 0;
+      var incoming = [], others = 0, skipped = 0;
       files.forEach(function (f) {
         f.parsed.records.forEach(function (r) {
           var q = A.normalise(r, f.parsed.program);
-          if (!q) return;
+          if (!q) { skipped++; return; }
           if (!isMe(q.op)) { others++; if (!includeOthers) return; }
           incoming.push(q);
         });
       });
-      var m = A.merge(existing.qsos || [], incoming);
+      var m = A.merge(existing.qsos || [], incoming, { separate: separate, keepBoth: keepBoth });
       var useQrz = window.K1Qrz && K1Qrz.available();
-      var todo = m.qsos.filter(function (q) { return (q.isNew || q.wasMerged) && !q.g; }).length;
+      var todo = touchedOf(m).filter(function (q) { return !q.g; }).length;
       $("#working").textContent = todo ? "Looking up " + todo + " contacts without a grid square" + (useQrz ? " on QRZ" : "") + "…" : "Placing contacts on the map…";
-      var fallback = ""; try { fallback = localStorage.getItem(FALLBACK_KEY) || ""; } catch (e) {}
+      var fallback = sessionFallback;
       return A.locate(m.qsos, {
         parks: parks,
         qrz: lookupStation,
@@ -306,7 +316,7 @@
         fallbackGrid: fallback
       }).then(function () {
         if (id !== runId) return;
-        result = { existing: existing, merged: m, parks: parks, others: others, fallback: fallback };
+        result = { existing: existing, merged: m, parks: parks, others: others, skipped: skipped, fallback: fallback };
         $("#working").textContent = "";
         drawPreview();
       });
@@ -319,23 +329,41 @@
   var Q_LABEL = { grid: "", qrz: "QRZ", callook: "", state: "middle of state", dxcc: "middle of country", prefix: "middle of country", none: "no location" };
   function drawPreview() {
     var m = result.merged;
-    var touched = m.qsos.filter(function (q) { return q.isNew || q.wasMerged; });
+    var touched = touchedOf(m);
     var rough = touched.filter(function (q) { return q.q === "state" || q.q === "dxcc" || q.q === "prefix"; });
     var noMe = touched.filter(function (q) { return !q.ml; });
     var noThem = touched.filter(function (q) { return q.q === "none"; });
+    var fellBack = touched.filter(function (q) { return q.usedFallback; });
+    var check = touched.filter(function (q) { return q.note && q.note.flag; });
     var html = '<div class="sum">' +
       "<div><b>" + m.added + "</b><span>new contacts</span></div>" +
       "<div><b>" + m.merged + "</b><span>merged copies</span></div>" +
+      (m.edited ? "<div><b>" + m.edited + "</b><span>edited</span></div>" : "") +
       "<div><b>" + m.dupes + "</b><span>already saved</span></div>" +
       "<div><b>" + (result.existing.qsos || []).length + "→" + m.qsos.length + "</b><span>total in log</span></div>" +
       "</div>";
+    if (result.skipped) {
+      html += '<div class="warn">' + result.skipped + " record" + (result.skipped === 1 ? " was" : "s were") + " skipped: no callsign, or a date or time that doesn't exist.</div>";
+    }
+    if (check.length) {
+      html += '<div class="warn"><b>Check ' + (check.length === 1 ? "this one" : "these " + check.length) + ".</b> " +
+        "Each line shows two log entries that will be saved as one contact. If they were really two different contacts, keep them apart.<ul class=\"checks\">" +
+        check.map(function (q) {
+          var n = q.note, edit = n.kind === "edit";
+          return "<li><b>" + esc(q.c) + "</b> " + (edit ? "looks like an edit of a saved contact" : "logged twice, " + Math.round(n.gap) + " min apart") + ": " +
+            '<span class="muted">' + esc(line(n.was)) + " &nbsp;→&nbsp; " + esc(line(n.now)) + "</span> " +
+            '<button class="link" data-split="' + esc(n.key) + '" data-kind="' + n.kind + '">' + (edit ? "Keep both" : "Keep separate") + "</button></li>";
+        }).join("") + "</ul></div>";
+    }
     if (result.others) {
       html += '<div class="warn">' + result.others + " contact" + (result.others === 1 ? " was" : "s were") + " logged by a station other than " + ME + ". " +
         (includeOthers ? "They're included." : "They're left out.") +
         ' <button class="link" id="toggleOthers">' + (includeOthers ? "Leave them out" : "Include them anyway") + "</button></div>";
     }
-    if (noMe.length) {
-      html += '<div class="warn"><b>' + noMe.length + " contact" + (noMe.length === 1 ? " doesn't" : "s don't") + " say where you were</b> (no grid square and no park). Type the grid square or park you were at:" +
+    if (noMe.length || fellBack.length) {
+      html += '<div class="warn">' + (noMe.length
+        ? "<b>" + noMe.length + " contact" + (noMe.length === 1 ? " doesn't" : "s don't") + " say where you were</b> (no grid square and no park). Type the grid square or park you were at:"
+        : "<b>" + fellBack.length + " contact" + (fellBack.length === 1 ? " is" : "s are") + " drawn from " + esc(result.fallback) + "</b>, the place you typed, because the log doesn't say where you were. Change it if that's wrong:") +
         '<div class="row"><input type="text" id="fallbackIn" placeholder="EN10 or US-13629" value="' + esc(result.fallback) + '"><button class="b" id="fallbackGo">Use it</button></div></div>';
     }
     if (rough.length) html += '<div class="warn">' + rough.length + " contact" + (rough.length === 1 ? " has" : "s have") + " no grid square, so " + (rough.length === 1 ? "it's" : "they're") + " shown in the middle of the state or country." + (window.K1Qrz && K1Qrz.available() ? "" : " Signing in to QRZ may place them better.") + "</div>";
@@ -344,7 +372,7 @@
     if (touched.length) html += '<div class="tblwrap"><table><thead><tr><th></th><th>Call</th><th>When (UTC)</th><th>Band</th><th>Mode</th><th>Where</th><th class="hide-sm">Distance</th><th class="hide-sm">From</th></tr></thead><tbody>' +
       touched.map(function (q) {
         var rough2 = Q_LABEL[q.q] || "";
-        return "<tr><td>" + (q.isNew ? '<span class="tag new">new</span>' : '<span class="tag">merged</span>') + "</td>" +
+        return "<tr><td>" + (q.isNew ? '<span class="tag new">new</span>' : q.wasEdited ? '<span class="tag rough">edited</span>' : '<span class="tag">merged</span>') + "</td>" +
           '<td class="c">' + esc(q.c) + "</td><td>" + esc(q.t.slice(5, 16).replace("T", " ")) + "</td><td>" + esc(q.b) + "</td><td>" + esc(q.m) + "</td>" +
           "<td>" + esc([q.st && G.STATES[q.st] && (q.usa || q.d === 1) ? q.st : "", q.co].filter(Boolean).join(", ") || "?") +
           (q.g ? ' <span class="muted">' + esc(q.g) + "</span>" : "") +
@@ -354,7 +382,7 @@
       }).join("") + "</tbody></table></div>";
 
     var canSave = !!token() && $("#ghState").className === "ok";
-    var nothing = !m.added && !m.merged;
+    var nothing = !m.added && !m.merged && !m.edited;
     html += '<div class="actions">' +
       '<button class="b main" id="saveBtn"' + (canSave && !nothing ? "" : " disabled") + ">" + (nothing ? "Nothing new to save" : "Save to k1kfx.com") + "</button>" +
       '<button class="b" id="dlBtn">Download qsos.json</button></div>' +
@@ -363,6 +391,9 @@
     $("#preview").innerHTML = html;
 
     var t = $("#toggleOthers"); if (t) t.onclick = function () { includeOthers = !includeOthers; run(); };
+    Array.prototype.forEach.call(document.querySelectorAll("[data-split]"), function (b) {
+      b.onclick = function () { (b.dataset.kind === "edit" ? keepBoth : separate)[b.dataset.split] = true; run(); };
+    });
     var fg = $("#fallbackGo");
     if (fg) fg.onclick = function () {
       var v = $("#fallbackIn").value.trim().toUpperCase();
@@ -375,15 +406,17 @@
       } else if (G.grid4(v)) setFallback(v);
       else alert("Type a grid square like EN10 or a park like US-13629.");
     };
-    $("#saveBtn").onclick = save;
+    $("#saveBtn").onclick = function () { save(result, $("#saveBtn"), $("#saveOut")); };
     $("#dlBtn").onclick = function () {
       var blob = new Blob([JSON.stringify(A.buildFile(result.merged.qsos, result.parks))], { type: "application/json" });
       var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "qsos.json"; a.click();
       setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
     };
   }
-  function setFallback(g) { try { localStorage.setItem(FALLBACK_KEY, G.grid4(g)); } catch (e) {} run(); }
+  // Kept only for this visit: a later log must not quietly inherit today's place.
+  function setFallback(g) { sessionFallback = G.grid4(g); run(); }
   function shortSrc(s) { return /portable logger/i.test(s) ? "PoLo" : s; }
+  function line(b) { return b.t.slice(11, 16) + " " + b.b + " " + b.m + (b.c ? " " + b.c : "") + " (" + b.src.split(" + ").map(shortSrc).join(" + ") + ")"; }
 
   // ── save: one commit with the new log and the cleaned ADIF files ──
   function hash(s) { var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(16).slice(0, 6); }
@@ -392,41 +425,58 @@
     var d = parsed.records.map(function (r) { return r.qso_date || ""; }).filter(Boolean).sort()[0] || "";
     return d ? d.slice(0, 4) + "-" + d.slice(4, 6) + "-" + d.slice(6, 8) : "undated";
   }
-  function save() {
-    var btn = $("#saveBtn"), out = $("#saveOut");
+  /* res: the preview to save; btn/out: the button and message area that started it.
+     withFiles: also archive the dropped files (not for "Improve rough locations"). */
+  function save(res, btn, out, withFiles) {
+    if (withFiles == null) withFiles = true;
     btn.disabled = true; btn.textContent = "Saving…"; out.innerHTML = "";
-    var file = A.buildFile(result.merged.qsos, result.parks);
+    var file = A.buildFile(res.merged.qsos, res.parks);
     var tree = [{ path: PATH, mode: "100644", type: "blob", content: JSON.stringify(file) }];
-    files.forEach(function (f) {
-      tree.push({ path: "logs/adif/" + firstDate(f.parsed) + "_" + slug(f.parsed.program) + "_" + hash(f.text) + ".adi", mode: "100644", type: "blob", content: A.cleanAdif(f.parsed) });
+    var saving = withFiles ? files.slice() : [];
+    var modeOf = {};
+    res.merged.qsos.forEach(function (q) { (q.fp || []).forEach(function (f) { modeOf[f.split("|").slice(0, 2).join("|") + "|" + G.baseCall(q.c)] = f.split("|")[2]; }); });
+    saving.forEach(function (f) {
+      tree.push({ path: "logs/adif/" + firstDate(f.parsed) + "_" + slug(f.parsed.program) + "_" + hash(f.text) + ".adi", mode: "100644", type: "blob",
+        content: A.cleanAdif(f.parsed, {
+          keep: recordIsMe,
+          mode: function (r, q) { return q ? modeOf[q.src[0] + "|" + q.t + "|" + G.baseCall(q.c)] || q.m : null; }
+        }) });
     });
     var base = "/repos/" + OWNER + "/" + REPO + "/git";
     var head;
-    // Make sure nobody saved in the meantime (another device).
-    loadExisting().then(function (now) {
-      if (((now && now.updated) || "") !== ((result.existing && result.existing.updated) || "")) throw new Error("The log changed since you opened it (another device saved?). Press Check again.");
-      return gh(base + "/ref/heads/" + BRANCH);
-    }).then(function (ref) {
+    // Read the branch first, then the log at exactly that commit: if another device saved since
+    // the preview, stop. The final ref update is not forced, so a save racing this one fails too.
+    gh(base + "/ref/heads/" + BRANCH).then(function (ref) {
       head = ref.object.sha;
+      return gh("/repos/" + OWNER + "/" + REPO + "/contents/" + PATH + "?ref=" + head, { raw: true, headers: { Accept: "application/vnd.github.raw+json" } })
+        .then(function (t) { return JSON.parse(t); }, function (e) { if (e.status === 404) return null; throw e; });
+    }).then(function (now) {
+      if (((now && now.updated) || "") !== ((res.existing && res.existing.updated) || "")) throw new Error("The log changed since you opened it (another device saved?). Press Check again.");
       return gh(base + "/commits/" + head);
     }).then(function (c) {
       return gh(base + "/trees", { method: "POST", body: { base_tree: c.tree.sha, tree: tree } });
     }).then(function (t) {
-      var m = result.merged;
-      var msg = files.length ? "Logs: +" + m.added + " contacts" + (m.merged ? ", " + m.merged + " merged" : "") + " (" + files.map(function (f) { return shortSrc(f.parsed.program); }).join(", ") + ")"
-        : "Logs: better locations from QRZ";
+      var m = res.merged;
+      var msg = saving.length ? "Logs: +" + m.added + " contacts" + (m.merged ? ", " + m.merged + " merged" : "") + (m.edited ? ", " + m.edited + " edited" : "") +
+        " (" + saving.map(function (f) { return shortSrc(f.parsed.program); }).join(", ") + ")"
+        : "Logs: better locations for rough contacts";
       return gh(base + "/commits", { method: "POST", body: { message: msg, tree: t.sha, parents: [head] } });
     }).then(function (c) {
       return gh(base + "/refs/heads/" + BRANCH, { method: "PATCH", body: { sha: c.sha } });
     }).then(function () {
-      out.innerHTML = '<div class="done"><b>Saved.</b> ' + result.merged.added + " new contacts are on their way. The globe picks them up in a minute or two once GitHub finishes publishing. " +
+      var m = res.merged, bits = [];
+      if (m.added) bits.push(m.added + " new");
+      if (m.merged) bits.push(m.merged + " merged");
+      if (m.edited) bits.push(m.edited + " edited");
+      out.innerHTML = '<div class="done"><b>Saved.</b> ' + (bits.length ? bits.join(", ") + " contacts are" : "The better locations are") +
+        " on their way. The globe picks them up in a minute or two once GitHub finishes publishing. " +
         '<a href="../globe/">Open the globe →</a></div>';
       btn.textContent = "Saved";
-      files = []; drawFiles();
+      if (withFiles) { files = []; resetChoices(); drawFiles(); }
     }).catch(function (e) {
-      out.innerHTML = '<div class="err">' + esc(e.message) + ' <button class="link" id="retry">Check again</button></div>';
-      btn.disabled = false; btn.textContent = "Save to k1kfx.com";
-      var r = $("#retry"); if (r) r.onclick = run;
+      out.innerHTML = '<div class="err">' + esc(e.message) + ' <button class="link retry">Check again</button></div>';
+      btn.disabled = false; btn.textContent = "Save";
+      var r = out.querySelector(".retry"); if (r) r.onclick = withFiles ? run : function () { $("#improve").click(); };
     });
   }
 
@@ -434,6 +484,10 @@
   $("#improve").addEventListener("click", function () {
     var out = $("#improveOut");
     if (!token()) { out.innerHTML = '<p class="err">Add the GitHub token in step 1 first.</p>'; return; }
+    // One thing at a time: a waiting preview would otherwise be saved without its new contacts.
+    if (files.length && !confirm("This clears the files waiting in step 2 (nothing has been saved from them). Go ahead?")) return;
+    files = []; resetChoices(); drawFiles(); runId++; result = null;
+    $("#previewBox").hidden = true; $("#preview").innerHTML = "";
     out.innerHTML = '<p class="muted">Looking up…</p>';
     loadExisting().then(function (existing) {
       if (!existing) throw new Error("No published log yet.");
@@ -442,14 +496,14 @@
       return A.locate(list, { parks: existing.parks || {}, qrz: lookupStation, improve: true }).then(function () {
         var after = list.filter(function (q) { return !PRECISE[q.q]; }).length;
         if (after >= before) { out.innerHTML = '<p class="muted">' + before + " rough location" + (before === 1 ? "" : "s") + "; the lookups couldn't place any of them better.</p>"; return; }
-        result = { existing: existing, merged: { qsos: list, added: 0, merged: 0, dupes: 0 }, parks: existing.parks || {}, others: 0, fallback: "" };
-        files = []; drawFiles();
-        out.innerHTML = '<p>Placed ' + (before - after) + " of " + before + ' rough contacts. <button class="b main" id="saveImproved">Save</button></p><div id="saveOut"></div>';
-        $("#saveImproved").onclick = function () { $("#saveImproved").id = "saveBtn"; result.merged.added = 0; save(); };
+        var improved = { existing: existing, merged: { qsos: list, added: 0, merged: 0, dupes: 0, edited: 0 }, parks: existing.parks || {} };
+        out.innerHTML = '<p>Placed ' + (before - after) + " of " + before + ' rough contacts. <button class="b main" id="saveImproved">Save</button></p><div id="improveSaveOut"></div>';
+        $("#saveImproved").onclick = function () { save(improved, $("#saveImproved"), $("#improveSaveOut"), false); };
       });
     }).catch(function (e) { out.innerHTML = '<p class="err">' + esc(e.message) + "</p>"; });
   });
 
+  try { localStorage.removeItem(FALLBACK_KEY); } catch (e) {} // older versions kept it forever
   checkQrz();
   checkGh().then(function () { if (result && files.length) drawPreview(); });
 })();

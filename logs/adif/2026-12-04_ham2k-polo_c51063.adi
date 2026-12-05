@@ -1,4 +1,4 @@
-Cleaned for k1kfx.com/logs (names, comments and exact locations removed)
+Cleaned for k1kfx.com/logs (only call, time, band, mode, signal reports, rounded grids, states and award references kept)
 <ADIF_VER:5>3.1.5
 <PROGRAMID:21>Ham2K Portable Logger
 <EOH>

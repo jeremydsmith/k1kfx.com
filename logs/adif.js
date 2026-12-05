@@ -10,7 +10,12 @@
     text = String(text || "");
     var headerEnd = text.search(/<eoh>/i), header = "", body = text;
     if (headerEnd >= 0) { header = text.slice(0, headerEnd); body = text.slice(headerEnd + 5); }
-    else if (text.trim().charAt(0) !== "<") { header = text; body = ""; }
+    else {
+      // No <EOH>: any text before the first field is a preamble, the rest is records.
+      var firstTag = text.search(/<[A-Za-z0-9_]+:\d+/);
+      if (firstTag < 0) { header = text; body = ""; }
+      else { header = text.slice(0, firstTag); body = text.slice(firstTag); }
+    }
     var hdr = readFields(header).fields;
     var program = hdr.programid || "";
     if (!program) {
@@ -20,7 +25,11 @@
     var recs = [], rest = body;
     while (true) {
       var r = readFields(rest, true);
-      if (!r.ended) break;
+      if (!r.ended) {
+        // A last record whose <EOR> went missing still counts if it has a call.
+        if (r.fields.call) recs.push(r.fields);
+        break;
+      }
       if (Object.keys(r.fields).length) recs.push(r.fields);
       rest = rest.slice(r.next);
     }
@@ -33,35 +42,70 @@
       var name = m[1].toLowerCase();
       if (name === "eor") return { fields: f, ended: true, next: re.lastIndex };
       if (name === "eoh") continue;
-      var len = m[2] ? +m[2] : 0;
-      f[name] = s.substr(re.lastIndex, len);
-      re.lastIndex += len;
+      var len = m[2] ? +m[2] : 0, start = re.lastIndex;
+      var end = valueEnd(s, start, len);
+      f[name] = s.slice(start, end);
+      re.lastIndex = end;
     }
     return { fields: f, ended: !stopAtEor, next: s.length };
   }
+  // ADIF lengths count bytes (UTF-8), but some loggers count characters. Take whichever
+  // reading lands just before the next tag, so José or Игорь can't swallow the next field.
+  function valueEnd(s, start, len) {
+    var byChars = Math.min(s.length, start + len);
+    var i = start, b = 0;
+    while (i < s.length && b < len) {
+      var c = s.codePointAt(i);
+      b += c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
+      i += c > 0xffff ? 2 : 1;
+    }
+    var byBytes = i;
+    if (byBytes === byChars) return byChars;
+    function clean(e) { return /^\s*(<|$)/.test(s.slice(e, e + 40)); }
+    if (clean(byBytes) && !clean(byChars)) return byBytes;
+    if (clean(byChars) && !clean(byBytes)) return byChars;
+    return byBytes;
+  }
 
   // ── normalise one record ──
-  var BANDS = [[1.8, 2, "160m"], [3.5, 4, "80m"], [5.06, 5.45, "60m"], [7, 7.3, "40m"], [10.1, 10.15, "30m"], [14, 14.35, "20m"],
-    [18.068, 18.168, "17m"], [21, 21.45, "15m"], [24.89, 24.99, "12m"], [28, 29.7, "10m"], [50, 54, "6m"], [144, 148, "2m"], [420, 450, "70cm"]];
+  var BANDS = [[0.1357, 0.1378, "2200m"], [0.472, 0.479, "630m"], [1.8, 2, "160m"], [3.5, 4, "80m"], [5.06, 5.45, "60m"], [7, 7.3, "40m"],
+    [10.1, 10.15, "30m"], [14, 14.35, "20m"], [18.068, 18.168, "17m"], [21, 21.45, "15m"], [24.89, 24.99, "12m"], [28, 29.7, "10m"],
+    [50, 54, "6m"], [144, 148, "2m"], [222, 225, "1.25m"], [420, 450, "70cm"], [902, 928, "33cm"], [1240, 1300, "23cm"]];
+  var BAND_NAMES = {};
+  BANDS.forEach(function (b) { BAND_NAMES[b[2]] = 1; });
+  var HF = { "2200m": 1, "630m": 1, "160m": 1, "80m": 1, "60m": 1, "40m": 1, "30m": 1, "20m": 1, "17m": 1, "15m": 1, "12m": 1, "10m": 1 };
   function bandFromFreq(f) {
     for (var i = 0; i < BANDS.length; i++) if (f >= BANDS[i][0] && f <= BANDS[i][1]) return BANDS[i][2];
     return "";
   }
-  function normMode(mode, sub, freq) {
-    mode = String(mode || "").toUpperCase(); sub = String(sub || "").toUpperCase();
+  // FREQ should be MHz, but some loggers write kHz (14074) or Hz (14074000).
+  function freqMHz(f) {
+    if (!f || bandFromFreq(f)) return f;
+    if (bandFromFreq(f / 1000)) return f / 1000;
+    if (bandFromFreq(f / 1e6)) return f / 1e6;
+    return f;
+  }
+  function normMode(mode, sub, freq, band) {
+    mode = String(mode || "").toUpperCase().trim(); sub = String(sub || "").toUpperCase().trim();
     if (sub === "FT4") return "FT4";
     if (mode === "USB" || mode === "LSB" || sub === "USB" || sub === "LSB") return "SSB";
     if (mode === "MFSK" && sub) return sub;
     // FreeDV is a submode of DIGITALVOICE; on HF, plain DIGITALVOICE can only be FreeDV.
     if (mode === "FREEDV" || sub === "FREEDV") return "FreeDV";
-    if (mode === "DIGITALVOICE") return sub ? sub : (freq && freq < 30 ? "FreeDV" : "Digital voice");
+    if (mode === "DIGITALVOICE") return sub ? sub : ((freq && freq < 30) || HF[band] ? "FreeDV" : "Digital voice");
     return mode || "?";
   }
   function isoTime(d, t) {
-    if (!/^\d{8}$/.test(d || "")) return "";
+    d = String(d || "").trim();
+    if (!/^\d{8}$/.test(d)) return "";
     t = String(t || "0000").replace(/\D/g, "");
+    if (t.length === 3 || t.length === 5) t = "0" + t; // 930 → 0930
     while (t.length < 6) t += "0";
-    return d.slice(0, 4) + "-" + d.slice(4, 6) + "-" + d.slice(6, 8) + "T" + t.slice(0, 2) + ":" + t.slice(2, 4) + ":" + t.slice(4, 6) + "Z";
+    var iso = d.slice(0, 4) + "-" + d.slice(4, 6) + "-" + d.slice(6, 8) + "T" + t.slice(0, 2) + ":" + t.slice(2, 4) + ":" + t.slice(4, 6) + "Z";
+    var ms = Date.parse(iso);
+    // Reject impossible dates and times (Feb 30, 25:00) instead of publishing them.
+    if (isNaN(ms) || new Date(ms).toISOString().slice(0, 19) + "Z" !== iso) return "";
+    return iso;
   }
   var AUTO = /qft8|wsjt|jtdx|mshv|ft8cn|js8|jtalert|gridtracker|sdc|decodium/i;
 
@@ -69,14 +113,15 @@
     var call = String(rec.call || "").toUpperCase().trim();
     var t = isoTime(rec.qso_date, rec.time_on);
     if (!call || !t) return null;
-    var freq = parseFloat(rec.freq) || 0;
-    var band = String(rec.band || "").toLowerCase() || bandFromFreq(freq);
+    var freq = freqMHz(parseFloat(rec.freq) || 0);
+    var band = String(rec.band || "").toLowerCase().trim();
+    if (!BAND_NAMES[band]) band = bandFromFreq(freq) || band;
     var park = String(rec.my_pota_ref || (/pota/i.test(rec.my_sig || "") ? rec.my_sig_info : "") || "").toUpperCase().split(",")[0].trim();
     var q = {
       c: call,
       t: t,
       b: band,
-      m: normMode(rec.mode, rec.submode, freq),
+      m: normMode(rec.mode, rec.submode, freq, band),
       f: freq || undefined,
       g: G.grid4(rec.gridsquare) || undefined,
       st: String(rec.state || "").toUpperCase() || undefined,
@@ -127,7 +172,12 @@
     out.src = uniq(hi.src.concat(lo.src));
     out.fp = uniq((hi.fp || []).concat(lo.fp || []));
     ["la", "lo", "q", "co", "ml", "km"].forEach(function (k) { if (hi[k] != null) out[k] = hi[k]; else if (lo[k] != null) out[k] = lo[k]; });
+    unplaceIfGridMoved(out, hi.la != null ? hi : lo);
     return out;
+  }
+  // A better grid arrived: forget the old pin so it is placed again from the grid.
+  function unplaceIfGridMoved(out, placed) {
+    if (out.la != null && out.g && placed.g !== out.g) { delete out.la; delete out.lo; delete out.q; delete out.km; }
   }
   function uniq(a) { return a.filter(function (x, i) { return a.indexOf(x) === i; }); }
   function minutesApart(a, b) { return Math.abs(Date.parse(a.t) - Date.parse(b.t)) / 60000; }
@@ -143,41 +193,77 @@
   function relation(kept, inc) {
     if (kept.b !== inc.b || !G.callsMatch(kept.c, inc.c)) return null;
     if (kept.fp && inc.fp && kept.fp.indexOf(inc.fp[0]) >= 0) return "dupe";
+    // Logged at two different parks: two real contacts (a park-to-park or a second activation).
+    if (kept.p && inc.p && kept.p !== inc.p) return null;
     // One logger never logs the same contact twice, but an online logbook (QRZ, LoTW…)
-    // collects uploads from several loggers, so copies inside it are merged like any others.
-    if (shareSource(kept, inc) && !sharedAreAggregators(kept, inc)) return null;
+    // collects uploads from several loggers, so copies inside it are merged — but only when
+    // they are close together, since its times are rounded rather than off by minutes.
+    if (shareSource(kept, inc)) {
+      if (!sharedAreAggregators(kept, inc)) return null;
+      return minutesApart(kept, inc) <= 3 ? "merge" : null;
+    }
     return minutesApart(kept, inc) <= 10 ? "merge" : null;
   }
+  function brief(q) { return { t: q.t, m: q.m, c: q.c, b: q.b, src: (q.src || []).join(" + ") }; }
 
-  /* merge(existing, incoming) → { qsos, added, merged, dupes }
-     existing: already-published records; incoming: normalised new records. */
-  function merge(existing, incoming) {
-    var list = existing.map(function (q) { var c = Object.assign({}, q); c.src = (q.src || []).slice(); return c; });
-    var stats = { added: 0, merged: 0, dupes: 0, changed: [] };
+  /* merge(existing, incoming, opts) → { qsos, added, merged, dupes, edited }
+     existing: already-published records; incoming: normalised new records.
+     opts.separate: { fp: true } incoming copies the user chose not to merge
+     opts.keepBoth: { fp: true } incoming copies the user chose not to treat as an edit
+     Records get .note = { kind: "merge" | "edit", key, was, now, gap, flag } for the preview. */
+  function merge(existing, incoming, opts) {
+    opts = opts || {};
+    var separate = opts.separate || {}, keepBoth = opts.keepBoth || {};
+    var list = existing.map(function (q) { var c = Object.assign({}, q); c.src = (q.src || []).slice(); c.saved = true; c.savedSrc = c.src.slice(); return c; });
+    var stats = { added: 0, merged: 0, dupes: 0, edited: 0 };
     incoming.slice().sort(function (a, b) { return a.t < b.t ? -1 : 1; }).forEach(function (inc) {
+      var key = inc.fp[0];
       var best = null, bestRel = null, bestDt = 1e9;
       for (var i = 0; i < list.length; i++) {
         var rel = relation(list[i], inc);
         if (!rel) continue;
+        if (rel === "merge" && separate[key]) continue;
         var dt = minutesApart(list[i], inc);
         if (rel === "dupe") { best = i; bestRel = rel; break; }
         if (dt < bestDt) { best = i; bestRel = rel; bestDt = dt; }
       }
+      // An older copy of a contact that was since edited (band or mode corrected) is a dupe too.
+      if (bestRel !== "dupe" && list.some(function (k) { return k.fp && k.fp.indexOf(key) >= 0 && G.callsMatch(k.c, inc.c); })) bestRel = "dupe";
       if (bestRel === "dupe") { stats.dupes++; return; }
       if (bestRel === "merge") {
         var was = list[best];
+        var gap = minutesApart(was, inc);
         list[best] = combine(was, inc);
-        if (was.isNew) list[best].isNew = true;
+        ["isNew", "saved", "savedSrc"].forEach(function (k) { if (was[k]) list[best][k] = was[k]; });
         list[best].wasMerged = true;
+        list[best].note = { kind: "merge", key: key, was: brief(was), now: brief(inc), gap: gap, flag: gap > 3 || was.m !== inc.m };
         stats.merged++;
-        stats.changed.push(list[best]);
         return;
+      }
+      // Same logger, same station, within 10 minutes of a saved contact, but not the same
+      // copy: almost always the contact was edited in the logger and exported again.
+      if (!keepBoth[key]) {
+        for (var j = 0; j < list.length; j++) {
+          var old = list[j];
+          if (!old.saved || old.savedSrc.indexOf(inc.src[0]) < 0 || !G.callsMatch(old.c, inc.c) || minutesApart(old, inc) > 10) continue;
+          if (old.p && inc.p && old.p !== inc.p) continue;
+          var out = {};
+          FIELDS.forEach(function (k) { var v = inc[k] != null ? inc[k] : old[k]; if (v != null) out[k] = v; });
+          out.src = uniq(old.src.concat(inc.src));
+          out.fp = uniq((old.fp || []).concat(inc.fp));
+          if (old.c !== inc.c || old.g !== out.g) { /* placed again below */ } else ["la", "lo", "q", "co", "km"].forEach(function (k) { if (old[k] != null) out[k] = old[k]; });
+          out.saved = true; out.savedSrc = old.savedSrc; out.wasEdited = true;
+          out.note = { kind: "edit", key: key, was: brief(old), now: brief(inc), gap: minutesApart(old, inc), flag: true };
+          list[j] = out;
+          stats.edited++;
+          return;
+        }
       }
       var n = Object.assign({}, inc); n.isNew = true;
       list.push(n); stats.added++;
     });
     list.sort(function (a, b) { return a.t < b.t ? -1 : a.t > b.t ? 1 : 0; });
-    return { qsos: list, added: stats.added, merged: stats.merged, dupes: stats.dupes };
+    return { qsos: list, added: stats.added, merged: stats.merged, dupes: stats.dupes, edited: stats.edited };
   }
 
   /* Place each contact and work out where the operator was.
@@ -209,7 +295,8 @@
         }, function () { if (q.mg) parks[q.p] = q.mg; });
       })
       .then(function () {
-        if (!q.mg && opts.fallbackGrid) q.mg = G.grid4(opts.fallbackGrid);
+        // The fallback is for the files being added now, never for contacts already published.
+        if (!q.mg && opts.fallbackGrid && (q.isNew || q.wasEdited)) { q.mg = G.grid4(opts.fallbackGrid); q.usedFallback = true; }
         if (!needContact) return;
         if (q.g) return setContact(q, G.gridToLatLon(q.g), "grid");
         if (opts.qrz) {
@@ -268,25 +355,49 @@
     };
   }
 
-  // ── cleaned ADIF for the archive: drop personal fields, shorten grids ──
-  var DROP = /^(name|name_intl|comment|comment_intl|notes|notes_intl|qth|qth_intl|address|address_intl|email|web|lat|lon|my_lat|my_lon|my_street|my_street_intl|my_postal_code|my_city|my_city_intl|my_name|my_name_intl|qslmsg|qslmsg_intl|app_.*)$/;
-  function cleanAdif(parsed) {
-    var out = "Cleaned for k1kfx.com/logs (names, comments and exact locations removed)\n<ADIF_VER:5>3.1.5\n<PROGRAMID:" + parsed.program.length + ">" + parsed.program + "\n<EOH>\n";
+  // ── cleaned ADIF for the archive: keep only the fields the log needs ──
+  // An allowlist, so free-text fields (QSL_VIA addresses, notes, user fields…) can never slip through.
+  var KEEP = {
+    call: 1, qso_date: 1, time_on: 1, qso_date_off: 1, time_off: 1, band: 1, band_rx: 1, freq: 1, freq_rx: 1,
+    mode: 1, submode: 1, rst_sent: 1, rst_rcvd: 1, tx_pwr: 1, gridsquare: 1, my_gridsquare: 1,
+    state: 1, my_state: 1, dxcc: 1, my_dxcc: 1, cqz: 1, ituz: 1, my_cq_zone: 1, my_itu_zone: 1, cont: 1, pfx: 1,
+    sig: 1, sig_info: 1, my_sig: 1, my_sig_info: 1, pota_ref: 1, my_pota_ref: 1, sota_ref: 1, my_sota_ref: 1,
+    wwff_ref: 1, my_wwff_ref: 1, iota: 1, my_iota: 1, prop_mode: 1, sat_name: 1, station_callsign: 1, operator: 1
+  };
+  function utf8Len(s) {
+    var n = 0;
+    for (var i = 0; i < s.length; i++) {
+      var c = s.codePointAt(i);
+      n += c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
+      if (c > 0xffff) i++;
+    }
+    return n;
+  }
+  /* opts.keep(record) → false leaves a record out (e.g. another station's contacts).
+     opts.mode(record) → the mode the log uses, so a re-upload of the archive matches it. */
+  function cleanAdif(parsed, opts) {
+    opts = opts || {};
+    var out = "Cleaned for k1kfx.com/logs (only call, time, band, mode, signal reports, rounded grids, states and award references kept)\n<ADIF_VER:5>3.1.5\n<PROGRAMID:" + utf8Len(parsed.program) + ">" + parsed.program + "\n<EOH>\n";
     parsed.records.forEach(function (r) {
+      if (opts.keep && !opts.keep(r)) return;
+      var rec = Object.assign({}, r);
+      // Detected modes that the archive could not otherwise show (JS8 found in a comment).
+      var q = normalise(r, parsed.program), m = opts.mode ? opts.mode(r, q) : q && q.m;
+      if (q && m && m !== "?" && normMode(rec.mode, rec.submode, q.f, q.b) !== m && String(rec.mode || "").toUpperCase() === "MFSK") rec.submode = m;
       var parts = [];
-      Object.keys(r).forEach(function (k) {
-        if (DROP.test(k)) return;
-        var v = r[k];
+      Object.keys(rec).forEach(function (k) {
+        if (!KEEP[k]) return;
+        var v = String(rec[k] == null ? "" : rec[k]).trim();
         if (k === "gridsquare" || k === "my_gridsquare") v = G.grid4(v);
-        if (v === "" || v == null) return;
-        parts.push("<" + k.toUpperCase() + ":" + v.length + ">" + v);
+        if (v === "") return;
+        parts.push("<" + k.toUpperCase() + ":" + utf8Len(v) + ">" + v);
       });
       out += parts.join(" ") + " <EOR>\n";
     });
     return out;
   }
 
-  var api = { parseAdif: parseAdif, normalise: normalise, merge: merge, locate: locate, buildFile: buildFile, cleanAdif: cleanAdif, publicRecord: publicRecord };
+  var api = { parseAdif: parseAdif, normalise: normalise, merge: merge, locate: locate, buildFile: buildFile, cleanAdif: cleanAdif, publicRecord: publicRecord, PRECISE: PRECISE };
   root.K1Adif = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

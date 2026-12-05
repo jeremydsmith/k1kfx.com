@@ -239,7 +239,96 @@
     "Mauritius|165|-20.2|57.5|3B8",
     "Ascension Island|205|-7.95|-14.4|ZD8",
     "Saint Helena|250|-15.95|-5.7|ZD7",
-    "Antarctica|13|-77.8|166.7|CE9 KC4 VP8"
+    "Antarctica|13|-77.8|166.7|CE9",
+    "Falkland Islands|141|-51.7|-57.85|VP8",
+    "Sovereign Military Order of Malta|246|41.9|12.48|1A",
+    "Rodrigues Island|207|-19.7|63.4|3B9",
+    "Equatorial Guinea|49|3.75|8.78|3C",
+    "Eswatini|468|-26.3|31.1|3DA",
+    "Guinea|107|9.5|-13.7|3X",
+    "Bouvet Island|24|-54.4|3.4|3Y",
+    "Azerbaijan|18|40.4|49.9|4J 4K",
+    "Georgia (country)|75|41.7|44.8|4L",
+    "ITU Headquarters|117|46.2|6.14|4U1",
+    "United Nations Headquarters|289|40.75|-73.97|4U1U",
+    "Timor-Leste|511|-8.56|125.6|4W",
+    "Libya|436|32.9|13.2|5A",
+    "Mauritania|444|18.1|-15.95|5T",
+    "Niger|187|13.5|2.1|5U",
+    "Togo|483|6.13|1.22|5V",
+    "Samoa|190|-13.83|-171.8|5W",
+    "Somalia|232|2.05|45.3|6O T5",
+    "Yemen|492|15.35|44.2|7O",
+    "Lesotho|432|-29.3|27.5|7P",
+    "Malawi|440|-13.97|33.8|7Q",
+    "Maldives|159|4.17|73.5|8Q",
+    "Sierra Leone|458|8.48|-13.23|9L",
+    "Nepal|369|27.7|85.3|9N",
+    "DR Congo|414|-4.3|15.3|9O 9P 9Q 9R 9S 9T",
+    "Burundi|404|-3.38|29.36|9U",
+    "Rwanda|454|-1.95|30.06|9X",
+    "Tonga|160|-21.14|-175.2|A3",
+    "Bhutan|306|27.47|89.64|A5",
+    "Nauru|157|-0.53|166.92|C2",
+    "Gambia|422|13.45|-16.58|C5",
+    "Mozambique|181|-25.97|32.58|C8 C9",
+    "Comoros|411|-11.7|43.26|D6",
+    "Eritrea|51|15.33|38.93|E3",
+    "Palestine|510|31.9|35.2|E4",
+    "Cook Islands|234|-21.2|-159.78|E5",
+    "Niue|188|-19.05|-169.92|E6",
+    "Armenia|14|40.18|44.51|EK",
+    "Liberia|434|6.3|-10.8|EL A8 5L 5M",
+    "Iran|330|35.7|51.4|EP EQ 9B 9C 9D",
+    "Kyrgyzstan|135|42.87|74.6|EX",
+    "Tajikistan|262|38.56|68.77|EY",
+    "Turkmenistan|280|37.95|58.38|EZ",
+    "Solomon Islands|185|-9.43|159.95|H4",
+    "Temotu|507|-10.7|165.8|H40",
+    "Djibouti|382|11.59|43.15|J2",
+    "Guinea-Bissau|109|11.86|-15.6|J5",
+    "Ogasawara|192|27.09|142.19|JD1",
+    "Jan Mayen|118|70.98|-8.5|JX",
+    "Market Reef|167|60.3|19.13|OJ0",
+    "Papua New Guinea|163|-9.44|147.18|P2",
+    "North Korea|344|39.03|125.75|P5",
+    "Saba and Sint Eustatius|519|17.5|-62.98|PJ5 PJ6",
+    "Western Sahara|302|27.15|-13.2|S0",
+    "Bangladesh|305|23.8|90.4|S2 S3",
+    "Seychelles|379|-4.62|55.45|S7",
+    "Sao Tome and Principe|219|0.33|6.73|S9",
+    "Sudan|466|15.6|32.53|ST 6T",
+    "Tuvalu|282|-8.52|179.2|T2",
+    "Western Kiribati|301|1.33|172.98|T30",
+    "Central Kiribati|31|-2.8|-171.7|T31",
+    "Eastern Kiribati|48|1.87|-157.4|T32",
+    "Banaba Island|490|-0.86|169.54|T33",
+    "Palau|22|7.5|134.62|T8",
+    "Cameroon|406|3.85|11.5|TJ",
+    "Central African Republic|408|4.39|18.56|TL",
+    "Republic of the Congo|412|-4.27|15.27|TN",
+    "Gabon|420|0.39|9.45|TR",
+    "Chad|410|12.13|15.05|TT",
+    "Cote d'Ivoire|428|5.35|-4.0|TU",
+    "Benin|416|6.37|2.43|TY",
+    "Mali|442|12.64|-8.0|TZ",
+    "Uzbekistan|292|41.3|69.24|UJ UK UL UM",
+    "Micronesia|173|6.92|158.16|V6",
+    "Marshall Islands|168|7.09|171.38|V7",
+    "Brunei|345|4.9|114.94|V8",
+    "Pitcairn Island|172|-25.07|-130.1|VP6",
+    "Chagos Islands|33|-7.3|72.41|VQ9",
+    "Burkina Faso|480|12.37|-1.53|XT",
+    "Cambodia|312|11.56|104.92|XU",
+    "Laos|143|17.97|102.6|XW",
+    "Myanmar|309|16.87|96.2|XZ",
+    "Afghanistan|3|34.53|69.17|YA T6",
+    "Iraq|333|33.31|44.36|YI",
+    "Vanuatu|158|-17.73|168.32|YJ",
+    "Syria|384|33.51|36.29|YK",
+    "South Sudan|521|4.85|31.58|Z8",
+    "Sovereign Base Areas on Cyprus|283|34.59|32.98|ZC4",
+    "Tristan da Cunha and Gough|274|-37.07|-12.31|ZD9"
   ];
 
   var BY_NAME = {}, BY_DXCC = {}, PREFIX = {};
@@ -252,7 +341,7 @@
   var USA_DXCC = { 291: 1, 6: 1, 110: 1 };
 
   // ── callsigns ──
-  var SUFFIX = /^(P|M|MM|AM|QRP|A|R|LH|B|\d)$/;
+  var SUFFIX = /^(P|M|MM|AM|PM|QRP|QRPP|A|R|LH|B|J|\d)$/;
   // Every slash-separated piece of a call that looks like a real callsign.
   function callParts(call) {
     return String(call || "").toUpperCase().trim().split("/").filter(function (x) { return x.length >= 3 && /\d/.test(x) && /[A-Z]/.test(x); });
@@ -263,10 +352,15 @@
     if (!parts.length) return String(call || "").toUpperCase().trim();
     return parts.slice().sort(function (a, b) { return b.length - a.length; })[0];
   }
+  // Same station: the same own call (W1ABC/VE3 is not K2XYZ/VE3). A bare call that is one
+  // piece of the other still matches, because some loggers keep only half (VP2V vs VP2V/WE9G).
   function callsMatch(a, b) {
     var pa = callParts(a), pb = callParts(b);
-    if (!pa.length || !pb.length) return String(a).toUpperCase() === String(b).toUpperCase();
-    return pa.some(function (x) { return pb.indexOf(x) >= 0; });
+    if (!pa.length || !pb.length) return String(a).toUpperCase().trim() === String(b).toUpperCase().trim();
+    if (baseCall(a) === baseCall(b)) return true;
+    if (pa.length === 1 && pb.indexOf(pa[0]) >= 0) return true;
+    if (pb.length === 1 && pa.indexOf(pb[0]) >= 0) return true;
+    return false;
   }
   // The piece that says where the station is: a prefix like VP2V/ or KH6/ wins over the home call.
   function locationPart(call) {
@@ -290,6 +384,8 @@
     if (!c) return null;
     var ru = russia(c);
     if (ru) return ru;
+    // KC4 is an ordinary US prefix; only KC4AAA–KC4AAF and KC4US… are Antarctic bases.
+    if (/^KC4(AA[A-F]|US)/.test(c)) return BY_NAME["Antarctica"];
     for (var n = Math.min(4, c.length); n >= 1; n--) {
       var hit = PREFIX[c.slice(0, n)];
       if (hit) return hit;

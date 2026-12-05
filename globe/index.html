@@ -108,6 +108,13 @@
   .live-list .row .d { color: var(--dim); flex: 1; font-size: 12.5px; }
   .live-list .row button { width: auto; padding: 4px 8px; color: var(--dim); }
   .live-list .none { color: var(--dim); font-size: 13px; padding: 4px 8px 8px; }
+  /* Fingers, not mice: bigger targets on touch screens. */
+  @media (pointer: coarse) {
+    .chip { height: 40px; }
+    .lbl button { min-height: 36px; min-width: 44px; font-size: 12.5px; }
+    .card .x { width: 44px; height: 44px; top: 4px; right: 4px; font-size: 22px; }
+    .live-list .row button { width: 44px; min-width: 44px; height: 40px; padding: 0; }
+  }
 
   /* ── live bar ── */
   .livebar { position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; z-index: 5; }
@@ -226,7 +233,7 @@
     <div class="chips" id="addBands"></div>
     <label class="l">Mode</label>
     <div class="chips" id="addModes"></div>
-    <label class="l" for="stateIn">Their state or province <span style="text-transform:none;letter-spacing:0">(if you know it)</span></label>
+    <label class="l" for="stateIn">Their state, province or country <span style="text-transform:none;letter-spacing:0">(if you know it)</span></label>
     <select id="stateIn"><option value="">Don't know</option></select>
     <div class="msg" id="addMsg"></div>
     <div class="actions">
@@ -258,7 +265,7 @@
 </div>
 <div class="dismiss" id="dismiss" hidden></div>
 
-<script src="https://cdn.jsdelivr.net/npm/globe.gl@2/dist/globe.gl.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/globe.gl@2.46.2/dist/globe.gl.min.js" integrity="sha384-1uolMBZ25k3zJcNwCLEv49+L+m2dZudqAzsoSAJfQTzDCSBxJzrMuZ2dkp/5JKiT" crossorigin="anonymous"></script>
 <script src="geo.js"></script>
 <script src="qrz.js"></script>
 <script src="app.js"></script>

@@ -27,7 +27,10 @@
   var prefs = Object.assign({ bandsOff: [], modesOff: [], usa: true, dx: true, time: "all", units: "mi", sound: true, showLog: true, lastBand: "20m", lastMode: "SSB" }, load(PREF_KEY, {}));
   var live = Object.assign({ on: false, me: null, qsos: [] }, load(LIVE_KEY, {}));
   function savePrefs() { save(PREF_KEY, prefs); }
-  function saveLive() { save(LIVE_KEY, live); }
+  function saveLive() {
+    try { localStorage.setItem(LIVE_KEY, JSON.stringify(live)); }
+    catch (e) { toast("This browser won't store live contacts (private mode or full). Download them from the menu before you close it.", 7000); }
+  }
 
   var hist = [];         // published log
   var meta = null;       // qsos.json header
@@ -35,16 +38,23 @@
 
   // ── the globe ──
   var el = $("#globe");
+  if (typeof window.Globe === "undefined") {
+    // The 3D library never arrived (first visit with no signal, or a blocked CDN).
+    var none = $("#empty");
+    none.hidden = false;
+    none.innerHTML = "The globe needs an internet connection the first time it opens on a device. Connect once, and after that it also works on a weak hotspot.";
+    return;
+  }
   var world;
   try { world = Globe({ animateIn: true })(el); } catch (e) { world = new Globe(el, { animateIn: true }); }
-  var IMG = "https://cdn.jsdelivr.net/npm/three-globe@2/example/img/";
+  var IMG = "https://cdn.jsdelivr.net/npm/three-globe@2.45.7/example/img/";
   world
     .globeImageUrl(IMG + "earth-night.jpg")
     .bumpImageUrl(IMG + "earth-topology.png")
     .backgroundImageUrl(IMG + "night-sky.png")
     .showAtmosphere(true).atmosphereColor("#4f8dff").atmosphereAltitude(0.2)
     .width(window.innerWidth).height(window.innerHeight)
-    .pointOfView({ lat: 28, lng: -55, altitude: window.innerWidth < 820 ? 3.1 : 2.4 }, 0);
+    .pointOfView({ lat: 28, lng: -55, altitude: wide() ? 2.4 : 3.1 }, 0);
   try {
     var mat = world.globeMaterial();
     mat.emissive && mat.emissive.setHex(0x0b1d3a);
@@ -129,7 +139,12 @@
     var D = Math.cos(phi) + Math.sin(phi) / Math.tan(a);
     return Math.max(0.5, Math.min(6, D - 1));
   }
+  var wasWide = wide();
   function relayout() {
+    // Turning a tablet to portrait: fold the filters so they don't cover the globe.
+    var w = wide();
+    if (w !== wasWide && !w) $("#panel").classList.add("closed");
+    wasWide = w;
     world.width(window.innerWidth).height(window.innerHeight);
     applyView();
   }
@@ -137,11 +152,16 @@
   window.addEventListener("orientationchange", function () { setTimeout(function () { relayout(); world.pointOfView({ altitude: wholeAlt() }, 600); }, 300); });
 
   // ── data ──
+  // Resolves true when the log changed. A failed reload keeps what is already on screen.
   function loadLog() {
     return fetch("../logs/qsos.json?ts=" + Date.now(), { cache: "no-store" })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then(function (j) { meta = j; hist = (j.qsos || []).filter(function (q) { return q.la != null && q.q !== "none"; }); })
-      .catch(function () { meta = null; hist = []; });
+      .then(function (j) {
+        if (meta && j && meta.updated === j.updated) return false;
+        meta = j; hist = (j.qsos || []).filter(function (q) { return q.la != null && q.q !== "none"; });
+        return true;
+      })
+      .catch(function () { return false; });
   }
 
   // ── filters ──
@@ -154,9 +174,15 @@
     if (t === "year") return now.getTime() - 365 * 864e5;
     return 0;
   }
+  // A live contact that has since been uploaded in a log is already in hist: count it once.
+  function inLog(q) {
+    var t = Date.parse(q.t);
+    return hist.some(function (h) { return h.b === q.b && Math.abs(Date.parse(h.t) - t) <= 15 * 60e3 && G.callsMatch(h.c, q.c); });
+  }
   function pool() {
-    var list = prefs.showLog || !live.on ? hist.slice() : [];
-    if (live.on || live.qsos.length) list = list.concat(live.qsos);
+    var withLog = prefs.showLog || !live.on;
+    var list = withLog ? hist.slice() : [];
+    list = list.concat(withLog ? live.qsos.filter(function (q) { return !inLog(q); }) : live.qsos);
     return list;
   }
   function passes(q, ignore) {
@@ -191,10 +217,10 @@
   function drawFilters() {
     var bc = counts("b", "band"), mc = counts("m", "mode");
     $("#bands").innerHTML = bandList().map(function (b) {
-      return chip(b, bandColor(b), prefs.bandsOff.indexOf(b) < 0, bc[b] || 0, 'data-band="' + b + '"');
+      return chip(b, bandColor(b), prefs.bandsOff.indexOf(b) < 0, bc[b] || 0, 'data-band="' + esc(b) + '"');
     }).join("");
     $("#modes").innerHTML = modeList().map(function (m) {
-      return chip(m, PLAIN, prefs.modesOff.indexOf(m) < 0, mc[m] || 0, 'data-mode="' + m + '"');
+      return chip(m, PLAIN, prefs.modesOff.indexOf(m) < 0, mc[m] || 0, 'data-mode="' + esc(m) + '"');
     }).join("");
     $("#regions").innerHTML = chip("USA", PLAIN, prefs.usa, 0, 'data-region="usa"') + chip("DX", PLAIN, prefs.dx, 0, 'data-region="dx"');
     $("#regions").querySelectorAll(".chip").forEach(function (c) { c.classList.remove("zero"); });
@@ -255,7 +281,7 @@
       tile(Object.keys(countries).length, "Countries") +
       tile(Object.keys(states).length, "US states") +
       tile(Object.keys(parks).length, "Parks") +
-      tile(busiest ? '<span style="color:' + bandColor(busiest) + '">' + busiest + "</span>" : "–", "Busiest band") +
+      tile(busiest ? '<span style="color:' + bandColor(busiest) + '">' + esc(busiest) + "</span>" : "–", "Busiest band") +
       tile(far ? Math.round(distNum(far.km)).toLocaleString() + "<small>" + prefs.units + "</small>" : "–", "Farthest") +
       (far ? tile(esc(far.c) + "<small>" + esc(far.co || "") + "</small>", "Farthest contact", true) : "");
     var upd = meta && meta.updated ? new Date(meta.updated) : null;
@@ -265,28 +291,47 @@
   }
 
   // ── draw the globe layers ──
-  var ANIMATED_MAX = 220;
+  // Animated signals cost the most; small screens (usually small GPUs) get fewer.
+  var ANIMATED_MAX = Math.min(window.innerWidth, window.innerHeight) < 600 ? 90 : 160;
   var dramaArcs = [], dramaRings = [];
+  // The globe library rebuilds any object it hasn't seen before, so each contact keeps the
+  // same point and arc objects between renders; a filter tap then only adds or removes some.
+  var ptCache = new WeakMap(), arcCache = new WeakMap(), lastPts = null, lastArcs = null;
+  function pointFor(q) {
+    var p = ptCache.get(q);
+    if (!p) { p = { lat: q.la, lng: q.lo, color: q.live ? "#ffffff" : bandColor(q.b), q: q, live: !!q.live }; ptCache.set(q, p); }
+    return p;
+  }
+  function arcsFor(q) {
+    var a = arcCache.get(q);
+    if (!a) {
+      var c = bandColor(q.b), base = { sLat: q.ml[0], sLng: q.ml[1], eLat: q.la, eLng: q.lo, q: q };
+      var speed = 2600 + Math.min(4000, (q.km || 2000) * 0.25);
+      a = {
+        still: Object.assign({}, base, { color: rgba(c, q.live ? 0.5 : 0.17), dl: 1, dg: 0, di: 0, at: 0 }),
+        moving: Object.assign({}, base, { color: [rgba(c, 0.15), rgba(c, 0.95)], dl: 0.22, dg: 1.6, di: Math.random() * 1.8, at: speed })
+      };
+      arcCache.set(q, a);
+    }
+    return a;
+  }
+  function same(a, b) { if (!a || a.length !== b.length) return false; for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; }
   function render() {
     shown = pool().filter(function (q) { return passes(q); });
     drawFilters();
     drawStats();
-    var pts = shown.map(function (q) {
-      return { lat: q.la, lng: q.lo, color: q.live ? "#ffffff" : bandColor(q.b), q: q, live: !!q.live };
-    });
-    // Live dots get a coloured ring so they stand out.
+    var pts = shown.map(pointFor);
     var arcs = [];
     var recent = shown.filter(function (q) { return q.ml; }).slice().sort(function (a, b) { return a.t < b.t ? 1 : -1; });
     recent.forEach(function (q, i) {
-      var c = bandColor(q.b), base = { sLat: q.ml[0], sLng: q.ml[1], eLat: q.la, eLng: q.lo, q: q };
-      arcs.push(Object.assign({}, base, { color: rgba(c, q.live ? 0.5 : 0.17), dl: 1, dg: 0, di: 0, at: 0 }));
-      if (i < ANIMATED_MAX) {
-        var speed = 2600 + Math.min(4000, (q.km || 2000) * 0.25);
-        arcs.push(Object.assign({}, base, { color: [rgba(c, 0.15), rgba(c, 0.95)], dl: 0.22, dg: 1.6, di: Math.random() * 1.8, at: speed }));
-        arcs.push({ sLat: q.la, sLng: q.lo, eLat: q.ml[0], eLng: q.ml[1], q: q, color: [rgba(c, 0.15), rgba(c, 0.75)], dl: 0.14, dg: 2.2, di: Math.random() * 2.3, at: speed * 1.1 });
-      }
+      var a = arcsFor(q);
+      arcs.push(a.still);
+      if (i < ANIMATED_MAX) arcs.push(a.moving);
     });
-    world.pointsData(pts).arcsData(arcs.concat(dramaArcs));
+    arcs = arcs.concat(dramaArcs);
+    // Nothing changed (a units toggle, a tab coming back): leave the 3D scene alone.
+    if (!same(lastPts, pts)) { world.pointsData(pts); lastPts = pts; }
+    if (!same(lastArcs, arcs)) { world.arcsData(arcs); lastArcs = arcs; }
     drawRings();
     var emp = $("#empty");
     if (!pool().length) { emp.hidden = false; emp.innerHTML = live.on ? "Tap <b>+ Contact</b> when you make a contact!" : "No contacts yet."; }
@@ -355,7 +400,8 @@
       '<div class="live-list">' + (lq.length ? lq.map(function (q) {
         return '<div class="row"><span class="c">' + esc(q.c) + '</span><span class="d">' + esc(q.b) + " · " + esc(fmtDist(q.km)) + '</span><button data-del="' + esc(q.id) + '" aria-label="Remove ' + esc(q.c) + '">✕</button></div>';
       }).join("") : '<div class="none">None yet. Turn on Live mode and tap + Contact.</div>') + "</div>" +
-      (lq.length ? '<button data-act="clearlive">Clear live contacts <span class="val">' + lq.length + "</span></button>" : "") +
+      (lq.length ? '<button data-act="export">Download live contacts <span class="val">ADIF</span></button>' +
+        '<button data-act="clearlive">Clear live contacts <span class="val">' + lq.length + "</span></button>" : "") +
       "<hr>" +
       '<a href="../logs/">Upload logs <span class="val">K1KFX only</span></a>' +
       '<a href="/">k1kfx.com</a>';
@@ -378,6 +424,7 @@
       live.qsos = live.qsos.filter(function (q) { return q.id !== b.dataset.del; });
       saveLive(); render(); drawMenu(); return;
     }
+    if (act === "export") { exportLive(); return; }
     if (act === "live") setLive(!live.on);
     else if (act === "showlog") { prefs.showLog = !prefs.showLog; savePrefs(); render(); }
     else if (act === "sound") { prefs.sound = !prefs.sound; savePrefs(); if (prefs.sound) ding(); }
@@ -389,6 +436,23 @@
     }
     drawMenu();
   });
+  // Live contacts as an ADIF file, so they can be kept or dropped on /logs/ like any other log.
+  function exportLive() {
+    function f(name, v) { v = v == null ? "" : String(v); if (!v) return ""; return "<" + name + ":" + new TextEncoder().encode(v).length + ">" + v + " "; }
+    var MODES = { FT4: ["MFSK", "FT4"], FreeDV: ["DIGITALVOICE", "FREEDV"], JS8: ["MFSK", "JS8"] };
+    var body = live.qsos.map(function (q) {
+      var mm = MODES[q.m] || [q.m, ""];
+      return f("CALL", q.c) + f("QSO_DATE", q.t.slice(0, 10).replace(/-/g, "")) + f("TIME_ON", q.t.slice(11, 19).replace(/:/g, "")) +
+        f("BAND", q.b) + f("MODE", mm[0]) + f("SUBMODE", mm[1]) + f("GRIDSQUARE", q.g) + f("STATE", q.st) + f("DXCC", q.d) +
+        f("MY_GRIDSQUARE", q.mg) + f("STATION_CALLSIGN", "K1KFX") + "<EOR>";
+    }).join("\n");
+    var text = "K1KFX Globe live contacts\n<ADIF_VER:5>3.1.5 <PROGRAMID:16>K1KFX Globe live <EOH>\n" + body + "\n";
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+    a.download = "k1kfx-live-" + new Date().toISOString().slice(0, 10) + ".adi";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 3000);
+  }
   function flyHome() {
     var p = live.on && live.me ? [live.me.lat, live.me.lon] : (shown[shown.length - 1] || hist[hist.length - 1] || {}).ml;
     if (p) world.pointOfView({ lat: p[0] - 4, lng: p[1] + 25, altitude: wholeAlt() }, 1500);
@@ -403,14 +467,16 @@
     applyView();
     drawWhere();
     if (on) {
-      if (!live.me || Date.now() - (live.me.at || 0) > 6 * 3600e3) useGps(true);
+      if (meStale()) useGps(true);
       else flyHome();
-      if (window.innerWidth < 820) $("#panel").classList.add("closed");
+      if (!wide()) $("#panel").classList.add("closed");
     }
     render();
   }
   $("#liveBtn").addEventListener("click", function () { setLive(!live.on); });
 
+  // Where we are is only trusted for 6 hours: next weekend's park is somewhere else.
+  function meStale() { return !live.me || Date.now() - (live.me.at || 0) > 6 * 3600e3; }
   function drawWhere() {
     $("#whereBtn").textContent = live.me ? "📍 " + live.me.label : "📍 Where are you?";
   }
@@ -478,11 +544,18 @@
     var us = [], ca = [];
     Object.keys(G.STATES).forEach(function (k) { (G.CA_PROV[k] ? ca : us).push([k, G.STATES[k][2]]); });
     function opts(list) { return list.sort(function (a, b) { return a[1] < b[1] ? -1 : 1; }).map(function (s) { return '<option value="' + s[0] + '">' + esc(s[1]) + "</option>"; }).join(""); }
-    $("#stateIn").insertAdjacentHTML("beforeend", '<optgroup label="United States">' + opts(us) + '</optgroup><optgroup label="Canada">' + opts(ca) + "</optgroup>");
+    // Every other country too, for calls the prefix table doesn't know.
+    var dx = Object.keys(G.entities).map(function (n) { return G.entities[n]; })
+      .filter(function (e) { return e.dxcc && e.dxcc !== 291 && e.dxcc !== 1; })
+      .map(function (e) { return ["dx:" + e.dxcc, e.name]; });
+    $("#stateIn").insertAdjacentHTML("beforeend", '<optgroup label="United States">' + opts(us) + '</optgroup><optgroup label="Canada">' + opts(ca) +
+      '</optgroup><optgroup label="Other countries">' + opts(dx) + "</optgroup>");
   })();
   $("#addBands").addEventListener("click", function (e) { var b = e.target.closest("[data-b]"); if (b) { addBand = b.dataset.b; drawAddChips(); } });
   $("#addModes").addEventListener("click", function (e) { var b = e.target.closest("[data-m]"); if (b) { addMode = b.dataset.m; drawAddChips(); } });
+  var addSeq = 0; // each lookup's ticket; Cancel or a new lookup makes older ones stale
   $("#addBtn").addEventListener("click", function () {
+    audio(); // start sound inside the tap, or iPhones and iPads stay silent
     if (!live.me) { openWhere(); $("#whereMsg").textContent = "First, where are you?"; return; }
     drawAddChips();
     $("#callIn").value = ""; $("#stateIn").value = ""; $("#addMsg").textContent = "";
@@ -490,18 +563,22 @@
     $("#addScrim").hidden = false;
     setTimeout(function () { $("#callIn").focus(); }, 50);
   });
-  $("#addCancel").addEventListener("click", function () { $("#addScrim").hidden = true; });
+  $("#addCancel").addEventListener("click", function () { addSeq++; $("#addScrim").hidden = true; });
   $("#callIn").addEventListener("input", function (e) { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9/]/g, ""); });
   $("#addForm").addEventListener("submit", function (e) {
     e.preventDefault();
     var call = $("#callIn").value.trim().toUpperCase(), msg = $("#addMsg");
     if (!/^[A-Z0-9/]{3,15}$/.test(call) || !/\d/.test(call)) { msg.textContent = "That doesn't look like a callsign. It needs letters and a number."; return; }
+    if (busy) return;
+    audio();
     prefs.lastBand = addBand; prefs.lastMode = addMode; savePrefs();
     $("#addGo").disabled = true;
     msg.className = "msg ok"; msg.textContent = "Finding " + call + " on the map…";
+    var ticket = ++addSeq;
     findStation(call, $("#stateIn").value).then(function (loc) {
+      if (ticket !== addSeq) return; // cancelled while looking
       msg.className = "msg";
-      if (!loc) { msg.textContent = "Couldn't work out where " + call + " is. Check the callsign?"; $("#addGo").disabled = false; return; }
+      if (!loc) { msg.textContent = "Couldn't work out where " + call + " is. Check the callsign, or pick their state or country below."; $("#addGo").disabled = false; return; }
       var q = {
         id: "L" + Date.now().toString(36), live: true, c: call, t: new Date().toISOString().slice(0, 19) + "Z", b: addBand, m: addMode,
         la: loc.lat, lo: loc.lon, g: loc.grid || undefined, q: loc.how, st: loc.st || undefined, d: loc.dxcc || undefined, co: loc.country || undefined,
@@ -513,6 +590,7 @@
       $("#addScrim").hidden = true;
       drama(q, badges);
     }).catch(function () {
+      if (ticket !== addSeq) return;
       msg.className = "msg"; msg.textContent = "Something went wrong. Try again?"; $("#addGo").disabled = false;
     });
   });
@@ -537,7 +615,7 @@
         }).catch(function () { return null; });
       });
     }
-    if (ent && G.isUSA(ent.dxcc) && where.indexOf("/") < 0) {
+    if ((ent ? G.isUSA(ent.dxcc) : /^[AKNW]/.test(where)) && where.indexOf("/") < 0) {
       steps = steps.then(function (hit) {
         if (hit) return hit;
         return timeoutFetch("https://callook.info/" + encodeURIComponent(where) + "/json", 5000).then(function (r) { return r.json(); }).then(function (j) {
@@ -550,8 +628,12 @@
         }).catch(function () { return null; });
       });
     }
+    var picked = /^dx:(\d+)$/.exec(chosenState || "");
+    var pickedEnt = picked && G.entityByDxcc(+picked[1]);
+    if (picked) chosenState = "";
     return steps.then(function (hit) {
       if (hit) { if (chosenState && !hit.st) hit.st = chosenState; return hit; }
+      if (pickedEnt) return { lat: pickedEnt.lat, lon: pickedEnt.lon, how: "dxcc", dxcc: pickedEnt.dxcc, country: pickedEnt.name };
       if (chosenState) {
         var dx = G.CA_PROV[chosenState] ? 1 : 291;
         var s = G.stateCentre(chosenState, dx);
@@ -629,8 +711,9 @@
     $("#dBadges").innerHTML = "";
     d.hidden = false;
     requestAnimationFrame(function () { d.classList.add("show"); });
-    var t0 = performance.now(), dur = 1700;
+    var t0 = performance.now(), dur = 1700, gen = ++dramaGen;
     (function step(now) {
+      if (gen !== dramaGen) return; // dismissed early: no badges, fanfare or confetti afterwards
       var p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
       var n = $("#dCount");
       if (n) n.textContent = Math.round(dist * e).toLocaleString();
@@ -639,6 +722,7 @@
         $("#dCmp").classList.add("in");
         badges.forEach(function (b, i) {
           setTimeout(function () {
+            if (gen !== dramaGen) return;
             $("#dBadges").insertAdjacentHTML("beforeend", '<div class="badge ' + b[1] + '">' + esc(b[0]) + "</div>");
             fanfare(i);
           }, 350 + i * 450);
@@ -650,7 +734,9 @@
     clearTimeout(showDrama.t);
     showDrama.t = setTimeout(endDrama, 9500 + badges.length * 600);
   }
+  var dramaGen = 0;
   function endDrama() {
+    dramaGen++;
     clearTimeout(showDrama.t);
     var d = $("#drama");
     d.classList.remove("show");
@@ -710,20 +796,27 @@
 
   // ── start ──
   function toast(t, ms) { var el2 = $("#toast"); el2.textContent = t; el2.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { el2.hidden = true; }, ms || 3000); }
-  if (window.innerWidth < 820) $("#panel").classList.add("closed");
+  if (!wide()) $("#panel").classList.add("closed");
   $("#liveBtn").classList.toggle("on", live.on);
+  $("#liveBtn").setAttribute("aria-pressed", live.on ? "true" : "false");
   $("#livebar").hidden = !live.on;
   applyView();
   world.pointOfView({ altitude: wholeAlt() }, 0);
   drawWhere();
+  // Live contacts and filters appear at once, even while the log is still on its way.
+  render();
+  // LIVE left on from another day: yesterday's park is not where we are now.
+  if (live.on && meStale()) useGps(true);
   loadLog().then(function () {
     render();
     if (live.on && live.me) flyHome();
     else if (hist.length) { var last = hist[hist.length - 1]; if (last.ml) world.pointOfView({ lat: last.ml[0] - 6, lng: last.ml[1] + 32, altitude: wholeAlt() }, 2000); }
-    if (!hist.length && !live.qsos.length) toast("No log uploaded yet. Turn on LIVE to add contacts.", 5000);
+    if (!hist.length && !live.qsos.length) toast(meta ? "No log uploaded yet. Turn on LIVE to add contacts." : "Couldn't load the log right now. Live mode still works.", 5000);
   });
   // Pick up a new upload when the tab comes back.
-  document.addEventListener("visibilitychange", function () { if (!document.hidden && !busy) loadLog().then(render); });
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && !busy) loadLog().then(function (changed) { if (changed) render(); });
+  });
 
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
     navigator.serviceWorker.register("sw.js").catch(function () {});
