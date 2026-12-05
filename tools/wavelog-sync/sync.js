@@ -1,0 +1,175 @@
+#!/usr/bin/env node
+// Wavelog → k1kfx.com globe. Runs on the home server (cron), not in the browser.
+//
+// Wavelog is the master log. Each run reads every QSO from Wavelog's API (read-only token),
+// rebuilds logs/qsos.json with the same code the /logs/ page uses (HF only, no names or
+// comments, K1KFX's own grid at 4 characters), and commits it to GitHub only if it changed.
+// Places already worked out are reused, so only new stations are looked up (callook.info).
+//
+//   node tools/wavelog-sync/sync.js [path/to/settings.env]
+//
+// settings.env (keep it chmod 600, never commit it):
+//   WAVELOG_URL=http://10.1.1.22:8086
+//   WAVELOG_TOKEN=wl2_...        v2 token with the qso:read scope only
+//   GITHUB_TOKEN=github_pat_...  fine-grained, jeremydsmith/k1kfx.com only, Contents: read and write
+// Optional:
+//   GITHUB_REPO=jeremydsmith/k1kfx.com
+//   ALLOW_SHRINK=1   allow a run that would drop more than 5 contacts (after deleting in Wavelog)
+//   DRY_RUN=out.json write the result to a file instead of GitHub
+//   LOCAL_QSOS=path  read the current log from a file instead of GitHub (testing)
+"use strict";
+const fs = require("fs"), path = require("path"), os = require("os");
+global.K1Geo = require(path.join(__dirname, "../../globe/geo.js"));
+const G = global.K1Geo, A = require(path.join(__dirname, "../../logs/adif.js"));
+
+const ME = "K1KFX";
+const envFile = process.argv[2] || path.join(os.homedir(), ".k1kfx-sync.env");
+const cfg = Object.assign({}, readEnv(envFile), pick(process.env, ["WAVELOG_URL", "WAVELOG_TOKEN", "GITHUB_TOKEN", "GITHUB_REPO", "ALLOW_SHRINK", "DRY_RUN", "LOCAL_QSOS"]));
+const REPO = cfg.GITHUB_REPO || "jeremydsmith/k1kfx.com";
+const QPATH = "logs/qsos.json";
+
+function readEnv(f) {
+  if (!fs.existsSync(f)) return {};
+  const o = {};
+  fs.readFileSync(f, "utf8").split(/\r?\n/).forEach(l => {
+    const m = /^\s*([A-Z_]+)\s*=\s*(.*?)\s*$/.exec(l);
+    if (m) o[m[1]] = m[2].replace(/^(['"])(.*)\1$/, "$2");
+  });
+  return o;
+}
+function pick(o, keys) { const r = {}; keys.forEach(k => { if (o[k]) r[k] = o[k]; }); return r; }
+function need(k) { if (!cfg[k]) throw new Error("missing " + k + " (in " + envFile + ")"); return cfg[k]; }
+const log = (...a) => console.log(new Date().toISOString().slice(0, 19) + "Z", ...a);
+
+async function timed(url, opts = {}, ms = 20000) {
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
+  try { return await fetch(url, Object.assign({}, opts, { signal: ac.signal })); } finally { clearTimeout(t); }
+}
+
+// ── Wavelog: all QSOs as ADIF, page by page (ascending id) ──
+async function wavelogAdif() {
+  const base = need("WAVELOG_URL").replace(/\/+$/, ""), token = need("WAVELOG_TOKEN");
+  let since = 0, pages = [];
+  for (let guard = 0; guard < 200; guard++) {
+    const url = base + "/index.php/api/v2/qso?format=adif&per_page=5000&since_id=" + since;
+    const r = await timed(url, { headers: { Authorization: "Bearer " + token, Accept: "application/json" } });
+    if (!r.ok) throw new Error("Wavelog answered " + r.status + " " + (await r.text()).slice(0, 200));
+    const j = await r.json(), d = (j && j.data) || {};
+    if (!d.exported || !d.adif) break;
+    pages.push(d.adif);
+    if (!(+d.lastfetchedid > since)) break;
+    since = +d.lastfetchedid;
+  }
+  return pages;
+}
+
+// ── GitHub: read and write logs/qsos.json ──
+const gh = (p, opts = {}) => timed("https://api.github.com/repos/" + REPO + p, Object.assign({}, opts, {
+  headers: Object.assign({ Authorization: "Bearer " + need("GITHUB_TOKEN"), Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "k1kfx-wavelog-sync" }, opts.headers || {})
+}));
+async function readCurrent() {
+  if (cfg.LOCAL_QSOS) return { json: JSON.parse(fs.readFileSync(cfg.LOCAL_QSOS, "utf8")), sha: null };
+  const r = await gh("/contents/" + QPATH);
+  if (r.status === 404) return { json: { parks: {}, qsos: [] }, sha: null };
+  if (!r.ok) throw new Error("GitHub read " + r.status);
+  const j = await r.json();
+  let text = j.content ? Buffer.from(j.content, "base64").toString("utf8") : "";
+  if (!text) { // over 1 MB: the contents API leaves content out, so read the blob
+    const b = await gh("/git/blobs/" + j.sha);
+    if (!b.ok) throw new Error("GitHub blob " + b.status);
+    text = Buffer.from((await b.json()).content, "base64").toString("utf8");
+  }
+  return { json: JSON.parse(text), sha: j.sha };
+}
+async function writeCurrent(text, sha, message) {
+  if (cfg.DRY_RUN) { fs.writeFileSync(cfg.DRY_RUN, text); log("dry run: wrote", cfg.DRY_RUN); return; }
+  const who = { name: "K1KFX log sync", email: "280459966+jeremydalesmith-websites@users.noreply.github.com" };
+  const body = { message, content: Buffer.from(text, "utf8").toString("base64"), committer: who, author: who };
+  if (sha) body.sha = sha;
+  const r = await gh("/contents/" + QPATH, { method: "PUT", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } });
+  if (!r.ok) throw new Error("GitHub write " + r.status + " " + (await r.text()).slice(0, 200));
+}
+
+// ── lookups, same rules as the /logs/ page ──
+const US = { 291: 1, 6: 1, 110: 1, 202: 1, 9: 1, 103: 1, 123: 1, 166: 1, 182: 1, 285: 1, 297: 1, 515: 1 };
+async function callook(call) {
+  const e = G.prefixLookup(call);
+  if (e && !US[e.dxcc]) return null;
+  try {
+    const r = await timed("https://callook.info/" + encodeURIComponent(call) + "/json", {}, 8000);
+    const j = r.ok ? await r.json() : null;
+    if (!j || j.status !== "VALID" || !j.location) return null;
+    if (!+j.location.latitude && !+j.location.longitude) j.location = { gridsquare: "" };
+    let st = /,\s*([A-Z]{2})\s+\d{5}/.exec((j.address && j.address.line2) || "");
+    st = st && G.STATES[st[1]] && !G.CA_PROV[st[1]] ? st[1] : "";
+    const dx = st ? (st === "AK" ? 6 : st === "HI" ? 110 : 291) : (e && e.dxcc) || 291;
+    return { grid: j.location.gridsquare || "", lat: j.location.latitude != null ? +j.location.latitude : null, lon: j.location.longitude != null ? +j.location.longitude : null, state: st, dxcc: dx, how: "callook" };
+  } catch (err) { return null; }
+}
+async function parkGrid(ref) {
+  try {
+    const r = await timed("https://api.pota.app/park/" + encodeURIComponent(ref), {}, 8000);
+    const j = r.ok ? await r.json() : null;
+    return j && j.latitude != null ? G.latLonToGrid(+j.latitude, +j.longitude, 4) : null;
+  } catch (err) { return null; }
+}
+
+const keyOf = q => q.c + "|" + q.t.slice(0, 16) + "|" + q.b;
+const stable = f => JSON.stringify(Object.assign({}, f, { updated: "" }));
+
+async function main() {
+  const pages = await wavelogAdif();
+  const fresh = [], seen = new Set();
+  let records = 0, notMe = 0, notHF = 0;
+  for (const text of pages) {
+    const parsed = A.parseAdif(text);
+    for (const r of parsed.records) {
+      records++;
+      const op = String(r.station_callsign || r.operator || "").toUpperCase();
+      if (op && !G.callsMatch(op, ME)) { notMe++; continue; }
+      const q = A.normalise(r, "Wavelog");
+      if (!q) continue;
+      if (!A.onHF(q)) { notHF++; continue; }
+      const k = keyOf(q) + "|" + q.m;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      fresh.push(q);
+    }
+  }
+  log("Wavelog:", records, "records,", fresh.length, "HF contacts for the globe", notHF ? "(" + notHF + " not HF)" : "", notMe ? "(" + notMe + " other stations)" : "");
+
+  const cur = await readCurrent();
+  const old = cur.json.qsos || [];
+  if (!fresh.length && old.length) throw new Error("Wavelog returned no contacts; leaving the globe alone");
+  if (old.length - fresh.length > 5 && !cfg.ALLOW_SHRINK) {
+    throw new Error("Wavelog has " + fresh.length + " contacts but the globe has " + old.length + ". If you deleted them on purpose, run once with ALLOW_SHRINK=1.");
+  }
+
+  // Reuse placements already worked out, so known stations are not looked up again.
+  const before = new Map();
+  old.forEach(o => { const k = keyOf(o); if (!before.has(k)) before.set(k, o); });
+  let reused = 0;
+  for (const q of fresh) {
+    const o = before.get(keyOf(q));
+    if (!o) continue;
+    // A state or province found earlier (Wavelog may not have one) is kept.
+    if (!q.st && o.st) q.st = o.st;
+    if (!q.d && o.d) q.d = o.d;
+    if (o.la == null || q.g) continue; // a logged grid always wins
+    q.la = o.la; q.lo = o.lo; q.q = o.q;
+    if (o.g) q.g = o.g;
+    reused++;
+  }
+  const parks = Object.assign({}, cur.json.parks || {});
+  await A.locate(fresh, { parks, qrz: callook, parkLookup: parkGrid });
+  fresh.sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : 0);
+
+  const file = A.buildFile(fresh, parks);
+  if (stable(file) === stable(cur.json)) { log("no change (" + file.qsos.length + " contacts)"); return; }
+  const added = file.qsos.length - old.length;
+  const msg = "Log: sync from Wavelog (" + file.qsos.length + " contacts" + (added ? ", " + (added > 0 ? "+" : "") + added : "") + ")";
+  await writeCurrent(JSON.stringify(file), cur.sha, msg);
+  log(msg, "| reused", reused, "known places");
+}
+
+main().catch(e => { log("ERROR", e.message); process.exit(1); });
