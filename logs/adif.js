@@ -195,8 +195,9 @@
     });
     return chain.then(function () { return qsos; });
   }
+  var PRECISE = { grid: 1, qrz: 1, callook: 1 };
   function placeOne(q, parks, opts) {
-    var needContact = opts.force || q.la == null || q.q === "none" || (opts.improve && q.q !== "grid" && q.q !== "qrz");
+    var needContact = opts.force || q.la == null || q.q === "none" || (opts.improve && !PRECISE[q.q]);
     return Promise.resolve()
       .then(function () {
         // At a park, the park's own location wins: some logbooks (QRZ) stamp the home grid on everything.
@@ -218,7 +219,8 @@
               if (!q.st && r.state) q.st = String(r.state).toUpperCase();
               var g4 = G.grid4(r.grid);
               if (!g4 && r.lat != null && r.lon != null) g4 = G.latLonToGrid(+r.lat, +r.lon, 4);
-              if (g4) { q.g = g4; return setContact(q, G.gridToLatLon(g4), "qrz"); }
+              if (g4 === "JJ00") g4 = ""; // 0°,0°: the lookup had no real position
+              if (g4) { q.g = g4; return setContact(q, G.gridToLatLon(g4), r.how || "qrz"); }
             }
             return roughPlace(q);
           }, function () { return roughPlace(q); });

@@ -129,7 +129,7 @@
 
   <section class="box">
     <h2 style="font-size:18px">Tidy up the published log</h2>
-    <p class="muted" style="font-size:14.5px">Look up contacts that are still sitting in the middle of a state or country (needs QRZ and the GitHub token).</p>
+    <p class="muted" style="font-size:14.5px">Look up contacts that are still sitting in the middle of a state or country (needs the GitHub token; QRZ helps for calls outside the US).</p>
     <div class="actions"><button class="b" id="improve">Improve rough locations</button></div>
     <div id="improveOut"></div>
   </section>
@@ -198,7 +198,7 @@
     var ok = window.K1Qrz && K1Qrz.available();
     setState("#qrzState", ok, ok ? "signed in" : "not signed in");
     $("#qrzSub").innerHTML = ok ? "Contacts without a grid square are looked up on QRZ." :
-      'Optional. Sign in on <a href="/qrz/">Callsign Lookup</a> with “Remember me” ticked, then come back. Without it, contacts with no grid sit in the middle of their state or country.';
+      'Optional. Sign in on <a href="/qrz/">Callsign Lookup</a> with “Remember me” ticked, then come back. Without it, US calls are still found through the FCC database; other contacts with no grid sit in the middle of their country.';
   }
 
   // ── existing log ──
@@ -250,6 +250,31 @@
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) { return j && j.latitude != null ? G.latLonToGrid(+j.latitude, +j.longitude, 4) : null; });
   }
+  // Where is a station? QRZ when signed in on this device, then the free FCC lookup (callook.info) for US calls.
+  var US_DXCC = { 291: 1, 6: 1, 110: 1, 202: 1, 9: 1, 103: 1, 123: 1, 166: 1, 182: 1, 285: 1, 297: 1, 515: 1 };
+  function callook(call) {
+    var e = G.prefixLookup(call);
+    if (e && !US_DXCC[e.dxcc]) return Promise.resolve(null);
+    var ctl = window.AbortController ? new AbortController() : null;
+    var timer = ctl && setTimeout(function () { ctl.abort(); }, 6000);
+    return fetch("https://callook.info/" + encodeURIComponent(call) + "/json", { credentials: "omit", referrerPolicy: "no-referrer", signal: ctl && ctl.signal })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (timer) clearTimeout(timer);
+        if (!j || j.status !== "VALID" || !j.location) return null;
+        if (!+j.location.latitude && !+j.location.longitude) j.location = { gridsquare: "" }; // no geocode on file
+        var st = /,s*([A-Z]{2})s+d{5}/.exec((j.address && j.address.line2) || "");
+        st = st && G.STATES[st[1]] ? st[1] : "";
+        return { grid: j.location.gridsquare || "", lat: j.location.latitude != null ? +j.location.latitude : null, lon: j.location.longitude != null ? +j.location.longitude : null,
+          state: st, dxcc: st === "AK" ? 6 : st === "HI" ? 110 : (e && e.dxcc) || 291, how: "callook" };
+      })
+      .catch(function () { return null; });
+  }
+  function lookupStation(call) {
+    var qrz = window.K1Qrz && K1Qrz.available() ? K1Qrz.locate(call).catch(function () { return null; }) : Promise.resolve(null);
+    return qrz.then(function (r) { return r && (r.grid || r.lat != null) ? r : callook(call); });
+  }
+  var PRECISE = { grid: 1, qrz: 1, callook: 1 };
   function isMe(op) { return !op || G.callsMatch(op, ME); }
   function run() {
     var id = ++runId;
@@ -272,11 +297,11 @@
       var m = A.merge(existing.qsos || [], incoming);
       var useQrz = window.K1Qrz && K1Qrz.available();
       var todo = m.qsos.filter(function (q) { return (q.isNew || q.wasMerged) && !q.g; }).length;
-      $("#working").textContent = useQrz && todo ? "Finding " + todo + " contacts without a grid square on QRZ…" : "Placing contacts on the map…";
+      $("#working").textContent = todo ? "Looking up " + todo + " contacts without a grid square" + (useQrz ? " on QRZ" : "") + "…" : "Placing contacts on the map…";
       var fallback = ""; try { fallback = localStorage.getItem(FALLBACK_KEY) || ""; } catch (e) {}
       return A.locate(m.qsos, {
         parks: parks,
-        qrz: useQrz ? function (call) { return K1Qrz.locate(call); } : null,
+        qrz: lookupStation,
         parkLookup: parkGrid,
         fallbackGrid: fallback
       }).then(function () {
@@ -313,7 +338,7 @@
       html += '<div class="warn"><b>' + noMe.length + " contact" + (noMe.length === 1 ? " doesn't" : "s don't") + " say where you were</b> (no grid square and no park). Type the grid square or park you were at:" +
         '<div class="row"><input type="text" id="fallbackIn" placeholder="EN10 or US-13629" value="' + esc(result.fallback) + '"><button class="b" id="fallbackGo">Use it</button></div></div>';
     }
-    if (rough.length) html += '<div class="warn">' + rough.length + " contact" + (rough.length === 1 ? " has" : "s have") + " no grid square, so " + (rough.length === 1 ? "it's" : "they're") + " shown in the middle of the state or country." + (window.K1Qrz && K1Qrz.available() ? "" : " Sign in to QRZ to place them better.") + "</div>";
+    if (rough.length) html += '<div class="warn">' + rough.length + " contact" + (rough.length === 1 ? " has" : "s have") + " no grid square, so " + (rough.length === 1 ? "it's" : "they're") + " shown in the middle of the state or country." + (window.K1Qrz && K1Qrz.available() ? "" : " Signing in to QRZ may place them better.") + "</div>";
     if (noThem.length) html += '<div class="warn">' + noThem.length + " contact" + (noThem.length === 1 ? "" : "s") + " couldn't be placed at all and won't show on the globe: " + esc(noThem.map(function (q) { return q.c; }).join(", ")) + "</div>";
 
     if (touched.length) html += '<div class="tblwrap"><table><thead><tr><th></th><th>Call</th><th>When (UTC)</th><th>Band</th><th>Mode</th><th>Where</th><th class="hide-sm">Distance</th><th class="hide-sm">From</th></tr></thead><tbody>' +
@@ -323,7 +348,7 @@
           '<td class="c">' + esc(q.c) + "</td><td>" + esc(q.t.slice(5, 16).replace("T", " ")) + "</td><td>" + esc(q.b) + "</td><td>" + esc(q.m) + "</td>" +
           "<td>" + esc([q.st && G.STATES[q.st] && (q.usa || q.d === 1) ? q.st : "", q.co].filter(Boolean).join(", ") || "?") +
           (q.g ? ' <span class="muted">' + esc(q.g) + "</span>" : "") +
-          (rough2 ? ' <span class="tag ' + (q.q === "none" ? "bad" : q.q === "qrz" ? "" : "rough") + '">' + esc(rough2) + "</span>" : "") + "</td>" +
+          (rough2 ? ' <span class="tag ' + (q.q === "none" ? "bad" : (q.q === "qrz" || q.q === "callook") ? "" : "rough") + '">' + esc(rough2) + "</span>" : "") + "</td>" +
           '<td class="hide-sm">' + (q.km != null ? Math.round(q.km / G.KM_PER_MI).toLocaleString() + " mi" : "–") + "</td>" +
           '<td class="hide-sm muted">' + esc(q.src.map(shortSrc).join(" + ")) + (q.ml ? "" : ' <span class="tag bad">you?</span>') + "</td></tr>";
       }).join("") + "</tbody></table></div>";
@@ -408,19 +433,18 @@
   // ── improve rough locations in the published log ──
   $("#improve").addEventListener("click", function () {
     var out = $("#improveOut");
-    if (!(window.K1Qrz && K1Qrz.available())) { out.innerHTML = '<p class="err">Sign in on <a href="/qrz/">Callsign Lookup</a> first (tick Remember me).</p>'; return; }
     if (!token()) { out.innerHTML = '<p class="err">Add the GitHub token in step 1 first.</p>'; return; }
     out.innerHTML = '<p class="muted">Looking up…</p>';
     loadExisting().then(function (existing) {
       if (!existing) throw new Error("No published log yet.");
       var list = existing.qsos.map(function (q) { return Object.assign({}, q); });
-      var before = list.filter(function (q) { return q.q !== "grid" && q.q !== "qrz"; }).length;
-      return A.locate(list, { parks: existing.parks || {}, qrz: function (c) { return K1Qrz.locate(c); }, improve: true }).then(function () {
-        var after = list.filter(function (q) { return q.q !== "grid" && q.q !== "qrz"; }).length;
-        if (after >= before) { out.innerHTML = '<p class="muted">' + before + " rough location" + (before === 1 ? "" : "s") + "; QRZ couldn't place any of them better.</p>"; return; }
+      var before = list.filter(function (q) { return !PRECISE[q.q]; }).length;
+      return A.locate(list, { parks: existing.parks || {}, qrz: lookupStation, improve: true }).then(function () {
+        var after = list.filter(function (q) { return !PRECISE[q.q]; }).length;
+        if (after >= before) { out.innerHTML = '<p class="muted">' + before + " rough location" + (before === 1 ? "" : "s") + "; the lookups couldn't place any of them better.</p>"; return; }
         result = { existing: existing, merged: { qsos: list, added: 0, merged: 0, dupes: 0 }, parks: existing.parks || {}, others: 0, fallback: "" };
         files = []; drawFiles();
-        out.innerHTML = '<p>QRZ placed ' + (before - after) + " of " + before + ' rough contacts. <button class="b main" id="saveImproved">Save</button></p><div id="saveOut"></div>';
+        out.innerHTML = '<p>Placed ' + (before - after) + " of " + before + ' rough contacts. <button class="b main" id="saveImproved">Save</button></p><div id="saveOut"></div>';
         $("#saveImproved").onclick = function () { $("#saveImproved").id = "saveBtn"; result.merged.added = 0; save(); };
       });
     }).catch(function (e) { out.innerHTML = '<p class="err">' + esc(e.message) + "</p>"; });

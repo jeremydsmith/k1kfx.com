@@ -522,7 +522,7 @@
     var where = G.locationPart(call) || call;
     var ent = G.prefixLookup(call);
     function fromGrid(grid, how, extra) {
-      var g = G.grid4(grid), ll = g && G.gridToLatLon(g);
+      var g = G.grid4(grid), ll = g && g !== "JJ00" && G.gridToLatLon(g); // JJ00 = 0°,0°: no real position
       if (!ll) return null;
       return Object.assign({ lat: ll[0], lon: ll[1], grid: g, how: how, dxcc: ent && ent.dxcc, country: ent && ent.name }, extra || {});
     }
