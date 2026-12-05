@@ -301,16 +301,41 @@
   var dramaArcs = [], dramaRings = [];
   // The globe library rebuilds any object it hasn't seen before, so each contact keeps the
   // same point and arc objects between renders; a filter tap then only adds or removes some.
-  var ptCache = new WeakMap(), arcCache = new WeakMap(), lastPts = null, lastArcs = null;
+  var ptCache = new WeakMap(), arcCache = new WeakMap(), spotCache = new WeakMap(), lastPts = null, lastArcs = null;
+  // Where to draw a station. The log keeps only 4-character grid squares (about 100 × 70 miles),
+  // so drawing everyone at the square's centre makes a tidy lattice. Instead each station gets
+  // its own fixed spot inside its square, picked from its callsign: random-looking, the same
+  // every time, and never outside the square the log says. Rough "middle of the state or
+  // country" pins get a small spread so stacked contacts don't hide each other.
+  function hash01(s, salt) {
+    var h = 2166136261 ^ salt;
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15;
+    return (h >>> 0) / 4294967296;
+  }
+  function spot(q) {
+    var s = spotCache.get(q);
+    if (s) return s;
+    var key = G.baseCall(q.c) + "|" + (q.g || q.st || q.co || "");
+    var u = hash01(key, 1) - 0.5, v = hash01(key, 2) - 0.5;
+    if (q.g && G.grid4(q.g) && /^(grid|qrz|callook)$/.test(q.q || "grid")) {
+      var c = G.gridToLatLon(G.grid4(q.g)); // centre of the square: 2° wide, 1° tall
+      s = [c[0] + v * 0.96, c[1] + u * 1.92];
+    } else {
+      s = [q.la + v * 0.9, q.lo + u * 1.2];
+    }
+    spotCache.set(q, s);
+    return s;
+  }
   function pointFor(q) {
     var p = ptCache.get(q);
-    if (!p) { p = { lat: q.la, lng: q.lo, color: q.live ? "#ffffff" : bandColor(q.b), q: q, live: !!q.live }; ptCache.set(q, p); }
+    if (!p) { var s = spot(q); p = { lat: s[0], lng: s[1], color: q.live ? "#ffffff" : bandColor(q.b), q: q, live: !!q.live }; ptCache.set(q, p); }
     return p;
   }
   function arcsFor(q) {
     var a = arcCache.get(q);
     if (!a) {
-      var c = bandColor(q.b), base = { sLat: q.ml[0], sLng: q.ml[1], eLat: q.la, eLng: q.lo, q: q };
+      var s = spot(q), c = bandColor(q.b), base = { sLat: q.ml[0], sLng: q.ml[1], eLat: s[0], eLng: s[1], q: q };
       var speed = 2600 + Math.min(4000, (q.km || 2000) * 0.25);
       a = {
         still: Object.assign({}, base, { color: rgba(c, q.live ? 0.5 : 0.17), dl: 1, dg: 0, di: 0, at: 0 }),
@@ -680,21 +705,22 @@
     if (prefs.modesOff.indexOf(q.m) >= 0) prefs.modesOff.splice(prefs.modesOff.indexOf(q.m), 1);
     if (q.usa) prefs.usa = true; else prefs.dx = true;
     savePrefs();
-    var mid = slerpMid(q.ml, [q.la, q.lo]);
+    var at = spot(q);
+    var mid = slerpMid(q.ml, at);
     var alt = spanAlt(q.km / 6371);
     world.pointOfView({ lat: mid.lat, lng: mid.lng, altitude: alt }, 1500);
     whoosh(1.6);
     var c = bandColor(q.b);
     setTimeout(function () {
       dramaArcs = [
-        { sLat: q.ml[0], sLng: q.ml[1], eLat: q.la, eLng: q.lo, color: ["#ffffff", c], dl: 0.45, dg: 0.55, di: 1, at: 1100, stroke: 0.9 },
-        { sLat: q.ml[0], sLng: q.ml[1], eLat: q.la, eLng: q.lo, color: [rgba(HOT, 0.9), rgba(c, 0.9)], dl: 1, dg: 0, di: 0, at: 0, stroke: 0.35 }
+        { sLat: q.ml[0], sLng: q.ml[1], eLat: at[0], eLng: at[1], color: ["#ffffff", c], dl: 0.45, dg: 0.55, di: 1, at: 1100, stroke: 0.9 },
+        { sLat: q.ml[0], sLng: q.ml[1], eLat: at[0], eLng: at[1], color: [rgba(HOT, 0.9), rgba(c, 0.9)], dl: 1, dg: 0, di: 0, at: 0, stroke: 0.35 }
       ];
       dramaRings = [{ lat: q.ml[0], lng: q.ml[1], color: "#ffffff", r: 5, speed: 5, period: 500, a: 1 }];
       render();
     }, 500);
     setTimeout(function () {
-      dramaRings = [{ lat: q.la, lng: q.lo, color: c, r: 9, speed: 7, period: 380, a: 1 }, { lat: q.la, lng: q.lo, color: "#ffffff", r: 5, speed: 4, period: 700, a: 1 }];
+      dramaRings = [{ lat: at[0], lng: at[1], color: c, r: 9, speed: 7, period: 380, a: 1 }, { lat: at[0], lng: at[1], color: "#ffffff", r: 5, speed: 4, period: 700, a: 1 }];
       render();
       ding(badges.length);
       showDrama(q, badges);
