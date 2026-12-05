@@ -47,11 +47,14 @@
     for (var i = 0; i < BANDS.length; i++) if (f >= BANDS[i][0] && f <= BANDS[i][1]) return BANDS[i][2];
     return "";
   }
-  function normMode(mode, sub) {
+  function normMode(mode, sub, freq) {
     mode = String(mode || "").toUpperCase(); sub = String(sub || "").toUpperCase();
     if (sub === "FT4") return "FT4";
     if (mode === "USB" || mode === "LSB" || sub === "USB" || sub === "LSB") return "SSB";
     if (mode === "MFSK" && sub) return sub;
+    // FreeDV is a submode of DIGITALVOICE; on HF, plain DIGITALVOICE can only be FreeDV.
+    if (mode === "FREEDV" || sub === "FREEDV") return "FreeDV";
+    if (mode === "DIGITALVOICE") return sub ? sub : (freq && freq < 30 ? "FreeDV" : "Digital voice");
     return mode || "?";
   }
   function isoTime(d, t) {
@@ -73,7 +76,7 @@
       c: call,
       t: t,
       b: band,
-      m: normMode(rec.mode, rec.submode),
+      m: normMode(rec.mode, rec.submode, freq),
       f: freq || undefined,
       g: G.grid4(rec.gridsquare) || undefined,
       st: String(rec.state || "").toUpperCase() || undefined,

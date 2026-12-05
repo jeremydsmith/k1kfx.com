@@ -11,8 +11,8 @@
     "160m": "#8b7bff", "80m": "#5f86ff", "60m": "#2fa3e6", "40m": "#22c7b8", "30m": "#35cf8d", "20m": "#e3b62e",
     "17m": "#e8913a", "15m": "#f0566a", "12m": "#e95aa8", "10m": "#b26bff", "6m": "#9fb4d6", "2m": "#c9d2e3", "70cm": "#e6eaf2"
   };
-  var MODE_BASE = ["FT8", "FT4", "SSB", "CW"];
-  var MODE_COLOR = { FT8: "#22c7b8", FT4: "#5f86ff", SSB: "#f0566a", CW: "#e3b62e", FM: "#b26bff" };
+  var MODE_BASE = ["FT8", "FT4", "SSB"];
+  var PLAIN = "#aeb8cc"; // chips that are not bands: colour only means "on"
   var HOT = "#ff4a2b";
   function bandColor(b) { return BAND_COLOR[b] || "#9aa3b5"; }
   function rgba(hex, a) {
@@ -194,9 +194,9 @@
       return chip(b, bandColor(b), prefs.bandsOff.indexOf(b) < 0, bc[b] || 0, 'data-band="' + b + '"');
     }).join("");
     $("#modes").innerHTML = modeList().map(function (m) {
-      return chip(m, MODE_COLOR[m] || "#9aa3b5", prefs.modesOff.indexOf(m) < 0, mc[m] || 0, 'data-mode="' + m + '"');
+      return chip(m, PLAIN, prefs.modesOff.indexOf(m) < 0, mc[m] || 0, 'data-mode="' + m + '"');
     }).join("");
-    $("#regions").innerHTML = chip("USA", "#5f86ff", prefs.usa, 0, 'data-region="usa"') + chip("DX", "#f0566a", prefs.dx, 0, 'data-region="dx"');
+    $("#regions").innerHTML = chip("USA", PLAIN, prefs.usa, 0, 'data-region="usa"') + chip("DX", PLAIN, prefs.dx, 0, 'data-region="dx"');
     $("#regions").querySelectorAll(".chip").forEach(function (c) { c.classList.remove("zero"); });
     $("#times").innerHTML = TIMES.map(function (t) { return chip(t[1], HOT, prefs.time === t[0], 0, 'data-time="' + t[0] + '"'); }).join("");
     $("#times").querySelectorAll(".chip").forEach(function (c) { c.classList.remove("zero"); });
@@ -467,11 +467,11 @@
 
   // ── add a contact ──
   var ADD_BANDS = ["160m", "80m", "60m", "40m", "30m", "20m", "17m", "15m", "12m", "10m", "6m", "2m"];
-  var ADD_MODES = ["SSB", "FT8", "FT4", "CW", "FM"];
+  var ADD_MODES = ["SSB", "FT8", "FT4", "FM", "FreeDV", "CW"];
   var addBand = prefs.lastBand, addMode = prefs.lastMode;
   function drawAddChips() {
     $("#addBands").innerHTML = ADD_BANDS.map(function (b) { return chip(b, bandColor(b), b === addBand, 0, 'data-b="' + b + '" type="button"'); }).join("");
-    $("#addModes").innerHTML = ADD_MODES.map(function (m) { return chip(m, MODE_COLOR[m] || "#9aa3b5", m === addMode, 0, 'data-m="' + m + '" type="button"'); }).join("");
+    $("#addModes").innerHTML = ADD_MODES.map(function (m) { return chip(m, PLAIN, m === addMode, 0, 'data-m="' + m + '" type="button"'); }).join("");
     document.querySelectorAll("#addBands .chip, #addModes .chip").forEach(function (c) { c.classList.remove("zero"); });
   }
   (function fillStates() {
