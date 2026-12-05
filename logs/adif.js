@@ -340,9 +340,16 @@
       list[j] = out; consumed[j] = 1; index(j);
       stats.edited++;
     }
+    // Two passes. First every copy that is already in, or that corrects a saved contact from the
+    // same logger; then the rest are matched with other loggers' copies or added. So a band fixed
+    // in one logger is applied before another logger's copy of that contact looks for its partner.
+    var rest = [], seenInc = {};
     incoming.slice().sort(function (a, b) { return a.t < b.t ? -1 : 1; }).forEach(function (inc) {
       var f = inc.fp[0], base = fpBase(f), prog = inc.src[0];
       var key = f + "|" + G.baseCall(inc.c);
+      // The same copy twice in this upload (a file dropped twice, a repeated line).
+      if (seenInc[f]) { stats.dupes++; return; }
+      seenInc[f] = 1;
       // 1. This very copy is already in the log (even if that contact was edited since).
       if (byFp[f] !== undefined) { stats.dupes++; return; }
       var cands = candidates(inc), i, k;
@@ -362,6 +369,28 @@
           return;
         }
       }
+      // 4. Edited in the logger and exported again: the same logger's saved copy is gone from
+      //    this upload, and this one is close to it. A time fix keeps band and mode; a band or
+      //    mode fix keeps the time; a callsign fix keeps time (to the second), band and mode.
+      if (!keepBoth[key]) {
+        var pool = cands.slice();
+        if (!/:00Z$/.test(inc.t)) (byMinute[inc.t.slice(0, 16)] || []).forEach(function (x) { if (pool.indexOf(x) < 0) pool.push(x); });
+        for (i = 0; i < pool.length; i++) {
+          var j = pool[i], old = list[j];
+          if (!old.saved || consumed[j] || old.savedSrc.indexOf(prog) < 0 || diffParks(old, inc)) continue;
+          if (copyStillHere(old, prog)) continue;
+          var sameMin = old.t.slice(0, 16) === inc.t.slice(0, 16), sameBM = old.b === inc.b && old.m === inc.m;
+          var ok = G.callsMatch(old.c, inc.c) ? minutesApart(old, inc) <= 10 && (sameMin || sameBM)
+            : old.t === inc.t && sameBM && !/:00Z$/.test(inc.t);
+          if (!ok) continue;
+          replaceWithEdit(j, inc, key);
+          return;
+        }
+      }
+      rest.push(inc);
+    });
+    rest.forEach(function (inc) {
+      var key = inc.fp[0] + "|" + G.baseCall(inc.c), cands = candidates(inc), i;
       // 3. The same contact from another logger.
       var best = null, bestDt = 1e9;
       if (!separate[key]) {
@@ -380,24 +409,6 @@
         index(best);
         stats.merged++;
         return;
-      }
-      // 4. Edited in the logger and exported again: the same logger's saved copy is gone from
-      //    this upload, and this one is close to it. A time fix keeps band and mode; a band or
-      //    mode fix keeps the time; a callsign fix keeps time (to the second), band and mode.
-      if (!keepBoth[key]) {
-        var pool = cands.slice();
-        if (!/:00Z$/.test(inc.t)) (byMinute[inc.t.slice(0, 16)] || []).forEach(function (x) { if (pool.indexOf(x) < 0) pool.push(x); });
-        for (i = 0; i < pool.length; i++) {
-          var j = pool[i], old = list[j];
-          if (!old.saved || consumed[j] || old.savedSrc.indexOf(prog) < 0 || diffParks(old, inc)) continue;
-          if (copyStillHere(old, prog)) continue;
-          var sameMin = old.t.slice(0, 16) === inc.t.slice(0, 16), sameBM = old.b === inc.b && old.m === inc.m;
-          var ok = G.callsMatch(old.c, inc.c) ? minutesApart(old, inc) <= 10 && (sameMin || sameBM)
-            : old.t === inc.t && sameBM && !/:00Z$/.test(inc.t);
-          if (!ok) continue;
-          replaceWithEdit(j, inc, key);
-          return;
-        }
       }
       var n = Object.assign({}, inc); n.isNew = true;
       list.push(n); index(list.length - 1); stats.added++;
