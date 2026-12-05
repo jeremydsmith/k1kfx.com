@@ -118,10 +118,10 @@
     return { x: l, y: t, w: Math.max(120, W - l - r), h: Math.max(120, H - t - b), W: W, H: H };
   }
   function applyView() {
-    var R = freeRect(), cam = world.camera();
+    var R = freeRect();
     var cx = R.x + R.w / 2, cy = R.y + R.h / 2;
-    cam.setViewOffset(R.W, R.H, R.W / 2 - cx, R.H / 2 - cy, R.W, R.H);
-    cam.updateProjectionMatrix();
+    // Through the library's own setting: setting the camera directly gets wiped by its next update.
+    world.globeOffset([Math.round(cx - R.W / 2), Math.round(cy - R.H / 2)]);
   }
   // Largest half-angle (radians) the camera can use and still keep things inside the free area.
   function allowance(mv, mh) {
