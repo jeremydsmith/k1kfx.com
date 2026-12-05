@@ -85,6 +85,8 @@
       rr: rec.rst_rcvd || undefined,
       src: [program]
     };
+    // Some logbooks drop the submode: an MFSK contact whose comment says JS8 was JS8.
+    if (q.m === "MFSK" && /\bJS8/i.test(rec.comment || "")) q.m = "JS8";
     // One fingerprint per logger copy, so re-uploading a file is recognised even after merging.
     q.fp = [program + "|" + t + "|" + q.m];
     if (!q.mg && rec.my_lat && rec.my_lon) {
@@ -127,6 +129,10 @@
   function uniq(a) { return a.filter(function (x, i) { return a.indexOf(x) === i; }); }
   function minutesApart(a, b) { return Math.abs(Date.parse(a.t) - Date.parse(b.t)) / 60000; }
   function shareSource(a, b) { return a.src.some(function (x) { return b.src.indexOf(x) >= 0; }); }
+  var AGGREGATOR = /qrzlog|lotw|clublog|eqsl|hrdlog/i;
+  function sharedAreAggregators(a, b) {
+    return a.src.filter(function (x) { return b.src.indexOf(x) >= 0; }).every(function (x) { return AGGREGATOR.test(x); });
+  }
 
   // Decide what an incoming record is relative to one already kept.
   //  "dupe"  – the same record uploaded again (same logger, same call/band/mode, same minute)
@@ -134,7 +140,9 @@
   function relation(kept, inc) {
     if (kept.b !== inc.b || !G.callsMatch(kept.c, inc.c)) return null;
     if (kept.fp && inc.fp && kept.fp.indexOf(inc.fp[0]) >= 0) return "dupe";
-    if (shareSource(kept, inc)) return null; // one logger never logs the same contact twice
+    // One logger never logs the same contact twice, but an online logbook (QRZ, LoTW…)
+    // collects uploads from several loggers, so copies inside it are merged like any others.
+    if (shareSource(kept, inc) && !sharedAreAggregators(kept, inc)) return null;
     return minutesApart(kept, inc) <= 10 ? "merge" : null;
   }
 
@@ -178,8 +186,6 @@
   function locate(qsos, opts) {
     opts = opts || {};
     var parks = opts.parks || {};
-    // Learn park grids from records that carry both.
-    qsos.forEach(function (q) { if (q.p && q.mg && !parks[q.p]) parks[q.p] = q.mg; });
     var chain = Promise.resolve();
     qsos.forEach(function (q) {
       chain = chain.then(function () { return placeOne(q, parks, opts); });
@@ -190,10 +196,13 @@
     var needContact = opts.force || q.la == null || q.q === "none" || (opts.improve && q.q !== "grid" && q.q !== "qrz");
     return Promise.resolve()
       .then(function () {
-        if (!q.mg && q.p && parks[q.p]) q.mg = parks[q.p];
-        if (!q.mg && q.p && opts.parkLookup) {
-          return opts.parkLookup(q.p).then(function (g) { if (g) { parks[q.p] = g; q.mg = g; } }, function () {});
-        }
+        // At a park, the park's own location wins: some logbooks (QRZ) stamp the home grid on everything.
+        if (!q.p) return;
+        if (parks[q.p]) { q.mg = parks[q.p]; return; }
+        if (!opts.parkLookup) { if (q.mg) parks[q.p] = q.mg; return; }
+        return opts.parkLookup(q.p).then(function (g) {
+          if (g) { parks[q.p] = g; q.mg = g; } else if (q.mg) parks[q.p] = q.mg;
+        }, function () { if (q.mg) parks[q.p] = q.mg; });
       })
       .then(function () {
         if (!q.mg && opts.fallbackGrid) q.mg = G.grid4(opts.fallbackGrid);
