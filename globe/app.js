@@ -203,10 +203,12 @@
     return c;
   }
   function bandList() {
+    // Only bands with at least one contact (log or live), whatever the other filters say,
+    // so a chip never vanishes just because "Today" is picked. A new band appears when first used.
     var seen = {};
-    pool().forEach(function (q) { seen[q.b] = 1; });
-    var list = BAND_ORDER.filter(function (b) { return BAND_ORDER.indexOf(b) <= 10 || seen[b]; });
-    Object.keys(seen).forEach(function (b) { if (list.indexOf(b) < 0 && b) list.push(b); });
+    pool().forEach(function (q) { if (q.b) seen[q.b] = 1; });
+    var list = BAND_ORDER.filter(function (b) { return seen[b]; });
+    Object.keys(seen).forEach(function (b) { if (list.indexOf(b) < 0) list.push(b); });
     return list;
   }
   function modeList() {
