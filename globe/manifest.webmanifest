@@ -1,0 +1,17 @@
+{
+  "id": "/globe/",
+  "name": "K1KFX Globe",
+  "short_name": "Globe",
+  "description": "A 3D globe of every K1KFX radio contact, with live mode for the field.",
+  "start_url": "/globe/",
+  "scope": "/globe/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#04060c",
+  "theme_color": "#04060c",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
