@@ -353,17 +353,93 @@
     h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15;
     return (h >>> 0) / 4294967296;
   }
+  // ── land check, so a pin scattered inside a coastal grid square doesn't end up at sea ──
+  // Natural Earth 1:110m land outlines (world-atlas TopoJSON, about 55 kB). Coarse, but at
+  // globe scale it tells land from sea well enough.
+  function decodeLand(topo) {
+    var sc = topo.transform.scale, tr = topo.transform.translate;
+    var arcs = topo.arcs.map(function (a) {
+      var x = 0, y = 0;
+      return a.map(function (p) { x += p[0]; y += p[1]; return [x * sc[0] + tr[0], y * sc[1] + tr[1]]; });
+    });
+    var rings = [];
+    function ring(idx) {
+      var pts = [];
+      idx.forEach(function (i) {
+        var a = i < 0 ? arcs[~i].slice().reverse() : arcs[i];
+        pts = pts.concat(pts.length ? a.slice(1) : a);
+      });
+      var b = [180, 90, -180, -90];
+      pts.forEach(function (p) { b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]); });
+      rings.push({ pts: pts, box: b });
+    }
+    function geom(g) {
+      if (g.type === "GeometryCollection") g.geometries.forEach(geom);
+      else if (g.type === "Polygon") g.arcs.forEach(ring);
+      else if (g.type === "MultiPolygon") g.arcs.forEach(function (poly) { poly.forEach(ring); });
+    }
+    geom(topo.objects.land);
+    return rings;
+  }
+  // Even-odd over every ring: holes (big lakes) count as water, as they should.
+  function onLand(rings, lat, lng) {
+    var inside = false;
+    rings.forEach(function (r) {
+      var b = r.box;
+      if (lng < b[0] || lng > b[2] || lat < b[1] || lat > b[3]) return;
+      var p = r.pts;
+      for (var i = 0, j = p.length - 1; i < p.length; j = i++) {
+        if ((p[i][1] > lat) !== (p[j][1] > lat) && lng < (p[j][0] - p[i][0]) * (lat - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) inside = !inside;
+      }
+    });
+    return inside;
+  }
+
+  var landRings = null;
+  var LAND_URL = "https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/land-110m.json";
+  // Resolves when the outlines are in (or failed: pins then go where they always did).
+  var landReady = fetch(LAND_URL, { integrity: "sha384-5oFOGoMd0tkagYW08lVco4uAi7XDEDBwBxOdeKx+SA1ihbsHiR/aFAJGretluTzG", credentials: "omit" })
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (t) {
+      landRings = decodeLand(t);
+      // Pins placed before the outlines arrived are placed again.
+      spotCache = new WeakMap(); ptCache = new WeakMap(); arcCache = new WeakMap();
+      return true;
+    })
+    .catch(function () { return false; });
+  // Outlines that arrive late (slow signal) move any pin that was drawn at sea.
+  landReady.then(function (ok) { if (ok) render(); });
+
   function spot(q) {
     var s = spotCache.get(q);
     if (s) return s;
     var key = G.baseCall(q.c) + "|" + (q.g || q.st || q.co || "");
-    var u = hash01(key, 1) - 0.5, v = hash01(key, 2) - 0.5;
+    // The area the pin may go in: the grid square (2° × 1° for four characters, 5′ × 2.5′,
+    // about 4 × 3 miles, for six), or a small spread round a state or country centre.
+    var c, h, exact = false;
     if (q.g && G.grid4(q.g) && /^(grid|qrz|callook)$/.test(q.q || "grid")) {
-      // Somewhere inside the square: 2° × 1° for four characters, 5′ × 2.5′ (about 4 × 3 miles) for six.
-      var g = G.grid6(q.g), c = G.gridToLatLon(g), size = G.gridSize(g);
-      s = [c[0] + v * size[0] * 0.96, c[1] + u * size[1] * 0.96];
+      var g = G.grid6(q.g), size = G.gridSize(g);
+      c = G.gridToLatLon(g); h = [size[0] * 0.48, size[1] * 0.48];
+      exact = String(q.g).length >= 6; // already precise: no land check
     } else {
-      s = [q.la + v * 0.9, q.lo + u * 1.2];
+      c = [q.la, q.lo]; h = [0.45, 0.6];
+    }
+    function at(k) { return [c[0] + (hash01(key, 2 + 2 * k) - 0.5) * 2 * h[0], c[1] + (hash01(key, 1 + 2 * k) - 0.5) * 2 * h[1]]; }
+    s = at(0);
+    // A coastal square can be mostly sea: find a spot on land inside the same square. If the
+    // outlines show no land there at all (a small island they leave out), keep the first spot.
+    if (landRings && !exact && !onLand(landRings, s[0], s[1])) {
+      var found = null;
+      for (var k = 1; k < 12 && !found; k++) { var t = at(k); if (onLand(landRings, t[0], t[1])) found = t; }
+      if (!found) {
+        var land = [];
+        for (var i = 0; i < 24; i++) for (var j = 0; j < 24; j++) {
+          var p = [c[0] - h[0] + (i + 0.5) * h[0] / 12, c[1] - h[1] + (j + 0.5) * h[1] / 12];
+          if (onLand(landRings, p[0], p[1])) land.push(p);
+        }
+        if (land.length) found = land[Math.floor(hash01(key, 99) * land.length)];
+      }
+      if (found) s = found;
     }
     spotCache.set(q, s);
     return s;
@@ -890,7 +966,7 @@
   render();
   // LIVE left on from another day: yesterday's park is not where we are now.
   if (live.on && meStale()) useGps(true);
-  loadLog().then(function () {
+  Promise.all([loadLog(), Promise.race([landReady, new Promise(function (r) { setTimeout(r, 2500); })])]).then(function () {
     render();
     if (live.on && live.me) flyHome();
     else if (hist.length) { var last = hist[hist.length - 1]; if (last.ml) world.pointOfView({ lat: last.ml[0] - 6, lng: last.ml[1] + 32, altitude: wholeAlt() }, 2000); }

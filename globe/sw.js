@@ -1,6 +1,6 @@
 /* K1KFX Globe offline helper: keeps the globe, its pictures and the last log
    on the device so live mode still works on a weak hotspot. */
-var CACHE = "k1kfx-globe-v4";
+var CACHE = "k1kfx-globe-v5";
 var SHELL = ["./", "index.html", "app.js", "geo.js", "qrz.js", "/kit/k1kfx.css", "../logs/qsos.json"];
 // The site stylesheet @imports this one; without it a weak signal can hold the page blank.
 var FONT_CSS = "https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap";
@@ -10,6 +10,7 @@ var LIBS = [
   "https://cdn.jsdelivr.net/npm/three-globe@2.45.7/example/img/earth-night.jpg",
   "https://cdn.jsdelivr.net/npm/three-globe@2.45.7/example/img/earth-topology.png",
   "https://cdn.jsdelivr.net/npm/three-globe@2.45.7/example/img/night-sky.png",
+  "https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/land-110m.json",
   FONT_CSS
 ];
 var CDN = /^https:\/\/(cdn\.jsdelivr\.net|fonts\.googleapis\.com|fonts\.gstatic\.com)\//;
