@@ -71,7 +71,7 @@
     .pointLat("lat").pointLng("lng")
     .pointColor("color")
     .pointAltitude(function (d) { return d.live ? 0.02 : 0.006; })
-    .pointRadius(function (d) { var k = window.innerWidth < 600 ? 1.5 : 1; return (d.live ? 0.42 : 0.26) * k; })
+    .pointRadius(function (d) { var k = window.innerWidth < 600 ? 1.5 : 1; return (d.live ? 0.3 : 0.17) * k; })
     .pointResolution(10)
     .pointsMerge(false)
     .pointsTransitionDuration(400)
@@ -81,6 +81,7 @@
         esc(q.b) + " · " + esc(q.m) + " · " + esc(fmtDist(q.km)) + "</div>";
     })
     .onPointClick(function (d) { showCard(d.q); })
+    .onArcClick(function (a, ev) { var q = nearTap(ev); if (q) showCard(q); })
     .onGlobeClick(function (c, ev) { var q = nearTap(ev); if (q) showCard(q); else hideCard(); });
 
   // A tap that misses every dot picks the closest one on screen, within a finger's reach.
@@ -223,7 +224,7 @@
   function passes(q, ignore) {
     if (ignore !== "band" && prefs.bandsOff.indexOf(q.b) >= 0) return false;
     if (ignore !== "mode" && prefs.modesOff.indexOf(q.m) >= 0) return false;
-    if (q.usa ? !prefs.usa : !prefs.dx) return false;
+    if (q.usa && !G.atSea(q.c) ? !prefs.usa : !prefs.dx) return false;
     if ((q._ms || (q._ms = Date.parse(q.t))) < since(prefs.time)) return false;
     return true;
   }
@@ -311,8 +312,9 @@
   function drawStats() {
     var countries = {}, states = {}, parks = {}, bands = {}, far = null;
     shown.forEach(function (q) {
-      if (q.co) countries[q.co] = 1;
-      if (q.usa && q.st && G.STATES[q.st] && !G.CA_PROV[q.st] && q.st !== "DC") states[q.st] = 1;
+      var sea = G.atSea(q.c);
+      if (q.co && !sea) countries[q.co] = 1;
+      if (!sea && q.usa && q.st && G.STATES[q.st] && !G.CA_PROV[q.st] && q.st !== "DC") states[q.st] = 1;
       if (q.p) parks[q.p] = 1;
       bands[q.b] = (bands[q.b] || 0) + 1;
       if (q.km != null && (!far || q.km > far.km)) far = q;
@@ -369,7 +371,20 @@
         var a = i < 0 ? arcs[~i].slice().reverse() : arcs[i];
         pts = pts.concat(pts.length ? a.slice(1) : a);
       });
-      var b = [180, 90, -180, -90];
+      // Rings that cross the date line (Eurasia, Fiji…) jump from +180 to -180: unwrap them so
+      // the outline is continuous (points are copied, because arcs are shared between rings).
+      for (var k = 1; k < pts.length; k++) {
+        pts[k] = pts[k].slice();
+        while (pts[k][0] - pts[k - 1][0] > 180) pts[k][0] -= 360;
+        while (pts[k][0] - pts[k - 1][0] < -180) pts[k][0] += 360;
+      }
+      // A ring that goes all the way round (Antarctica) is closed through its pole.
+      var n = pts.length - 1;
+      if (n > 0 && Math.abs(pts[n][0] - pts[0][0]) > 180) {
+        var pole = pts[0][1] < 0 ? -90 : 90;
+        pts.push([pts[n][0], pole], [pts[0][0], pole], pts[0].slice());
+      }
+      var b = [Infinity, 90, -Infinity, -90];
       pts.forEach(function (p) { b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]); });
       rings.push({ pts: pts, box: b });
     }
@@ -381,8 +396,10 @@
     geom(topo.objects.land);
     return rings;
   }
-  // Even-odd over every ring: holes (big lakes) count as water, as they should.
-  function onLand(rings, lat, lng) {
+  // Even-odd over every ring: holes (big lakes) count as water, as they should. Unwrapped rings
+  // can reach past ±180°, so the point is also tried one turn east and west.
+  function onLand(rings, lat, lng) { return hit(rings, lat, lng) !== hit(rings, lat, lng - 360) !== hit(rings, lat, lng + 360); }
+  function hit(rings, lat, lng) {
     var inside = false;
     rings.forEach(function (r) {
       var b = r.box;
@@ -428,7 +445,11 @@
     s = at(0);
     // A coastal square can be mostly sea: find a spot on land inside the same square. If the
     // outlines show no land there at all (a small island they leave out), keep the first spot.
-    if (landRings && !exact && !onLand(landRings, s[0], s[1])) {
+    // Never for a ship or plane (/MM, /AM), and never for an island country the outlines leave
+    // out (its centre reads as sea): Aruba must not end up in Venezuela, nor the BVI on Puerto Rico.
+    var ent = q.d && G.entityByDxcc(q.d);
+    var keep = exact || G.atSea(q.c) || (landRings && ent && !onLand(landRings, ent.lat, ent.lon));
+    if (landRings && !keep && !onLand(landRings, s[0], s[1])) {
       var found = null;
       for (var k = 1; k < 12 && !found; k++) { var t = at(k); if (onLand(landRings, t[0], t[1])) found = t; }
       if (!found) {
@@ -437,7 +458,12 @@
           var p = [c[0] - h[0] + (i + 0.5) * h[0] / 12, c[1] - h[1] + (j + 0.5) * h[1] / 12];
           if (onLand(landRings, p[0], p[1])) land.push(p);
         }
-        if (land.length) found = land[Math.floor(hash01(key, 99) * land.length)];
+        if (land.length) {
+          // Spread within the chosen cell, so stations in a mostly-sea square don't stack.
+          found = land[Math.floor(hash01(key, 99) * land.length)];
+          var jig = [found[0] + (hash01(key, 97) - 0.5) * h[0] / 12, found[1] + (hash01(key, 98) - 0.5) * h[1] / 12];
+          if (onLand(landRings, jig[0], jig[1])) found = jig;
+        }
       }
       if (found) s = found;
     }
@@ -501,6 +527,7 @@
 
   // ── contact card ──
   function placeName(q) {
+    if (G.atSea(q.c)) return /\/AM(\/|$)/i.test(q.c) ? "In the air" : "At sea";
     var s = q.st && G.STATES[q.st] && (q.usa || q.d === 1) ? G.STATES[q.st][2] : "";
     return [s, q.co].filter(Boolean).join(", ") || "Unknown place";
   }
@@ -544,16 +571,20 @@
       '<button data-act="sound">Sounds <span class="val">' + (prefs.sound ? "on" : "off") + "</span></button>" +
       '<button data-act="units">Distance in <span class="val">' + (prefs.units === "km" ? "km" : "miles") + "</span></button>" +
       '<button data-act="home">Spin to where we are</button>' +
-      '<button data-act="refresh">Refresh contacts <span class="val">' + esc(meta && meta.updated ? "as of " + new Date(meta.updated).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "") + "</span></button>" +
+      '<button data-act="refresh">Refresh contacts <span class="val">' + esc(asOf()) + "</span></button>" +
       "<hr><div class=\"head\">Live contacts on this device</div>" +
       '<div class="live-list">' + (lq.length ? lq.map(function (q) {
         return '<div class="row"><span class="c">' + esc(q.c) + '</span><span class="d">' + esc(q.b) + " · " + esc(fmtDist(q.km)) + '</span><button data-del="' + esc(q.id) + '" aria-label="Remove ' + esc(q.c) + '">✕</button></div>';
       }).join("") : '<div class="none">None yet. Turn on Live mode and tap + Contact.</div>') + "</div>" +
       (lq.length ? '<button data-act="export">Download live contacts <span class="val">ADIF</span></button>' +
         '<button data-act="clearlive">Clear live contacts <span class="val">' + lq.length + "</span></button>" : "") +
-      "<hr>" +
-      '<a href="../logs/">Upload logs <span class="val">K1KFX only</span></a>' +
-      '<a href="/">k1kfx.com</a>';
+      "";
+  }
+  // When the log was last updated: a time today, otherwise the date too (a stale log shows).
+  function asOf() {
+    if (!meta || !meta.updated) return "";
+    var d = new Date(meta.updated), t = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    return "as of " + (d.toDateString() === new Date().toDateString() ? t : d.toLocaleDateString([], { month: "short", day: "numeric" }) + " " + t);
   }
   function toggleMenu(open) {
     var m = $("#menu");
@@ -586,7 +617,7 @@
     }
     drawMenu();
   });
-  // Live contacts as an ADIF file, so they can be kept or dropped on /logs/ like any other log.
+  // Live contacts as an ADIF file, to keep or import into Wavelog (the master log).
   function exportLive() {
     function f(name, v) { v = v == null ? "" : String(v); if (!v) return ""; return "<" + name + ":" + new TextEncoder().encode(v).length + ">" + v + " "; }
     var MODES = { FT4: ["MFSK", "FT4"], FreeDV: ["DIGITALVOICE", "FREEDV"], JS8: ["MFSK", "JS8"] };
@@ -643,7 +674,7 @@
     navigator.geolocation.getCurrentPosition(function (pos) {
       if (ticket !== gpsSeq) return;
       var la = pos.coords.latitude, lo = pos.coords.longitude;
-      setMe(la, lo, G.latLonToGrid(la, lo, 6) + " · GPS");
+      setMe(la, lo, G.latLonToGrid(la, lo, 4) + " · GPS");
       msg.textContent = "";
       closeWhere();
     }, function () {
@@ -722,7 +753,8 @@
   $("#addCancel").addEventListener("click", function () { addSeq++; $("#addScrim").hidden = true; });
   $("#addForm").addEventListener("submit", function (e) {
     e.preventDefault();
-    var call = $("#callIn").value.toUpperCase().replace(/[^A-Z0-9/]/g, ""), msg = $("#addMsg");
+    var parts = $("#callIn").value.toUpperCase().trim().split(/\s+/), msg = $("#addMsg");
+    var call = (parts[0] || "").replace(/[^A-Z0-9/]/g, ""), seaGrid = G.grid6(parts[1] || "");
     if (!/^[A-Z0-9/]{3,15}$/.test(call) || !/\d/.test(call)) { msg.textContent = "That doesn't look like a callsign. It needs letters and a number."; return; }
     if (busy) endDrama();
     audio();
@@ -730,7 +762,14 @@
     $("#addGo").disabled = true;
     msg.className = "msg ok"; msg.textContent = "Finding " + call + " on the map…";
     var ticket = ++addSeq;
-    findStation(call, $("#stateIn").value).then(function (loc) {
+    // At sea or in the air: a lookup finds their home, so only a grid they give us will do.
+    var found;
+    if (G.atSea(call)) {
+      var sll = seaGrid && G.gridToLatLon(seaGrid);
+      if (!sll) { msg.className = "msg"; msg.textContent = "They're at sea or in the air. Ask for their grid and type it after the call, like " + call + " FK49."; $("#addGo").disabled = false; return; }
+      found = Promise.resolve({ lat: sll[0], lon: sll[1], grid: seaGrid, how: "grid" });
+    } else found = findStation(call, $("#stateIn").value);
+    found.then(function (loc) {
       if (ticket !== addSeq) return; // cancelled while looking
       msg.className = "msg";
       if (!loc) { msg.textContent = "Couldn't work out where " + call + " is. Check the callsign, or pick their state or country below."; $("#addGo").disabled = false; return; }

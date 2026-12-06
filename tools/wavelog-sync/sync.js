@@ -11,12 +11,13 @@
 //   node tools/wavelog-sync/sync.js [path/to/settings.env]
 //
 // settings.env (keep it chmod 600, never commit it):
-//   WAVELOG_URL=http://10.1.1.22:8086
+//   WAVELOG_URL=http://<server>:8086
 //   WAVELOG_TOKEN=wl2_...        v2 token with the qso:read scope only
 //   GITHUB_TOKEN=github_pat_...  fine-grained, jeremydsmith/k1kfx.com only, Contents: read and write
 // Optional:
 //   GITHUB_REPO=jeremydsmith/k1kfx.com
-//   FORCE=1          publish fixes and deletions now, even with no new contacts
+//   FORCE=1          publish fixes and deletions now, even with no new contacts; also
+//                    looks up again the stations that only got a rough (state or country) pin
 //   ALLOW_SHRINK=1   allow a run that would drop more than 5 contacts (after deleting in Wavelog)
 //   DRY_RUN=out.json write the result to a file instead of GitHub
 //   LOCAL_QSOS=path  read the current log from a file instead of GitHub (testing)
@@ -30,6 +31,7 @@ const envFile = process.argv[2] || path.join(os.homedir(), ".k1kfx-sync.env");
 const cfg = Object.assign({}, readEnv(envFile), pick(process.env, ["WAVELOG_URL", "WAVELOG_TOKEN", "GITHUB_TOKEN", "GITHUB_REPO", "ALLOW_SHRINK", "FORCE", "DRY_RUN", "LOCAL_QSOS"]));
 const REPO = cfg.GITHUB_REPO || "jeremydsmith/k1kfx.com";
 const QPATH = "logs/qsos.json";
+const FORCE = cfg.FORCE === "1", ALLOW_SHRINK = cfg.ALLOW_SHRINK === "1"; // "0" means off
 
 function readEnv(f) {
   if (!fs.existsSync(f)) return {};
@@ -45,8 +47,11 @@ function need(k) { if (!cfg[k]) throw new Error("missing " + k + " (in " + envFi
 const log = (...a) => console.log(new Date().toISOString().slice(0, 19) + "Z", ...a);
 
 async function timed(url, opts = {}, ms = 20000) {
+  // The timer keeps running while the caller reads the body, so a stalled body can't hang the
+  // run either (aborting a finished request does nothing). unref: it never holds the process open.
   const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
-  try { return await fetch(url, Object.assign({}, opts, { signal: ac.signal })); } finally { clearTimeout(t); }
+  t.unref();
+  return fetch(url, Object.assign({}, opts, { signal: ac.signal }));
 }
 
 // ── Wavelog: all QSOs as ADIF, page by page (ascending id) ──
@@ -145,7 +150,7 @@ async function main() {
   const cur = await readCurrent();
   const old = cur.json.qsos || [];
   if (!fresh.length && old.length) throw new Error("Wavelog returned no contacts; leaving the globe alone");
-  if (old.length - fresh.length > 5 && !cfg.ALLOW_SHRINK) {
+  if (old.length - fresh.length > 5 && !ALLOW_SHRINK) {
     throw new Error("Wavelog has " + fresh.length + " contacts but the globe has " + old.length + ". If you deleted them on purpose, run once with ALLOW_SHRINK=1.");
   }
 
@@ -155,11 +160,14 @@ async function main() {
   let reused = 0;
   for (const q of fresh) {
     const o = before.get(keyOf(q));
-    if (!o) continue;
-    // A state or province found earlier (Wavelog may not have one) is kept.
+    // A ship or plane (/MM, /AM) is placed from its logged grid only, never from an old home lookup.
+    if (!o || G.atSea(q.c)) continue;
+    // A state or province found earlier (Wavelog may not have one) is kept. This also means a
+    // state blanked in Wavelog comes back; correct it there instead of clearing it.
     if (!q.st && o.st) q.st = o.st;
     if (!q.d && o.d) q.d = o.d;
     if (o.la == null || q.g) continue; // a logged grid always wins
+    if (FORCE && !A.PRECISE[o.q]) continue; // a rough pin: look the station up again
     q.la = o.la; q.lo = o.lo; q.q = o.q;
     if (o.g) q.g = o.g;
     reused++;
@@ -172,12 +180,15 @@ async function main() {
   if (stable(file) === stable(cur.json)) { log("no change (" + file.qsos.length + " contacts)"); return; }
   const had = new Set(old.map(contactKey));
   const newOnes = file.qsos.filter(q => !had.has(contactKey(q))).length;
-  if (!newOnes && !cfg.FORCE) {
+  const freshKeys = new Set(file.qsos.map(contactKey));
+  const gone = old.filter(o => !freshKeys.has(contactKey(o)));
+  if (!newOnes && !FORCE) {
     log("no new contacts (" + file.qsos.length + "); fixes or deletions wait for the next new contact, or run with FORCE=1");
     return;
   }
   const added = file.qsos.length - old.length;
   const msg = "Log: sync from Wavelog (" + file.qsos.length + " contacts, " + newOnes + " new" + (added !== newOnes ? ", " + (added > 0 ? "+" : "") + added + " overall" : "") + ")";
+  if (gone.length) log("dropping (no longer in Wavelog):", gone.map(o => o.c + " " + o.t.slice(0, 16)).join(", "));
   await writeCurrent(JSON.stringify(file), cur.sha, msg);
   log(msg, "| reused", reused, "known places");
 }

@@ -112,7 +112,7 @@
     "Greece|236|38.5|23.3|SV SW SX SY SZ J4",
     "Crete|40|35.2|24.9|SV9 SW9 SX9 SY9 SZ9 J49",
     "Turkey|390|39.5|32.8|TA TB TC YM",
-    "Denmark|221|55.9|10.4|OZ OU OV OW 5P 5Q",
+    "Denmark|221|56.0|9.3|OZ OU OV OW 5P 5Q",
     "Faroe Islands|222|62.0|-6.8|OY",
     "Greenland|237|64.2|-51.7|OX XP",
     "Norway|266|60.5|9.0|LA LB LC LD LE LF LG LH LI LJ LK LL LM LN",
@@ -173,7 +173,7 @@
     "Kazakhstan|130|48.0|67.0|UN UO UP UQ",
     "Mongolia|363|47.9|106.9|JT JU JV",
     "Australia|150|-32.0|146.0|VK AX VH VI VJ VL VM VN VZ",
-    "New Zealand|170|-40.5|175.0|ZL ZK ZM",
+    "New Zealand|170|-39.3|175.6|ZL ZK ZM",
     "Fiji|176|-17.8|178.0|3D2",
     "French Polynesia|175|-17.6|-149.5|FO",
     "New Caledonia|162|-21.5|165.5|FK",
@@ -242,26 +242,26 @@
     "Tanzania|470|-6.8|39.3|5H 5I",
     "Uganda|286|0.3|32.6|5X",
     "Ethiopia|53|9.0|38.7|ET 9E 9F",
-    "Tunisia|474|36.8|10.2|3V TS",
+    "Tunisia|474|35.8|9.8|3V TS",
     "Algeria|400|36.7|3.1|7X 7R 7T 7U 7V 7W 7Y",
     "Reunion|453|-21.1|55.5|FR",
     "Mauritius|165|-20.2|57.5|3B8",
     "Ascension Island|205|-7.95|-14.4|ZD8",
     "Saint Helena|250|-15.95|-5.7|ZD7",
     "Antarctica|13|-77.8|166.7|CE9",
-    "Falkland Islands|141|-51.7|-57.85|VP8",
+    "Falkland Islands|141|-51.7|-58.8|VP8",
     "Sovereign Military Order of Malta|246|41.9|12.48|1A",
     "Rodrigues Island|207|-19.7|63.4|3B9",
     "Equatorial Guinea|49|3.75|8.78|3C",
     "Eswatini|468|-26.3|31.1|3DA",
-    "Guinea|107|9.5|-13.7|3X",
+    "Guinea|107|10.0|-12.5|3X",
     "Bouvet Island|24|-54.4|3.4|3Y",
     "Azerbaijan|18|40.4|49.9|4J 4K",
     "Georgia (country)|75|41.7|44.8|4L",
     "ITU Headquarters|117|46.2|6.14|4U1",
     "United Nations Headquarters|289|40.75|-73.97|4U1U",
     "Timor-Leste|511|-8.56|125.6|4W",
-    "Libya|436|32.9|13.2|5A",
+    "Libya|436|32.4|13.2|5A",
     "Mauritania|444|18.1|-15.95|5T",
     "Niger|187|13.5|2.1|5U",
     "Togo|483|6.13|1.22|5V",
@@ -271,7 +271,7 @@
     "Lesotho|432|-29.3|27.5|7P",
     "Malawi|440|-13.97|33.8|7Q",
     "Maldives|159|4.17|73.5|8Q",
-    "Sierra Leone|458|8.48|-13.23|9L",
+    "Sierra Leone|458|8.6|-12.0|9L",
     "Nepal|369|27.7|85.3|9N",
     "DR Congo|414|-4.3|15.3|9O 9P 9Q 9R 9S 9T",
     "Burundi|404|-3.38|29.36|9U",
@@ -294,7 +294,7 @@
     "Turkmenistan|280|37.95|58.38|EZ",
     "Solomon Islands|185|-9.43|159.95|H4",
     "Temotu|507|-10.7|165.8|H40",
-    "Djibouti|382|11.59|43.15|J2",
+    "Djibouti|382|11.6|42.6|J2",
     "Guinea-Bissau|109|11.86|-15.6|J5",
     "Ogasawara|192|27.09|142.19|JD1",
     "Jan Mayen|118|70.98|-8.5|JX",
@@ -404,6 +404,9 @@
     }
     return null;
   }
+  // Maritime or aeronautical mobile (W1ABC/MM, W1ABC/AM): at sea or in the air, so in no
+  // country or state, and never at the operator's home. MM0ABC and MM/W1ABC are not this.
+  function atSea(call) { return /\/(MM|AM)(\/|$)/.test(String(call || "").toUpperCase()); }
   function entityByDxcc(n) { return BY_DXCC[+n] || null; }
   function isUSA(dxcc) { return !!USA_DXCC[+dxcc]; }
   function stateCentre(st, dxcc) {
@@ -421,7 +424,7 @@
     gridToLatLon: gridToLatLon, latLonToGrid: latLonToGrid, grid4: grid4, grid6: grid6, gridSize: gridSize, distKm: distKm, KM_PER_MI: KM_PER_MI,
     STATES: STATES, CA_PROV: CA_PROV, entities: BY_NAME,
     baseCall: baseCall, callsMatch: callsMatch, locationPart: locationPart,
-    prefixLookup: prefixLookup, entityByDxcc: entityByDxcc, isUSA: isUSA, stateCentre: stateCentre
+    prefixLookup: prefixLookup, entityByDxcc: entityByDxcc, atSea: atSea, isUSA: isUSA, stateCentre: stateCentre
   };
   root.K1Geo = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

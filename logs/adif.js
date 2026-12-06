@@ -165,6 +165,9 @@
       var la2 = adifCoord(rec.lat), lo2 = adifCoord(rec.lon);
       if (la2 != null && lo2 != null) q.g = G.latLonToGrid(la2, lo2, 6);
     }
+    // At sea or in the air: no state or country (ADIF DXCC 0), and the portable rule below
+    // must not throw away the ship's grid.
+    if (G.atSea(q.c)) { delete q.st; delete q.d; }
     // JJ00 is 0°,0° in the Gulf of Guinea: a logbook's "no position", never a real station.
     if (G.grid4(q.g) === "JJ00") delete q.g;
     if (G.grid4(q.mg) === "JJ00") delete q.mg;
@@ -451,6 +454,12 @@
         // The fallback is for the files being added now, never for contacts already published.
         if (!q.mg && opts.fallbackGrid && (q.isNew || q.wasEdited)) { q.mg = G.grid4(opts.fallbackGrid); q.usedFallback = true; }
         if (!needContact) return;
+        // At sea or in the air: only the logged grid says where. No lookup (it finds the home
+        // address) and no rough place; with no grid there is no pin.
+        if (G.atSea(q.c)) {
+          if (q.g) return setContact(q, G.gridToLatLon(q.g), "grid");
+          q.q = "none"; delete q.la; delete q.lo; return;
+        }
         // A portable station (W1AW/4, VE3/K1ABC) isn't at home: some logbooks fill in the home
         // grid anyway. If it is far from the state the log gives, trust the state instead.
         var portable = q.c.indexOf("/") >= 0, sc = q.st && G.stateCentre(q.st, q.d || (G.prefixLookup(q.c) || {}).dxcc);
@@ -490,7 +499,8 @@
     q.la = ll[0]; q.lo = ll[1]; q.q = how;
   }
   function finish(q) {
-    var e = (q.d && G.entityByDxcc(q.d)) || G.prefixLookup(q.c);
+    var e = G.atSea(q.c) ? null : (q.d && G.entityByDxcc(q.d)) || G.prefixLookup(q.c);
+    if (!e) { delete q.co; if (G.atSea(q.c)) delete q.d; }
     if (e) { q.co = e.name; if (!q.d && e.dxcc) q.d = e.dxcc; }
     q.usa = q.d ? G.isUSA(q.d) : false;
     q.ml = q.mg ? G.gridToLatLon(q.mg) : undefined;
