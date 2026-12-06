@@ -81,7 +81,24 @@
         esc(q.b) + " · " + esc(q.m) + " · " + esc(fmtDist(q.km)) + "</div>";
     })
     .onPointClick(function (d) { showCard(d.q); })
-    .onGlobeClick(function () { hideCard(); });
+    .onGlobeClick(function (c, ev) { var q = nearTap(ev); if (q) showCard(q); else hideCard(); });
+
+  // A tap that misses every dot picks the closest one on screen, within a finger's reach.
+  // A lone DX dot gets the whole zone; in a crowd (the US) the nearest dot still wins.
+  function nearTap(ev) {
+    if (!ev || ev.clientX == null || !lastPts) return null;
+    var reach = (matchMedia("(pointer: coarse)").matches ? 34 : 18), best = null, bd = reach * reach;
+    var rect = el.getBoundingClientRect(), x = ev.clientX - rect.left, y = ev.clientY - rect.top;
+    var cam = world.camera().position;
+    lastPts.forEach(function (p) {
+      var alt = p.live ? 0.02 : 0.006, w = world.getCoords(p.lat, p.lng, alt);
+      // Skip dots on the far side of the globe.
+      if (w.x * (cam.x - w.x) + w.y * (cam.y - w.y) + w.z * (cam.z - w.z) <= 0) return;
+      var sc = world.getScreenCoords(p.lat, p.lng, alt), dx = sc.x - x, dy = sc.y - y, d = dx * dx + dy * dy;
+      if (d < bd) { bd = d; best = p.q; }
+    });
+    return best;
+  }
 
   // arcs = the signals
   world
@@ -133,7 +150,7 @@
   // Altitude that shows the whole globe.
   function wholeAlt() {
     // Live mode keeps the whole globe on screen with a margin so every dot is visible.
-    return Math.max(1.2, Math.min(6, 1 / Math.sin(allowance(0.72, live.on ? 0.9 : 1.1)) - 1));
+    return Math.max(1.0, Math.min(6, 1 / Math.sin(allowance(0.85, live.on ? 0.9 : 0.97)) - 1));
   }
   // Altitude that keeps two points (central angle theta, radians) on screen with room to spare.
   function spanAlt(theta) {
@@ -154,7 +171,8 @@
   window.addEventListener("orientationchange", function () { setTimeout(function () { relayout(); world.pointOfView({ altitude: wholeAlt() }, 600); }, 300); });
 
   // ── data ──
-  // Resolves true when the log changed. A failed reload keeps what is already on screen.
+  // Resolves true when the log changed, false when it didn't, null when it couldn't be fetched
+  // (a failed reload keeps what is already on screen).
   function loadLog() {
     return fetch("../logs/qsos.json?ts=" + Date.now(), { cache: "no-store" })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
@@ -166,7 +184,7 @@
         world.pointResolution(hist.length > 1500 ? 5 : hist.length > 600 ? 7 : 10);
         return true;
       })
-      .catch(function () { return false; });
+      .catch(function () { return null; });
   }
 
   // ── filters ──
@@ -450,6 +468,7 @@
       '<button data-act="sound">Sounds <span class="val">' + (prefs.sound ? "on" : "off") + "</span></button>" +
       '<button data-act="units">Distance in <span class="val">' + (prefs.units === "km" ? "km" : "miles") + "</span></button>" +
       '<button data-act="home">Spin to where we are</button>' +
+      '<button data-act="refresh">Refresh contacts <span class="val">' + esc(meta && meta.updated ? "as of " + new Date(meta.updated).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "") + "</span></button>" +
       "<hr><div class=\"head\">Live contacts on this device</div>" +
       '<div class="live-list">' + (lq.length ? lq.map(function (q) {
         return '<div class="row"><span class="c">' + esc(q.c) + '</span><span class="d">' + esc(q.b) + " · " + esc(fmtDist(q.km)) + '</span><button data-del="' + esc(q.id) + '" aria-label="Remove ' + esc(q.c) + '">✕</button></div>';
@@ -484,6 +503,7 @@
     else if (act === "sound") { prefs.sound = !prefs.sound; savePrefs(); if (prefs.sound) ding(); }
     else if (act === "units") { prefs.units = prefs.units === "km" ? "mi" : "km"; savePrefs(); render(); }
     else if (act === "home") { toggleMenu(false); flyHome(); return; }
+    else if (act === "refresh") { toggleMenu(false); refresh(true); return; }
     else if (act === "clearlive") {
       if (!confirm("Remove all " + live.qsos.length + " live contacts from this device? Your uploaded log is not affected.")) return;
       live.qsos = []; saveLive(); render();
@@ -876,10 +896,22 @@
     else if (hist.length) { var last = hist[hist.length - 1]; if (last.ml) world.pointOfView({ lat: last.ml[0] - 6, lng: last.ml[1] + 32, altitude: wholeAlt() }, 2000); }
     if (!hist.length && !live.qsos.length) toast(meta ? "No log uploaded yet. Turn on LIVE to add contacts." : "Couldn't load the log right now. Live mode still works.", 5000);
   });
-  // Pick up a new upload when the tab comes back.
-  document.addEventListener("visibilitychange", function () {
-    if (!document.hidden && !busy) loadLog().then(function (changed) { if (changed) render(); });
-  });
+  // Fetch the log again. "loud" is the menu button: it always says what happened.
+  function refresh(loud) {
+    if (busy) { if (loud) toast("One moment, still showing the last contact."); return; }
+    var before = hist.length;
+    if (loud) toast("Checking for new contacts…", 8000);
+    loadLog().then(function (changed) {
+      if (changed) render();
+      if (!loud && !changed) return;
+      if (changed === null) { toast("Couldn't reach the site. Showing what's already here.", 4000); return; }
+      var n = hist.length - before;
+      toast(changed ? (n > 0 ? n + " new contact" + (n === 1 ? "" : "s") + "!" : "Log updated.") : "Up to date (" + hist.length + " contacts).", 3500);
+    });
+  }
+  // Pick up a new upload when the app comes back, and every 10 minutes while it stays open.
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) refresh(false); });
+  setInterval(function () { if (!document.hidden) refresh(false); }, 10 * 60e3);
 
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
     navigator.serviceWorker.register("sw.js").catch(function () {});
