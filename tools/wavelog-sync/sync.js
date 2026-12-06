@@ -3,7 +3,9 @@
 //
 // Wavelog is the master log. Each run reads every QSO from Wavelog's API (read-only token),
 // rebuilds logs/qsos.json with the same code the /logs/ page uses (HF only, no names or
-// comments, K1KFX's own grid at 4 characters), and commits it to GitHub only if it changed.
+// comments, K1KFX's own grid at 4 characters), and commits it to GitHub only when Wavelog has
+// contacts the globe doesn't. Each commit starts a GitHub Pages build, so fixes and deletions
+// made in Wavelog wait and go out with the next new contact (or now, with FORCE=1).
 // Places already worked out are reused, so only new stations are looked up (callook.info).
 //
 //   node tools/wavelog-sync/sync.js [path/to/settings.env]
@@ -14,6 +16,7 @@
 //   GITHUB_TOKEN=github_pat_...  fine-grained, jeremydsmith/k1kfx.com only, Contents: read and write
 // Optional:
 //   GITHUB_REPO=jeremydsmith/k1kfx.com
+//   FORCE=1          publish fixes and deletions now, even with no new contacts
 //   ALLOW_SHRINK=1   allow a run that would drop more than 5 contacts (after deleting in Wavelog)
 //   DRY_RUN=out.json write the result to a file instead of GitHub
 //   LOCAL_QSOS=path  read the current log from a file instead of GitHub (testing)
@@ -24,7 +27,7 @@ const G = global.K1Geo, A = require(path.join(__dirname, "../../logs/adif.js"));
 
 const ME = "K1KFX";
 const envFile = process.argv[2] || path.join(os.homedir(), ".k1kfx-sync.env");
-const cfg = Object.assign({}, readEnv(envFile), pick(process.env, ["WAVELOG_URL", "WAVELOG_TOKEN", "GITHUB_TOKEN", "GITHUB_REPO", "ALLOW_SHRINK", "DRY_RUN", "LOCAL_QSOS"]));
+const cfg = Object.assign({}, readEnv(envFile), pick(process.env, ["WAVELOG_URL", "WAVELOG_TOKEN", "GITHUB_TOKEN", "GITHUB_REPO", "ALLOW_SHRINK", "FORCE", "DRY_RUN", "LOCAL_QSOS"]));
 const REPO = cfg.GITHUB_REPO || "jeremydsmith/k1kfx.com";
 const QPATH = "logs/qsos.json";
 
@@ -115,6 +118,7 @@ async function parkGrid(ref) {
 }
 
 const keyOf = q => q.c + "|" + q.t.slice(0, 16) + "|" + q.b;
+const contactKey = q => keyOf(q) + "|" + q.m;
 const stable = f => JSON.stringify(Object.assign({}, f, { updated: "" }));
 
 async function main() {
@@ -166,8 +170,14 @@ async function main() {
 
   const file = A.buildFile(fresh, parks);
   if (stable(file) === stable(cur.json)) { log("no change (" + file.qsos.length + " contacts)"); return; }
+  const had = new Set(old.map(contactKey));
+  const newOnes = file.qsos.filter(q => !had.has(contactKey(q))).length;
+  if (!newOnes && !cfg.FORCE) {
+    log("no new contacts (" + file.qsos.length + "); fixes or deletions wait for the next new contact, or run with FORCE=1");
+    return;
+  }
   const added = file.qsos.length - old.length;
-  const msg = "Log: sync from Wavelog (" + file.qsos.length + " contacts" + (added ? ", " + (added > 0 ? "+" : "") + added : "") + ")";
+  const msg = "Log: sync from Wavelog (" + file.qsos.length + " contacts, " + newOnes + " new" + (added !== newOnes ? ", " + (added > 0 ? "+" : "") + added + " overall" : "") + ")";
   await writeCurrent(JSON.stringify(file), cur.sha, msg);
   log(msg, "| reused", reused, "known places");
 }
