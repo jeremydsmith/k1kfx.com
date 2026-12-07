@@ -65,6 +65,67 @@
   } catch (e) {}
   try { world.renderer().setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); } catch (e) {}
 
+  // ── daylight: the day picture on the sunlit half, the night picture (city lights) on the
+  // rest, and a soft warm band along the grey line. The sun follows the clock and the season.
+  // The day picture (1.5 MB) is fetched after the globe shows and fades in; the offline helper
+  // keeps it on the device, so it downloads once. Until then (or if it fails) the globe is all night.
+  var DAY_URL = IMG + "earth-blue-marble.jpg";
+  var sunU = { value: [1, 0, 0] }, dayU = { value: null }, mixU = { value: 0 };
+  function sunDir() {
+    var now = new Date(), doy = (now - Date.UTC(now.getUTCFullYear(), 0, 0)) / 864e5;
+    var dec = -23.44 * Math.cos(2 * Math.PI * (doy + 10) / 365); // the sun's latitude
+    var h = now.getUTCHours() + now.getUTCMinutes() / 60;
+    var lng = (((12 - h) * 15) % 360 + 540) % 360 - 180;           // where it is noon
+    var p = world.getCoords(dec, lng, 0), r = Math.hypot(p.x, p.y, p.z) || 1;
+    return [p.x / r, p.y / r, p.z / r];
+  }
+  function startDaylight() {
+    var mat = world.globeMaterial();
+    if (!mat || !mat.map || dayU.value) return;
+    fetch(DAY_URL, { integrity: "sha384-WYiguPtKwuPEK83DE9Mqd1R5lyFaETsDP4D++ot+fAjbjwmg0v+6gelxSOTyCOH2", credentials: "omit" })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.blob(); })
+      .then(function (blob) {
+        return new Promise(function (ok, bad) {
+          var img = new Image(), url = URL.createObjectURL(blob);
+          img.onload = function () { URL.revokeObjectURL(url); ok(img); };
+          img.onerror = function () { URL.revokeObjectURL(url); bad(new Error("day picture")); };
+          img.src = url;
+        });
+      })
+      .then(function (img) {
+        // The library's own texture class, so no second copy of three.js is needed.
+        var tex = new mat.map.constructor(img);
+        tex.colorSpace = mat.map.colorSpace;
+        tex.anisotropy = mat.map.anisotropy;
+        tex.needsUpdate = true;
+        dayU.value = tex;
+        sunU.value = sunDir();
+        mat.onBeforeCompile = function (sh) {
+          sh.uniforms.dayMap = dayU; sh.uniforms.sunDir = sunU; sh.uniforms.dayMix = mixU;
+          sh.fragmentShader = "uniform sampler2D dayMap;\nuniform vec3 sunDir;\nuniform float dayMix;\n" +
+            sh.fragmentShader.replace("#include <map_fragment>", [
+              "#include <map_fragment>",
+              "vec3 sunV = normalize((viewMatrix * vec4(sunDir, 0.0)).xyz);",
+              "float cz = dot(normalize(vNormal), sunV);",
+              // Twilight: toward the edge the day side loses its colour and dims to grey, then
+              // fades into the night side, over roughly 10 degrees of the globe.
+              "vec3 dayC = texture2D(dayMap, vMapUv).rgb;",
+              "vec3 dusk = mix(vec3(dot(dayC, vec3(0.3, 0.59, 0.11))), dayC, smoothstep(0.0, 0.16, cz));",
+              "dusk *= 0.5 + 0.5 * smoothstep(-0.05, 0.16, cz);",
+              "float lit = smoothstep(-0.1, 0.07, cz) * dayMix;",
+              "diffuseColor.rgb = mix(diffuseColor.rgb, dusk, lit);"
+            ].join("\n"));
+        };
+        mat.customProgramCacheKey = function () { return "k1kfx-daylight"; };
+        mat.needsUpdate = true;
+        var t0 = performance.now();
+        (function fade(t) { mixU.value = Math.min(1, (t - t0) / 1500); if (mixU.value < 1) requestAnimationFrame(fade); })(t0);
+        setInterval(function () { sunU.value = sunDir(); }, 60e3);
+      })
+      .catch(function () {});
+  }
+  world.onGlobeReady(function () { setTimeout(startDaylight, 400); });
+
   // points = contact stations
   world
     .pointsData([])
@@ -480,8 +541,14 @@
     if (!a) {
       var s = spot(q), c = bandColor(q.b), base = { sLat: q.ml[0], sLng: q.ml[1], eLat: s[0], eLng: s[1], q: q };
       var speed = 2600 + Math.min(4000, (q.km || 2000) * 0.25);
+      // Nearby contacts get fine, faint lines (they all start at home and would pile up into a
+      // blob); far ones get bolder, brighter lines. Eased on a log scale between 500 and 3,000
+      // miles, so the change is gradual and nobody should notice it happening.
+      var km = q.km != null ? q.km : G.distKm(q.ml, s);
+      var e = Math.max(0, Math.min(1, Math.log(km / G.KM_PER_MI / 500) / Math.log(3000 / 500)));
+      e = e * e * (3 - 2 * e);
       a = {
-        still: Object.assign({}, base, { color: rgba(c, q.live ? 0.5 : 0.17), dl: 1, dg: 0, di: 0, at: 0 }),
+        still: Object.assign({}, base, { color: rgba(c, q.live ? 0.55 : 0.17 + 0.15 * e), stroke: 0.06 + 0.16 * e, dl: 1, dg: 0, di: 0, at: 0 }),
         moving: Object.assign({}, base, { color: [rgba(c, 0.15), rgba(c, 0.95)], dl: 0.22, dg: 1.6, di: Math.random() * 1.8, at: speed })
       };
       arcCache.set(q, a);
