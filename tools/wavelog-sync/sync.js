@@ -176,9 +176,30 @@ async function main() {
   await A.locate(fresh, { parks, qrz: callook, parkLookup: parkGrid });
   fresh.sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : 0);
 
+  const had = new Set(old.map(contactKey));
+  const publishing = FORCE || fresh.some(q => !had.has(contactKey(q)));
+  // qFT8 logs a grid but no state, and a logged grid needs no lookup to place the pin, so those
+  // US contacts never got a state and didn't count toward "US states". Before a publish, look
+  // the state up (callook, home address) for US contacts that still have none. Only when
+  // publishing, so a call callook can't place isn't asked about every 10 minutes. Portable calls
+  // (W1ABC/4) are skipped: their home state isn't where they were.
+  if (publishing) {
+    let filled = 0;
+    for (const q of fresh) {
+      if (q.st || !q.usa || q.c.indexOf("/") >= 0 || G.atSea(q.c)) continue;
+      const r = await callook(q.c);
+      if (!r || !r.state) continue;
+      // The address is home; the logged grid is where they were. If they disagree badly (W2MM:
+      // Georgia address, grid on the Maine line), leave the state empty rather than guess.
+      const sc = G.stateCentre(r.state, q.d);
+      if (q.g && sc && G.distKm([sc.lat, sc.lon], G.gridToLatLon(q.g)) > 900) continue;
+      q.st = r.state; filled++;
+    }
+    if (filled) log("looked up", filled, "missing state" + (filled === 1 ? "" : "s"));
+  }
+
   const file = A.buildFile(fresh, parks);
   if (stable(file) === stable(cur.json)) { log("no change (" + file.qsos.length + " contacts)"); return; }
-  const had = new Set(old.map(contactKey));
   const newOnes = file.qsos.filter(q => !had.has(contactKey(q))).length;
   const freshKeys = new Set(file.qsos.map(contactKey));
   const gone = old.filter(o => !freshKeys.has(contactKey(o)));
