@@ -282,10 +282,13 @@
     return list;
   }
   function pool() { return poolCache || (poolCache = buildPool()); }
+  // The USA filter means the lower 48 (and DC). Alaska and Hawaii are their own DXCC entities,
+  // so they are DX, though they still count as US states; ships and planes are DX too.
+  function lower48(q) { return !!q.usa && +q.d === 291 && !G.atSea(q.c); }
   function passes(q, ignore) {
     if (ignore !== "band" && prefs.bandsOff.indexOf(q.b) >= 0) return false;
     if (ignore !== "mode" && prefs.modesOff.indexOf(q.m) >= 0) return false;
-    if (q.usa && !G.atSea(q.c) ? !prefs.usa : !prefs.dx) return false;
+    if (lower48(q) ? !prefs.usa : !prefs.dx) return false;
     if ((q._ms || (q._ms = Date.parse(q.t))) < since(prefs.time)) return false;
     return true;
   }
@@ -915,7 +918,7 @@
     var b = [];
     var key = q.co || "";
     if (key && !all.some(function (x) { return x.co === key; })) b.push(["🌍 First ever " + key + "!", ""]);
-    else if (key && !q.usa && !today.some(function (x) { return x.co === key; })) b.push(["🌍 New country today!", "blue"]);
+    else if (key && !lower48(q) && !today.some(function (x) { return x.co === key; })) b.push(["🌍 New country today!", "blue"]);
     if (q.usa && q.st && G.STATES[q.st] && q.st !== "DC" && !today.some(function (x) { return x.usa && x.st === q.st; })) b.push(["⭐ New state today: " + G.STATES[q.st][2], "green"]);
     var prevFar = today.reduce(function (m, x) { return x.km != null && x.km > m ? x.km : m; }, 0);
     if (today.length && q.km > prevFar) b.push(["🏆 Farthest today!", ""]);
@@ -937,7 +940,7 @@
     // make sure the new contact isn't hidden by a filter
     if (prefs.bandsOff.indexOf(q.b) >= 0) prefs.bandsOff.splice(prefs.bandsOff.indexOf(q.b), 1);
     if (prefs.modesOff.indexOf(q.m) >= 0) prefs.modesOff.splice(prefs.modesOff.indexOf(q.m), 1);
-    if (q.usa) prefs.usa = true; else prefs.dx = true;
+    if (lower48(q)) prefs.usa = true; else prefs.dx = true;
     savePrefs();
     var at = spot(q);
     var mid = slerpMid(q.ml, at);
