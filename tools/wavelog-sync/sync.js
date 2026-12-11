@@ -7,6 +7,8 @@
 // contacts the globe doesn't. Each commit starts a GitHub Pages build, so fixes and deletions
 // made in Wavelog wait and go out with the next new contact (or now, with FORCE=1).
 // Places already worked out are reused, so only new stations are looked up (callook.info).
+// Each publish also writes logs/summary.json (summary.js): the log in plain words, for an AI
+// assistant to read; both files go out in one commit.
 //
 //   node tools/wavelog-sync/sync.js [path/to/settings.env]
 //
@@ -25,12 +27,13 @@
 const fs = require("fs"), path = require("path"), os = require("os");
 global.K1Geo = require(path.join(__dirname, "../../globe/geo.js"));
 const G = global.K1Geo, A = require(path.join(__dirname, "../../logs/adif.js"));
+const S = require(path.join(__dirname, "summary.js"));
 
 const ME = "K1KFX";
 const envFile = process.argv[2] || path.join(os.homedir(), ".k1kfx-sync.env");
 const cfg = Object.assign({}, readEnv(envFile), pick(process.env, ["WAVELOG_URL", "WAVELOG_TOKEN", "GITHUB_TOKEN", "GITHUB_REPO", "ALLOW_SHRINK", "FORCE", "DRY_RUN", "LOCAL_QSOS"]));
 const REPO = cfg.GITHUB_REPO || "jeremydsmith/k1kfx.com";
-const QPATH = "logs/qsos.json";
+const QPATH = "logs/qsos.json", SPATH = "logs/summary.json";
 const FORCE = cfg.FORCE === "1", ALLOW_SHRINK = cfg.ALLOW_SHRINK === "1"; // "0" means off
 
 function readEnv(f) {
@@ -89,13 +92,47 @@ async function readCurrent() {
   }
   return { json: JSON.parse(text), sha: j.sha };
 }
-async function writeCurrent(text, sha, message) {
-  if (cfg.DRY_RUN) { fs.writeFileSync(cfg.DRY_RUN, text); log("dry run: wrote", cfg.DRY_RUN); return; }
-  const who = { name: "K1KFX log sync", email: "280459966+jeremydalesmith-websites@users.noreply.github.com" };
-  const body = { message, content: Buffer.from(text, "utf8").toString("base64"), committer: who, author: who };
-  if (sha) body.sha = sha;
-  const r = await gh("/contents/" + QPATH, { method: "PUT", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } });
-  if (!r.ok) throw new Error("GitHub write " + r.status + " " + (await r.text()).slice(0, 200));
+// The previous summary: its park names are reused (null if there is none yet, {} if unreadable).
+async function readSummary() {
+  if (cfg.LOCAL_QSOS) return null;
+  try {
+    const r = await gh("/contents/" + SPATH);
+    if (r.status === 404) return null;
+    if (!r.ok) return {}; // unreadable just now: don't treat it as missing (that would publish every run)
+    return JSON.parse(Buffer.from((await r.json()).content || "", "base64").toString("utf8"));
+  } catch (e) { return {}; }
+}
+async function parkNames(refs, old) {
+  const names = {};
+  ((old && old.outings) || []).forEach(o => o.parks.forEach(p => { if (p.name) names[p.park] = p.name; }));
+  for (const ref of refs) {
+    if (names[ref]) continue;
+    try {
+      const r = await timed("https://api.pota.app/park/" + encodeURIComponent(ref), {}, 10000);
+      const j = r.ok ? await r.json() : null;
+      if (j && j.name) names[ref] = j.name + (j.parktypeDesc && !j.name.includes(j.parktypeDesc) ? " " + j.parktypeDesc : "");
+    } catch (e) {}
+  }
+  return names;
+}
+// Both files in one commit (one Pages build). The branch update is not forced, so a commit
+// that landed meanwhile makes this run fail, and the next run starts again from the new state.
+async function writeFiles(files, message) {
+  if (cfg.DRY_RUN) {
+    files.forEach((f, i) => { const out = i ? cfg.DRY_RUN.replace(/(\.json)?$/, ".summary.json") : cfg.DRY_RUN; fs.writeFileSync(out, f.text); log("dry run: wrote", out); });
+    return;
+  }
+  const who = { name: "K1KFX log sync", email: "280459966+jeremydalesmith-websites@users.noreply.github.com", date: new Date().toISOString() };
+  const call = async (p, body, method) => {
+    const r = await gh(p, body ? { method: method || "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } } : {});
+    if (!r.ok) throw new Error("GitHub " + p + " " + r.status + " " + (await r.text()).slice(0, 200));
+    return r.json();
+  };
+  const ref = await call("/git/ref/heads/main");
+  const head = await call("/git/commits/" + ref.object.sha);
+  const tree = await call("/git/trees", { base_tree: head.tree.sha, tree: files.map(f => ({ path: f.path, mode: "100644", type: "blob", content: f.text })) });
+  const commit = await call("/git/commits", { message, tree: tree.sha, parents: [head.sha], author: who, committer: who });
+  await call("/git/refs/heads/main", { sha: commit.sha, force: false }, "PATCH");
 }
 
 // ── lookups (callook, POTA park grid) ──
@@ -199,18 +236,20 @@ async function main() {
   }
 
   const file = A.buildFile(fresh, parks);
-  if (stable(file) === stable(cur.json)) { log("no change (" + file.qsos.length + " contacts)"); return; }
+  const oldSummary = await readSummary();
+  if (stable(file) === stable(cur.json) && (oldSummary || cfg.LOCAL_QSOS)) { log("no change (" + file.qsos.length + " contacts)"); return; }
   const newOnes = file.qsos.filter(q => !had.has(contactKey(q))).length;
   const freshKeys = new Set(file.qsos.map(contactKey));
   const gone = old.filter(o => !freshKeys.has(contactKey(o)));
-  if (!newOnes && !FORCE) {
+  if (!newOnes && !FORCE && (oldSummary || cfg.LOCAL_QSOS)) { // the first summary goes out at once
     log("no new contacts (" + file.qsos.length + "); fixes or deletions wait for the next new contact, or run with FORCE=1");
     return;
   }
   const added = file.qsos.length - old.length;
   const msg = "Log: sync from Wavelog (" + file.qsos.length + " contacts, " + newOnes + " new" + (added !== newOnes ? ", " + (added > 0 ? "+" : "") + added + " overall" : "") + ")";
   if (gone.length) log("dropping (no longer in Wavelog):", gone.map(o => o.c + " " + o.t.slice(0, 16)).join(", "));
-  await writeCurrent(JSON.stringify(file), cur.sha, msg);
+  const names = await parkNames([...new Set(file.qsos.map(q => q.p).filter(Boolean))], oldSummary);
+  await writeFiles([{ path: QPATH, text: JSON.stringify(file) }, { path: SPATH, text: JSON.stringify(S.build(file, names), null, 1) }], msg);
   log(msg, "| reused", reused, "known places");
 }
 
