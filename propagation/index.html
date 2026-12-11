@@ -111,6 +111,8 @@
   .mk .t { position: absolute; left: 50%; transform: translateX(-50%); top: 18px; white-space: nowrap; font-size: 12.5px; font-weight: 600; text-align: center; line-height: 1.2; text-shadow: 0 1px 3px #000, 0 0 10px #000; }
   .mk .t small { display: block; font-weight: 400; font-size: 11.5px; color: #dfe5f0; }
   .mk.bend .t { top: auto; bottom: 6px; color: #ffe27a; }
+  /* the ionosphere where the signal bent back: a flat, soft, glowing cloud in the layer's colour */
+  .mk.bend .cloud { width: 48px; height: 14px; margin: 0 auto; border-radius: 50%; background: var(--c); background: radial-gradient(ellipse at center, #fff 0%, var(--c) 30%, transparent 72%); filter: drop-shadow(0 0 6px var(--c)); }
   .mk.bend .tick { width: 9px; height: 9px; background: var(--c, var(--ray)); transform: rotate(45deg); margin: 0 auto; box-shadow: 0 0 8px var(--c, var(--ray)); }
   /* other modeled stations: tap one to see its path */
   .mk.station { pointer-events: auto; cursor: pointer; padding: 10px; border-radius: 50%; outline: none; }

@@ -557,12 +557,12 @@
       var i0 = Math.round(k * (n - 1) / PULSE_PIECES), i1 = Math.round((k + 1) * (n - 1) / PULSE_PIECES);
       if (i1 <= i0) continue;
       var a = frac[i0], L = Math.max(1e-6, frac[i1] - a), cycle = 1 / L;
-      // width follows the line underneath (by distance), plus a margin so the pulse stands out
+      // width follows the line underneath (by distance), a little wider so the pulse shows over it
       var t = (cum[i0] + cum[i1]) / 2 / total;
       out.push({
         pts: b.path.slice(i0, i1 + 1),
         color: ["rgba(255,255,255,0.15)", "rgba(255,255,255,1)"],
-        stroke: (STROKE_START + 5) - (STROKE_START - STROKE_END + 2) * t,
+        stroke: STROKE_START + 1.5 - (STROKE_START - STROKE_END) * t,
         dl: PULSE_LEN * cycle, dg: (1 - PULSE_LEN) * cycle, di: ((1 - a) * cycle) % cycle,
         at: PULSE_MS * L, pulse: k
       });
@@ -575,21 +575,14 @@
     var c = j.contact, b = j.best;
     var color = BAND_COLOR[c.band] || "#ffd23f";
     var cum = cumKm(b.path);
-    var hits = [], shields = [];
+    var hits = [];
     var marks = endMarks(c);
     b.events.forEach(function (e) {
       if (e.kind === "bent back") {
         var L = LAYERS[layerOf(e)];
-        var el = mk("bend", '<div class="t" style="color:' + L.c + '">' + L.name + "<small>bent it back · " + fmt(e.height_km) + " km up</small></div><div class=\"tick\" style=\"--c:" + L.c + "\"></div>");
+        var el = mk("bend", '<div class="t" style="color:' + L.c + '">' + L.name + "<small>bent it back · " + fmt(e.height_km) + " km up</small></div><div class=\"cloud\" style=\"--c:" + L.c + "\"></div>");
         marks.push({ lat: e.lat, lng: e.lng, h: e.height_km, el: el });
         hits.push({ i: nearestIdx(cum, e.km), lat: e.lat, lng: e.lng, h: e.height_km, c: L.c, el: el, kind: "bend" });
-        // The layer itself: a short glowing patch at the height where it bent the signal back.
-        var span = [];
-        for (var d = -300; d <= 300; d += 50) {
-          var p = gcAt(c.from, c.to, Math.max(0, Math.min(c.ground_km, e.km + d)));
-          span.push([p.lat, p.lng, e.height_km]);
-        }
-        shields.push({ pts: span, color: rgba(L.c, 0.55), stroke: 2.5, dl: 1, dg: 0, di: 0, at: 0 });
       } else if (e.kind === "touched down") {
         var sea = e.over === "sea";
         hits.push({ i: nearestIdx(cum, e.km), lat: e.lat, lng: e.lng, h: 0, c: sea ? C.sea : C.land, kind: "touch" });
@@ -600,7 +593,7 @@
     });
     // the pulse: a bright dash that runs from K1KFX to the far station, wide at the start
     var pulse = reduceMotion ? [] : pulsePieces(b, cum);
-    world.pathsData(shields.concat(fadeSegments(b, color, cum), pulse));
+    world.pathsData(fadeSegments(b, color, cum).concat(pulse));
     world.htmlElementsData(marks.concat(sunMarks(j), stationMarks()));
     var base = endRings(c);
     world.ringsData(base);
