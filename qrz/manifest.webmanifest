@@ -1,6 +1,6 @@
 {
-  "name": "QRZ Lookup · K1KFX",
-  "short_name": "QRZ",
+  "name": "Callsign Lookup · K1KFX",
+  "short_name": "Callsign Lookup",
   "start_url": "/qrz/",
   "scope": "/qrz/",
   "display": "standalone",

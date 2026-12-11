@@ -21,7 +21,7 @@
       foxpursuit: { label: "Fox Pursuit", url: "https://hunt.k1kfx.com/foxpursuit/dashboard.html" },
       globe: { label: "QSO Globe", nav: "Globe", url: "https://k1kfx.com/globe/" },
       propagation: { label: "Propagation", url: "https://k1kfx.com/propagation/" },
-      lookup: { label: "QRZ Lookup", nav: "QRZ", url: "https://k1kfx.com/qrz/" },
+      lookup: { label: "Callsign Lookup", url: "https://k1kfx.com/qrz/" },
       qrz:  { label: "K1KFX on QRZ", url: "https://www.qrz.com/db/K1KFX" },
       // track: true adds UTM tags, so the business sites' Google Analytics can count visitors sent from here
       sc:   { label: "Smith Counseling", url: "https://smithcounseling.org/", track: true },

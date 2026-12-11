@@ -170,8 +170,8 @@
   if (typeof world.htmlElementVisibilityModifier === "function") {
     world.htmlElementVisibilityModifier(function (el, on) { el.style.visibility = on ? "visible" : "hidden"; });
   }
-  // Rings: the two ends pulse all the time; a ripple is added for a moment each time the pulse
-  // hits a sky layer (and removed again), so they sit at that layer's height.
+  // Rings: a beacon is added for a moment each time the pulse bends off a sky layer or touches
+  // the sea or land (and removed again), so it sits at that height.
   world
     .ringsData([])
     .ringLat("lat").ringLng("lng")
@@ -310,7 +310,7 @@
       '<div class="tile"><div class="v">' + touches + '</div><div class="k">' + (touches === 1 ? "time" : "times") + " it bounced off the ground" + (skims ? ", and " + plural(skims, "near miss", "near misses") : "") + "</div></div>" +
       "</div></div>" +
       '<div class="sec"><div class="lbl">The sky layers it met</div><ul class="layers">' + key + "</ul>" +
-      '<div class="hint">' + (reduceMotion ? "Each coloured patch is where a layer bent the signal back." : "Watch the white pulse: each time it hits a layer, a beacon flashes.") + "</div></div>" +
+      '<div class="hint">' + (reduceMotion ? "Each coloured patch is where a layer bent the signal back." : "Watch the white pulse: a beacon flashes each time it bends off a layer or touches the sea or land.") + "</div></div>" +
       '<div class="sec"><div class="lbl">The trip</div><ol class="story">' + story.map(function (s) {
         return '<li class="' + s.cls + '" style="--c:' + (s.c || "#fff") + '">' + s.t + (s.s ? "<small>" + s.s + "</small>" : "") + "</li>";
       }).join("") + "</ol></div>" +
@@ -371,9 +371,8 @@
       return { lat: p.lat, lng: p.lng, h: 0, el: d };
     });
   }
-  function endRings(c) {
-    return [{ lat: c.from.lat, lng: c.from.lng }, { lat: c.to.lat, lng: c.to.lng }];
-  }
+  // The two ends no longer pulse: the only animations are the bounces themselves.
+  function endRings() { return []; }
   function sunMarks(j) {
     var c = j.contact;
     return (j.sun_changes || []).map(function (sc) {
@@ -480,8 +479,8 @@
     return segs;
   }
 
-  // ── the ripples: each time the white pulse reaches a bend, that bend's layer ripples (and on a
-  // daytime hop, the D layer ripples red where the signal passes through it). The pulse's place is
+  // ── the beacons: each time the white pulse bends off a sky layer or touches the sea or land,
+  // one beacon flashes there (and only there). The pulse's place is
   // read from the globe's own pulse line, so the ripple fires exactly when the pulse arrives. ──
   var anim = null;
   function along3d(pts) {
@@ -527,7 +526,7 @@
     anim.line = found;
   }
   function fire(h) {
-    var big = h.kind !== "D", r = big ? 7 : 3.5, sp = big ? 6 : 4;
+    var r = h.kind === "touch" ? 5 : 7, sp = 6;
     [0, 220, 440].forEach(function (delay, n) {
       setTimeout(function () {
         if (!anim) return;
@@ -593,16 +592,11 @@
         shields.push({ pts: span, color: rgba(L.c, 0.55), stroke: 2.5, dl: 1, dg: 0, di: 0, at: 0 });
       } else if (e.kind === "touched down") {
         var sea = e.over === "sea";
+        hits.push({ i: nearestIdx(cum, e.km), lat: e.lat, lng: e.lng, h: 0, c: sea ? C.sea : C.land, kind: "touch" });
         marks.push({ lat: e.lat, lng: e.lng, h: 0, el: mk("touch", '<div class="dot" style="background:' + (sea ? C.sea : C.land) + '"></div><div class="t" style="color:' + (sea ? "#8cc4ff" : "#e0b088") + '">' + (sea ? "touched sea" : "touched land") + "</div>") });
       } else if (e.kind === "skimmed past") {
         marks.push({ lat: e.lat, lng: e.lng, h: e.height_km, el: mk("skim", '<div class="dot" style="background:' + C.skim + '"></div><div class="t" style="color:#ffe27a">' + (nearMiss(e) ? "skimmed past" : "stayed up") + '<small>' + fmt(e.height_km) + " km up</small></div>") });
       }
-    });
-    // Daytime D-layer passes ripple red, smaller: the layer that soaks signal up.
-    lossSteps(b).forEach(function (s) {
-      if (s.kind !== "D" || s.db < 0.5) return;
-      var i = nearestIdx(cum, s.km), p = b.path[i];
-      hits.push({ i: i, lat: p[0], lng: p[1], h: p[2], c: LAYERS.D.c, kind: "D" });
     });
     // the pulse: a bright dash that runs from K1KFX to the far station, wide at the start
     var pulse = reduceMotion ? [] : pulsePieces(b, cum);
