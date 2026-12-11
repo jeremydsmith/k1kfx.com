@@ -290,7 +290,7 @@
 
   // The contact picker sits above the fold, so it shows even when the story is folded on a tablet.
   function drawPicker() {
-    var picks = index.length > 1 ? '<label class="lbl" for="pick">Pick a contact, or tap a station on the globe</label><select class="pick" id="pick">' + index.map(function (p) {
+    var picks = index.length > 1 ? '<select class="pick" id="pick" aria-label="Pick a contact (or tap a station on the globe)">' + index.map(function (p) {
       return '<option value="' + esc(p.file) + '"' + (p.file === curFile ? " selected" : "") + ">" +
         esc((p.continent ? p.continent + ": " : "") + placeName(p.to) + " · " + p.call + " · " + bandWords(p.band) + (p.mystery ? " · mystery" : "")) + "</option>";
     }).join("") + "</select>" : "";
@@ -352,7 +352,7 @@
       "<div><b>" + Math.round(L.spreading) + ' dB</b><span>Spreading out<small>over ' + fmt(b.path_km) + " km of travel, " + leftWords(L.spreading) + "</small></span></div>" +
       "</div></div>" + CREDIT;
     $("#panelBody").innerHTML = html;
-    $("#panelSummary").textContent = c.call + " · " + plural(b.sky_bounces, "bend", "bends");
+    $("#panelSummary").textContent = c.call + " · " + plural(b.sky_bounces, "hop", "hops");
   }
 
   // ── a contact the model can't explain: show the rays that set off toward it ──
@@ -645,7 +645,7 @@
   }
   function wide() { return window.innerWidth > 820; }
   function freeRect() {
-    var W = window.innerWidth, H = window.innerHeight, l = 0, t = 60, b = 132;
+    var W = window.innerWidth, H = window.innerHeight, l = 0, t = 60, b = 76; // b: the height slider box
     var box = $("#panel").getBoundingClientRect();
     if (wide()) l = box.right + 8;
     else t = Math.max(116, box.bottom + 8); // the picker (and the folded story) sit on top
@@ -656,7 +656,7 @@
   // height: that is where the room is needed for the hops standing up off the edge.
   var shift = [0, 1]; // screen direction to push the globe's centre: [right, down]
   function applyView() {
-    var R = freeRect(), k = R.h * 0.2;
+    var R = freeRect(), k = R.h * (R.w / R.h < 0.8 ? 0.08 : 0.2); // tall phone: little push, or the top sits empty
     world.globeOffset([Math.round(R.x + R.w / 2 - R.W / 2 + shift[0] * k), Math.round(R.y + R.h / 2 - R.H / 2 + shift[1] * k)]);
   }
   var D2R = Math.PI / 180;
@@ -684,7 +684,11 @@
     shift = [Math.sin(off * D2R), -Math.cos(off * D2R)];
     // Room on screen along the path's direction, in screen heights: an east-west path uses the
     // width, a north-south one the height. 1.66 is a wide laptop screen with the panel open.
-    var along = (Math.abs(Math.sin(b * D2R)) * R.w + Math.abs(Math.cos(b * D2R)) * R.h) / R.h;
+    var sx = Math.abs(Math.sin(b * D2R)), sy = Math.abs(Math.cos(b * D2R));
+    var phone = R.w / R.h < 0.8;
+    // On a tall phone the simple sum overstates the room for a slanted path; measure it properly there.
+    var along = phone ? Math.hypot(sx * R.w, sy * R.h) / R.h : (sx * R.w + sy * R.h) / R.h;
+    // A phone held upright has much less room than this suggests, so it backs off a bit more.
     var narrow = Math.max(1, 1.66 / along);
     applyView();
     world.pointOfView({ lat: cam.lat, lng: cam.lng, altitude: (0.75 + span / 95) * narrow * (cur.mystery ? 1.2 : 1) }, ms == null ? 1600 : ms);
@@ -707,17 +711,7 @@
   stretchIn.value = OPEN_STRETCH;
   var pending = false;
   function sayStretch() {
-    var s = $("#stretchSay"), w = $("#stretchWhy");
-    if (stretch <= 1) {
-      s.textContent = "True scale";
-      s.classList.add("true");
-      w.textContent = "This is real size. The sky the signal used is as thin as the peel on an apple.";
-    } else {
-      s.textContent = "Height stretched " + stretch + " times";
-      s.classList.remove("true");
-      w.textContent = "Stretched so you can see the hops. Slide all the way left to see true scale.";
-    }
-    stretchIn.setAttribute("aria-valuetext", s.textContent);
+    stretchIn.setAttribute("aria-valuetext", stretch <= 1 ? "true scale" : "height stretched " + stretch + " times");
   }
   function redraw() {
     pending = false;
