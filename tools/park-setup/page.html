@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Park setup</title>
+<style>
+  :root { --ink: #111; --mute: #666; --line: #e4e4e4; --accent: #ff4a1c; --green: #14853b; --red: #c8231c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 17px/1.4 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: #fff;
+    padding: max(16px, env(safe-area-inset-top)) 16px 40px; }
+  h1 { font: 900 22px/1 "Archivo Black", Impact, system-ui, sans-serif; letter-spacing: -.01em; margin: 4px 0 14px; }
+  h1 span { color: var(--accent); }
+  input { width: 100%; font-size: 20px; padding: 14px 16px; border: 2px solid var(--ink); border-radius: 12px; outline: none; }
+  input:focus { border-color: var(--accent); }
+  .hint { color: var(--mute); font-size: 14px; margin: 6px 2px 0; }
+  .list { margin-top: 12px; border-top: 1px solid var(--line); }
+  .row { display: flex; gap: 10px; align-items: center; padding: 12px 4px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .row:active { background: #f6f6f6; }
+  .row .n { flex: 1; min-width: 0; }
+  .row .name { font-weight: 600; }
+  .row .meta { color: var(--mute); font-size: 14px; }
+  .never { color: var(--red); } .done { color: var(--green); }
+  .tag { font-size: 12px; font-weight: 700; border-radius: 99px; padding: 3px 8px; white-space: nowrap; }
+  .tag.mine { background: var(--ink); color: #fff; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .chip { background: var(--ink); color: #fff; border-radius: 99px; padding: 8px 12px; font-weight: 600; font-size: 15px; }
+  .chip b { margin-left: 8px; opacity: .7; }
+  button { font: inherit; font-weight: 700; border: 0; border-radius: 12px; padding: 16px; width: 100%; margin-top: 12px; cursor: pointer; }
+  .go { background: var(--accent); color: #fff; font-size: 20px; }
+  .go:disabled { opacity: .45; }
+  .plain { background: #f1f1f1; color: var(--ink); }
+  .card { border: 2px solid var(--ink); border-radius: 14px; padding: 14px 16px; margin-top: 14px; }
+  .card .big { font-size: 19px; font-weight: 700; margin-bottom: 6px; word-break: break-word; }
+  .card dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 8px 0 0; font-size: 15px; }
+  .card dt { color: var(--mute); } .card dd { margin: 0; }
+  .msg { border-radius: 14px; padding: 16px; margin-top: 14px; font-weight: 600; }
+  .ok { background: #e7f6ec; color: #0b5a27; } .warn { background: #fff4d6; color: #6b4a00; } .err { background: #fde8e6; color: #8a1710; }
+  .recent { margin-top: 28px; color: var(--mute); font-size: 14px; }
+  .recent div { padding: 4px 0; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>Park <span>setup</span></h1>
+
+<input id="q" type="search" placeholder="Park name or number" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+<div class="hint">Tap a park to add it. Add more than one for an N-fer. <span class="never">Red</span> = never activated, <span class="done">green</span> = activated.</div>
+<div class="chips" id="chips"></div>
+<button class="go" id="look" hidden>Look up</button>
+<div class="list" id="results"></div>
+
+<div id="preview" hidden></div>
+<div id="msg" hidden></div>
+<div class="recent" id="recent"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let picked = [], timer = 0, seq = 0;
+
+async function api(path, body) {
+  const opts = { headers: { "X-Pin": localStorage.getItem("parkPin") || "" } };
+  if (body) { opts.method = "POST"; opts.headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
+  const r = await fetch(path, opts);
+  if (r.status === 401) {
+    const pin = prompt("PIN");
+    if (pin == null) throw new Error("PIN needed");
+    localStorage.setItem("parkPin", pin);
+    return api(path, body);
+  }
+  const j = await r.json().catch(() => ({ error: "Bad answer from the server" }));
+  if (!r.ok) throw new Error(j.error || ("HTTP " + r.status));
+  return j;
+}
+function show(el, html, cls) { const e = $(el); e.className = cls || ""; e.innerHTML = html; e.hidden = !html; }
+function status(p) {
+  if (p.activations == null) return "";
+  return p.activations ? '<span class="done">Activated ' + p.activations + '×</span>' : '<span class="never">Never activated</span>';
+}
+
+$("q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(find, 200); });
+$("q").addEventListener("keydown", async e => {
+  if (e.key !== "Enter") return;
+  clearTimeout(timer); await find(); // results may not be in yet
+  const f = $("results").querySelector(".row"); if (f) f.click();
+});
+
+async function find() {
+  const q = $("q").value.trim(), my = ++seq;
+  if (q.length < 2) return show("results", "");
+  try {
+    const j = await api("/api/search?q=" + encodeURIComponent(q));
+    if (my !== seq) return;
+    show("results", j.results.length ? j.results.map(p =>
+      '<div class="row" data-ref="' + esc(p.ref) + '"><div class="n"><div class="name ' + (p.activations ? "done" : "never") + '">' + esc(p.name) + '</div>' +
+      '<div class="meta">' + esc(p.ref) + ' · ' + esc(p.where) + ' · ' + p.mi + ' mi · ' + status(p) + '</div></div>' +
+      (p.mine ? '<span class="tag mine">Set up</span>' : '') + '</div>').join("")
+      : (/^[a-z0-9]{1,4}-\d{4,5}$/i.test(q) ? '<div class="row" data-ref="' + esc(q.toUpperCase()) + '"><div class="n"><div class="name">' + esc(q.toUpperCase()) + '</div><div class="meta">Not in the regional list — look it up on POTA</div></div></div>' : '<div class="hint">No parks match.</div>'), "list");
+  } catch (e) { show("results", '<div class="msg err">' + esc(e.message) + '</div>'); }
+}
+$("results").addEventListener("click", e => {
+  const r = e.target.closest(".row"); if (!r) return;
+  const ref = r.dataset.ref;
+  if (!picked.includes(ref)) picked.push(ref);
+  $("q").value = ""; show("results", ""); show("msg", "");
+  drawChips(); preview();
+});
+function drawChips() {
+  $("chips").innerHTML = picked.map(r => '<span class="chip" data-ref="' + esc(r) + '">' + esc(r) + '<b>✕</b></span>').join("");
+  $("look").hidden = true;
+}
+$("chips").addEventListener("click", e => {
+  const c = e.target.closest(".chip"); if (!c) return;
+  picked = picked.filter(r => r !== c.dataset.ref); drawChips();
+  if (picked.length) preview(); else show("preview", "");
+});
+
+async function preview() {
+  show("preview", '<div class="card">Looking up…</div>');
+  try {
+    const p = await api("/api/preview", { refs: picked });
+    const L = p.location;
+    let html = '<div class="card"><div class="big">' + esc(L.name) + '</div>' +
+      p.parks.map(k => '<div class="meta">' + esc(k.ref) + ' · ' + status(k) + '</div>').join("") +
+      '<dl><dt>Grid</dt><dd>' + esc(L.grid) + '</dd><dt>Near</dt><dd>' + esc(L.city || "—") + (L.state ? ", " + esc(L.state) : "") + '</dd>' +
+      '<dt>Call</dt><dd>' + esc(L.callsign) + ' · ' + esc(L.power) + ' W</dd><dt>Copies</dt><dd>' + esc(L.copiedFrom) + '</dd></dl></div>';
+    if (p.exists) html += '<div class="msg warn">Already set up as “' + esc(p.exists) + '”. Pick it in qFT8.</div>';
+    else {
+      if (p.partly.length) html += '<div class="msg warn">' + p.partly.map(x => esc(x.ref) + ' already has “' + esc(x.name) + '”.').join("<br>") + ' This makes a new location for the combination.</div>';
+      html += '<button class="go" id="create">Create location</button>';
+    }
+    html += '<button class="plain" id="clear">Start over</button>';
+    show("preview", html);
+    if ($("create")) $("create").onclick = create;
+    $("clear").onclick = reset;
+  } catch (e) { show("preview", '<div class="msg err">' + esc(e.message) + '</div><button class="plain" id="clear">Start over</button>'); $("clear").onclick = reset; }
+}
+async function create() {
+  const b = $("create"); b.disabled = true; b.textContent = "Creating…";
+  try {
+    const j = await api("/api/create", { refs: picked });
+    show("preview", "");
+    show("msg", j.already ? "Already set up as “" + esc(j.name) + "”. Pick it in qFT8."
+      : "✓ Created “" + esc(j.name) + "” and linked it to your logbook.<br>Now pick it in qFT8.", j.already ? "msg warn" : "msg ok");
+    picked = []; drawChips(); loadRecent();
+  } catch (e) { b.disabled = false; b.textContent = "Create location"; show("msg", esc(e.message), "msg err"); }
+}
+function reset() { picked = []; drawChips(); show("preview", ""); show("msg", ""); $("q").focus(); }
+async function loadRecent() {
+  try {
+    const j = await api("/api/recent");
+    $("recent").innerHTML = j.recent.length ? "<b>Set up recently</b>" + j.recent.slice(0, 8).map(r =>
+      "<div>" + esc(r.name) + " · " + new Date(r.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + "</div>").join("") : "";
+  } catch (e) {}
+}
+loadRecent();
+</script>
+</body>
+</html>

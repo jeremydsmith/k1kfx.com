@@ -1,0 +1,283 @@
+#!/usr/bin/env node
+// Park setup: a tiny private web page on the home server that creates a Wavelog station
+// location for a POTA park (linked to the active logbook), so qFT8 can pick it. No packages.
+// Runs on the home server (systemd), reached from the phone over the VPN. Never port-forward it.
+//
+//   node tools/park-setup/server.js [path/to/settings.env]
+//
+// settings.env (chmod 600, never commit it), default ~/.k1kfx-parks.env:
+//   WAVELOG_URL=http://127.0.0.1:8086
+//   WAVELOG_KEY=wl...          a Wavelog API key (Account → API keys) with READ+WRITE access.
+//                              Not the v2 token the globe sync uses: that one stays read-only.
+// Optional:
+//   PORT=8087
+//   HOST=0.0.0.0               address to listen on
+//   PIN=1234                   asked once per phone, then remembered there
+//   TEMPLATE_STATION_ID=12     location to copy callsign, DXCC and zones from
+//                              (default: the newest location that has a POTA ref)
+//   STATION_POWER=50           watts (default 50)
+//   PARKS_URL=https://pota.k1kfx.com/data/parks.json   park list for name search (refreshed daily)
+//
+// Only private addresses may connect (LAN, WireGuard, Tailscale); anything else gets 403.
+"use strict";
+const fs = require("fs"), path = require("path"), os = require("os"), http = require("http"), crypto = require("crypto");
+
+const envFile = process.argv[2] || path.join(os.homedir(), ".k1kfx-parks.env");
+const cfg = Object.assign({}, readEnv(envFile), pick(process.env, ["WAVELOG_URL", "WAVELOG_KEY", "PORT", "HOST", "PIN", "TEMPLATE_STATION_ID", "STATION_POWER", "PARKS_URL", "MOCK_WAVELOG"]));
+const PORT = +cfg.PORT || 8087, HOST = cfg.HOST || "0.0.0.0";
+const PARKS_URL = cfg.PARKS_URL || "https://pota.k1kfx.com/data/parks.json";
+const HOME = { lat: 40.8136, lon: -96.7026, state: "US-NE" };
+const STATE_DIR = path.join(os.homedir(), ".k1kfx-parks");
+const RECENT_FILE = path.join(STATE_DIR, "recent.json");
+
+function readEnv(f) {
+  if (!fs.existsSync(f)) return {};
+  const o = {};
+  fs.readFileSync(f, "utf8").split(/\r?\n/).forEach(l => {
+    const m = /^\s*([A-Z_]+)\s*=\s*(.*?)\s*$/.exec(l);
+    if (m) o[m[1]] = m[2].replace(/^(['"])(.*)\1$/, "$2");
+  });
+  return o;
+}
+function pick(o, keys) { const r = {}; keys.forEach(k => { if (o[k]) r[k] = o[k]; }); return r; }
+const log = (...a) => console.log(new Date().toISOString().slice(0, 19) + "Z", ...a);
+if (!cfg.WAVELOG_URL || !cfg.WAVELOG_KEY) { console.error("WAVELOG_URL and WAVELOG_KEY are needed (in " + envFile + ")"); process.exit(1); }
+
+async function timed(url, opts = {}, ms = 20000) {
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
+  t.unref();
+  return fetch(url, Object.assign({}, opts, { signal: ac.signal }));
+}
+
+// ── Geography ──
+function grid6(lat, lon) {
+  const A = "ABCDEFGHIJKLMNOPQRSTUVWX";
+  let x = lon + 180, y = lat + 90;
+  const f1 = A[Math.floor(x / 20)], f2 = A[Math.floor(y / 10)];
+  x %= 20; y %= 10;
+  const s1 = Math.floor(x / 2), s2 = Math.floor(y);
+  x %= 2; y %= 1;
+  return f1 + f2 + s1 + s2 + A[Math.floor(x * 12)].toLowerCase() + A[Math.floor(y * 24)].toLowerCase();
+}
+function miles(a, b, c, d) {
+  const r = Math.PI / 180, h = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2;
+  return 3958.8 * 2 * Math.asin(Math.sqrt(h));
+}
+const REF = /^[A-Z0-9]{1,4}-\d{4,5}$/;
+const normRef = s => String(s || "").trim().toUpperCase();
+
+// ── Park list (POTA data that pota.k1kfx.com refreshes nightly) ──
+let parks = [], parksAt = 0;
+async function loadParks() {
+  if (parks.length && Date.now() - parksAt < 24 * 3600e3) return;
+  try {
+    const r = await timed(PARKS_URL, {}, 30000);
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const list = await r.json();
+    parks = list.map(p => Object.assign(p, { mi: miles(HOME.lat, HOME.lon, p.latitude, p.longitude), key: (p.reference + " " + p.name).toLowerCase() }));
+    parksAt = Date.now();
+    log("Park list:", parks.length, "parks");
+  } catch (e) { log("Park list failed:", e.message); if (!parks.length) parksAt = 0; }
+}
+// One park by reference: from the list, else from api.pota.app (parks outside the list's area).
+const parkCache = {};
+async function park(ref) {
+  await loadParks();
+  const p = parks.find(x => x.reference === ref);
+  if (p) return p;
+  if (parkCache[ref]) return parkCache[ref];
+  const r = await timed("https://api.pota.app/park/" + encodeURIComponent(ref));
+  if (!r.ok) return null;
+  const j = await r.json().catch(() => null);
+  if (!j || !j.reference) return null;
+  return (parkCache[ref] = {
+    reference: j.reference, name: j.name + (j.parktypeDesc && !j.name.includes(j.parktypeDesc) ? " " + j.parktypeDesc : ""),
+    latitude: j.latitude, longitude: j.longitude, grid: j.grid6 || grid6(j.latitude, j.longitude),
+    locationDesc: j.locationDesc || "", activations: null, entityId: j.entityId,
+    mi: miles(HOME.lat, HOME.lon, j.latitude, j.longitude)
+  });
+}
+function search(q) {
+  q = q.trim().toLowerCase();
+  if (!q) return [];
+  const words = q.split(/\s+/);
+  const score = p => {
+    if (p.reference.toLowerCase() === q) return 0;
+    if (p.reference.toLowerCase().startsWith(q) || p.reference.toLowerCase().endsWith("-" + q)) return 1;
+    if (!words.every(w => p.key.includes(w))) return 99;
+    return p.name.toLowerCase().startsWith(words[0]) ? 2 : 3;
+  };
+  return parks.map(p => [score(p), p]).filter(x => x[0] < 99)
+    .sort((a, b) => a[0] - b[0] || (b[1].locationDesc.includes(HOME.state) - a[1].locationDesc.includes(HOME.state)) || a[1].mi - b[1].mi)
+    .slice(0, 15).map(x => x[1]);
+}
+
+// Nearest town, for the location's city field (OpenStreetMap; one call per new park).
+const townCache = {};
+async function town(p) {
+  if (p.reference in townCache) return townCache[p.reference];
+  try {
+    const r = await timed("https://nominatim.openstreetmap.org/reverse?format=json&zoom=10&accept-language=en&lat=" + p.latitude + "&lon=" + p.longitude,
+      { headers: { "User-Agent": "k1kfx-park-setup/1.0" } }, 8000);
+    const a = (await r.json()).address || {};
+    return (townCache[p.reference] = a.city || a.town || a.village || a.hamlet || a.municipality || a.county || "");
+  } catch (e) { return ""; }
+}
+
+// ── Wavelog (v1 API: /api/station_info/<key>, /api/create_station/<key>) ──
+const wl = p => cfg.WAVELOG_URL.replace(/\/+$/, "") + "/index.php/api/" + p + "/" + encodeURIComponent(cfg.WAVELOG_KEY);
+async function stations() {
+  if (cfg.MOCK_WAVELOG) return mock.list;
+  const r = await timed(wl("station_info"));
+  const t = await r.text();
+  if (!r.ok) throw new Error("Wavelog answered " + r.status + ": " + t.slice(0, 150));
+  const j = JSON.parse(t);
+  if (!Array.isArray(j)) throw new Error("Wavelog: unexpected station list");
+  return j;
+}
+async function createStation(loc) {
+  loc = Object.fromEntries(Object.entries(loc).filter(([, v]) => v !== "" && v != null)); // Wavelog fills in its defaults
+  if (cfg.MOCK_WAVELOG) { mock.list.push(Object.assign({ station_id: String(100 + mock.list.length), station_state: loc.state }, loc)); return { status: 201, body: '{"status":"success","imported":1}' }; }
+  const r = await timed(wl("create_station"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify([loc]) }, 30000);
+  return { status: r.status, body: await r.text() };
+}
+const mock = { list: [
+  { station_id: "1", station_profile_name: "Lincoln", station_callsign: "K1KFX", station_gridsquare: "EN10PR", station_pota: "", station_dxcc: "291", station_cq: "4", station_itu: "7", station_state: "NE" },
+  { station_id: "9", station_profile_name: "Pawnee State Recreation Area US-5649", station_callsign: "K1KFX", station_gridsquare: "EN10nu", station_pota: "US-5649", station_dxcc: "291", station_cq: "4", station_itu: "7", station_state: "NE" }
+] };
+const refsOf = s => String(s.station_pota || "").toUpperCase().split(/[\s,]+/).filter(Boolean);
+function template(list) {
+  if (cfg.TEMPLATE_STATION_ID) {
+    const t = list.find(s => String(s.station_id) === String(cfg.TEMPLATE_STATION_ID));
+    if (t) return t;
+  }
+  const withPota = list.filter(s => refsOf(s).length).sort((a, b) => b.station_id - a.station_id);
+  return withPota[0] || list.find(s => s.station_callsign) || null;
+}
+
+// ── Setting up: preview, then create ──
+async function plan(refsIn) {
+  const refs = [...new Set(refsIn.map(normRef))].filter(r => REF.test(r)).slice(0, 6);
+  if (!refs.length) throw new Error("No park reference given");
+  const found = [];
+  for (const r of refs) {
+    const p = await park(r);
+    if (!p) throw new Error(r + " is not a POTA park");
+    found.push(p);
+  }
+  const list = await stations();
+  const tpl = template(list);
+  if (!tpl) throw new Error("No Wavelog location to copy settings from (set TEMPLATE_STATION_ID)");
+  const key = refs.slice().sort().join(",");
+  const same = list.find(s => refsOf(s).sort().join(",") === key);
+  const partly = found.map(p => ({ ref: p.reference, station: list.find(s => refsOf(s).includes(p.reference)) }))
+    .filter(x => x.station).map(x => ({ ref: x.ref, name: x.station.station_profile_name }));
+  const first = found[0];
+  const city = await town(first);
+  const name = found.map(p => p.name).join(" + ") + " " + refs.join(" ");
+  const loc = {
+    station_profile_name: name,
+    station_callsign: tpl.station_callsign,
+    station_gridsquare: (first.grid || grid6(first.latitude, first.longitude)).toUpperCase().slice(0, 4) + (first.grid || "").slice(4, 6).toLowerCase(),
+    station_city: city,
+    state: (first.locationDesc.split(",")[0].split("-")[1] || "").slice(0, 2),
+    station_pota: refs.join(","),
+    station_dxcc: tpl.station_dxcc || (first.entityId ? String(first.entityId) : "291"),
+    station_cq: tpl.station_cq || "",
+    station_itu: tpl.station_itu || "",
+    station_power: cfg.STATION_POWER || "50",
+    station_uuid: crypto.randomUUID(),
+    link_active_logbook: "1"
+  };
+  if (!first.reference.startsWith("US-")) { // outside the US: the template's DXCC doesn't apply
+    loc.station_dxcc = first.entityId ? String(first.entityId) : first.reference.startsWith("CA-") ? "1" : "";
+  }
+  if (loc.state !== String(tpl.station_state || "").toUpperCase()) loc.station_cq = loc.station_itu = ""; // zones vary by state: leave blank, never wrong
+  return {
+    parks: found.map(p => ({ ref: p.reference, name: p.name, grid: p.grid, where: p.locationDesc, mi: Math.round(p.mi), activations: p.activations })),
+    location: { name, grid: loc.station_gridsquare, city, state: loc.state, callsign: loc.station_callsign, power: loc.station_power, copiedFrom: tpl.station_profile_name },
+    exists: same ? same.station_profile_name : null, partly, loc
+  };
+}
+
+let recent = [];
+try { recent = JSON.parse(fs.readFileSync(RECENT_FILE, "utf8")); } catch (e) {}
+function remember(name) {
+  recent.unshift({ name, at: new Date().toISOString() });
+  recent = recent.slice(0, 20);
+  try { fs.mkdirSync(STATE_DIR, { recursive: true }); fs.writeFileSync(RECENT_FILE, JSON.stringify(recent)); } catch (e) {}
+}
+
+async function create(refs) {
+  const p = await plan(refs);
+  if (p.exists) return { ok: true, already: true, name: p.exists };
+  const res = await createStation(p.loc);
+  let body = {}; try { body = JSON.parse(res.body); } catch (e) {}
+  if (res.status === 403) throw new Error("The Wavelog key is read-only: make one with read and write access");
+  if (res.status === 401) throw new Error("Wavelog refused the key (" + (body.reason || "401") + ")");
+  if (res.status >= 400) throw new Error("Wavelog answered " + res.status + ": " + (body.reason || res.body.slice(0, 150)));
+  // Wavelog gives no id back: confirm by our uuid.
+  const list = await stations();
+  const made = list.find(s => s.station_uuid === p.loc.station_uuid) || list.find(s => s.station_profile_name === p.loc.station_profile_name);
+  if (!made) throw new Error("Wavelog answered " + res.status + " (" + (body.status || "?") + ") but the location isn't in its list");
+  log("Created", made.station_id, p.loc.station_profile_name);
+  remember(p.loc.station_profile_name);
+  return { ok: true, name: made.station_profile_name, id: made.station_id };
+}
+
+// ── HTTP ──
+function privateAddr(a) {
+  a = String(a || "").replace(/^::ffff:/, "");
+  if (a === "::1" || a === "127.0.0.1") return true;
+  const m = /^(\d+)\.(\d+)\./.exec(a);
+  if (m) {
+    const x = +m[1], y = +m[2];
+    return x === 10 || x === 127 || (x === 192 && y === 168) || (x === 172 && y >= 16 && y <= 31) || (x === 100 && y >= 64 && y <= 127);
+  }
+  return /^f[cd]/i.test(a) || /^fe80:/i.test(a); // IPv6 unique-local / link-local
+}
+function send(res, code, obj, type) {
+  const body = typeof obj === "string" ? obj : JSON.stringify(obj);
+  res.writeHead(code, { "Content-Type": type || "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" });
+  res.end(body);
+}
+function readBody(req) {
+  return new Promise((ok, bad) => {
+    let s = "";
+    req.on("data", c => { s += c; if (s.length > 1e4) { bad(new Error("too big")); req.destroy(); } });
+    req.on("end", () => { try { ok(JSON.parse(s || "{}")); } catch (e) { bad(e); } });
+  });
+}
+const pinOk = req => !cfg.PIN || crypto.timingSafeEqual(Buffer.from(String(req.headers["x-pin"] || "").padEnd(64).slice(0, 64)), Buffer.from(String(cfg.PIN).padEnd(64).slice(0, 64)));
+const PAGE = fs.readFileSync(path.join(__dirname, "page.html"), "utf8");
+
+http.createServer(async (req, res) => {
+  if (!privateAddr(req.socket.remoteAddress)) return send(res, 403, { error: "private network only" });
+  const u = new URL(req.url, "http://x");
+  try {
+    if (req.method === "GET" && u.pathname === "/") return send(res, 200, PAGE, "text/html; charset=utf-8");
+    if (!u.pathname.startsWith("/api/")) return send(res, 404, { error: "not found" });
+    if (!pinOk(req)) return send(res, 401, { error: "pin" });
+    if (req.method === "GET" && u.pathname === "/api/search") {
+      await loadParks();
+      const list = await stations().catch(() => []);
+      const mine = new Set(list.flatMap(refsOf));
+      return send(res, 200, { results: search(u.searchParams.get("q") || "").map(p => ({ ref: p.reference, name: p.name, where: p.locationDesc, grid: p.grid, mi: Math.round(p.mi), activations: p.activations, mine: mine.has(p.reference) })) });
+    }
+    if (req.method === "GET" && u.pathname === "/api/recent") return send(res, 200, { recent });
+    if (req.method === "POST" && u.pathname === "/api/preview") {
+      const b = await readBody(req), p = await plan(b.refs || []);
+      delete p.loc;
+      return send(res, 200, p);
+    }
+    if (req.method === "POST" && u.pathname === "/api/create") {
+      if (req.headers["content-type"] !== "application/json") return send(res, 415, { error: "json only" });
+      const b = await readBody(req);
+      return send(res, 200, await create(b.refs || []));
+    }
+    send(res, 404, { error: "not found" });
+  } catch (e) {
+    log("Error:", e.message);
+    send(res, 400, { error: e.name === "AbortError" ? "Timed out reaching Wavelog or POTA" : e.message });
+  }
+}).listen(PORT, HOST, () => { log("Park setup on http://" + HOST + ":" + PORT + (cfg.MOCK_WAVELOG ? " (mock Wavelog)" : "")); loadParks(); });
