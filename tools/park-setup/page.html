@@ -137,7 +137,7 @@ async function preview() {
       '<div class="meta">' + [esc((L.city || "") + (L.state ? ", " + L.state : "")), status(k)].filter(Boolean).join(" · ") + '</div>' +
       (x.p.exists ? '<div class="msg warn">Already set up as “' + esc(x.p.exists) + '”.</div>' : '') + '</div>';
   }).join("");
-  if (first) html += '<div class="hint">Each copies ' + esc(first.p.location.copiedFrom) + ' · ' + esc(first.p.location.callsign) + ' · ' + esc(first.p.location.power) + ' W</div>';
+  if (first) html += '<div class="hint">Each copies ' + esc(first.p.location.copiedFrom) + ' · ' + esc(first.p.location.callsign) + ' · ' + esc(first.p.location.power) + ' W' + (first.p.location.qrz ? ' · QRZ upload nightly' : '') + '</div>';
   html += '<button class="plain" id="more">+ Add another park</button>';
   if (todo.length) html += '<button class="go" id="create">Create ' + (todo.length === 1 ? "location" : todo.length + " locations") + '</button>';
   html += '<button class="plain" id="clear">Start over</button>';

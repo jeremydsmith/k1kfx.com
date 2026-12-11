@@ -9,7 +9,8 @@ from an existing park location) and links it to the active logbook, so qFT8 can 
   other park number is looked up on api.pota.app.
 - Wavelog's API can't make a location the active one. qFT8 picks the location, so that doesn't matter.
 - Duplicate check: a park that already has a location says so instead of making another one.
-- QRZ upload is not set on new locations (upload by hand from Wavelog).
+- QRZ: with QRZ_API_KEY in the settings, new parks get the key and upload "Enabled" (Wavelog's
+  scheduled job, set to run nightly so the day is reviewed first). Without it, QRZ upload is off.
 
 ## Install (on the server, once)
 
@@ -52,4 +53,4 @@ journalctl -u k1kfx-parks -n 20
 After a `git pull`, restart it: `sudo systemctl restart k1kfx-parks`.
 
 Optional settings: `PIN=` (asked once per phone), `TEMPLATE_STATION_ID=` (location to copy from;
-default is the newest one with a POTA ref), `STATION_POWER=` (default 50), `HOST=` (listen address).
+default is the newest one with a POTA ref), `STATION_POWER=` (default 50), `QRZ_API_KEY=` (see above), `HOST=` (listen address).

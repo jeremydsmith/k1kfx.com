@@ -17,14 +17,17 @@
 //                              (default: the newest location that has a POTA ref)
 //   STATION_POWER=50           watts (default 50)
 //   PARKS_URL=https://pota.k1kfx.com/data/parks.json   park list for name search (refreshed daily)
+//   QRZ_API_KEY=XXXX-XXXX-XXXX-XXXX   QRZ logbook key: new parks upload to QRZ via Wavelog's
+//                              scheduled job (set that job to run nightly). Leave out: QRZ upload off.
 //
 // Only private addresses may connect (LAN, WireGuard, Tailscale); anything else gets 403.
 "use strict";
 const fs = require("fs"), path = require("path"), os = require("os"), http = require("http"), crypto = require("crypto");
 
 const envFile = process.argv[2] || path.join(os.homedir(), ".k1kfx-parks.env");
-const cfg = Object.assign({}, readEnv(envFile), pick(process.env, ["WAVELOG_URL", "WAVELOG_KEY", "PORT", "HOST", "PIN", "TEMPLATE_STATION_ID", "STATION_POWER", "PARKS_URL", "MOCK_WAVELOG"]));
+const cfg = Object.assign({}, readEnv(envFile), pick(process.env, ["WAVELOG_URL", "WAVELOG_KEY", "PORT", "HOST", "PIN", "TEMPLATE_STATION_ID", "STATION_POWER", "PARKS_URL", "MOCK_WAVELOG", "QRZ_API_KEY"]));
 const PORT = +cfg.PORT || 8087, HOST = cfg.HOST || "0.0.0.0";
+const QRZ_KEY = /^\s*([A-F0-9]{4}-){3}[A-F0-9]{4}\s*$/i.test(cfg.QRZ_API_KEY || "") ? cfg.QRZ_API_KEY.trim().toUpperCase() : "";
 const PARKS_URL = cfg.PARKS_URL || "https://pota.k1kfx.com/data/parks.json";
 const HOME = { lat: 40.8136, lon: -96.7026, state: "US-NE" };
 const STATE_DIR = path.join(os.homedir(), ".k1kfx-parks");
@@ -220,7 +223,10 @@ async function plan(refsIn) {
     station_cq: tpl.station_cq || "",
     station_itu: tpl.station_itu || "",
     station_power: cfg.STATION_POWER || "50",
-    qrzrealtime: "-1", // QRZ upload off: logs are reviewed and sent from Wavelog by hand
+    // With QRZ_API_KEY set, new parks upload to QRZ through Wavelog's scheduled job ("Enabled", not
+    // "Realtime"); schedule that job for the night so the day is reviewed first. Without it: off.
+    qrzapikey: QRZ_KEY || "",
+    qrzrealtime: QRZ_KEY ? "0" : "-1",
     station_uuid: crypto.randomUUID(),
     link_active_logbook: "1"
   };
@@ -232,7 +238,7 @@ async function plan(refsIn) {
   else if (loc.state !== String(tpl.station_state || "").toUpperCase()) loc.station_cq = loc.station_itu = ""; // unknown: blank, never wrong
   return {
     parks: found.map(p => ({ ref: p.reference, name: p.name, grid: p.grid, where: p.locationDesc, mi: Math.round(p.mi), activations: p.activations })),
-    location: { name, grid: loc.station_gridsquare, city, state: loc.state, callsign: loc.station_callsign, power: loc.station_power, cq: loc.station_cq, itu: loc.station_itu, copiedFrom: tpl.station_profile_name },
+    location: { qrz: !!QRZ_KEY, name, grid: loc.station_gridsquare, city, state: loc.state, callsign: loc.station_callsign, power: loc.station_power, cq: loc.station_cq, itu: loc.station_itu, copiedFrom: tpl.station_profile_name },
     exists: same ? same.station_profile_name : null, partly, loc
   };
 }
