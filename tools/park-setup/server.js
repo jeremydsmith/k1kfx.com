@@ -145,7 +145,20 @@ const mock = { list: [
   { station_id: "1", station_profile_name: "Lincoln", station_callsign: "K1KFX", station_gridsquare: "EN10PR", station_pota: "", station_dxcc: "291", station_cq: "4", station_itu: "7", station_state: "NE" },
   { station_id: "9", station_profile_name: "Pawnee State Recreation Area US-5649", station_callsign: "K1KFX", station_gridsquare: "EN10nu", station_pota: "US-5649", station_dxcc: "291", station_cq: "4", station_itu: "7", station_state: "NE" }
 ] };
-const refsOf = s => String(s.station_pota || "").toUpperCase().split(/[\s,]+/).filter(Boolean);
+// A location's parks: its POTA field, a POTA SIG, or refs in its name (older locations).
+const refsOf = s => [...new Set([s.station_pota, /pota/i.test(s.station_sig || "") ? s.station_sig_info : "", s.station_profile_name]
+  .join(" ").toUpperCase().match(/\b[A-Z0-9]{1,4}-\d{4,5}\b/g) || [])];
+
+// Parks K1KFX has activated: the ones with contacts in the published log (refreshed hourly).
+let activated = new Set(), activatedAt = 0;
+async function loadActivated() {
+  if (Date.now() - activatedAt < 3600e3) return;
+  activatedAt = Date.now();
+  try {
+    const d = await (await timed("https://k1kfx.com/logs/qsos.json", {}, 30000)).json();
+    activated = new Set([...Object.keys(d.parks || {}), ...(d.qsos || []).map(q => q.p).filter(Boolean)].flatMap(p => String(p).toUpperCase().split(/[\s,]+/)));
+  } catch (e) { log("Activated parks failed:", e.message); activatedAt = 0; }
+}
 function template(list) {
   if (cfg.TEMPLATE_STATION_ID) {
     const t = list.find(s => String(s.station_id) === String(cfg.TEMPLATE_STATION_ID));
@@ -169,7 +182,7 @@ async function plan(refsIn) {
   const tpl = template(list);
   if (!tpl) throw new Error("No Wavelog location to copy settings from (set TEMPLATE_STATION_ID)");
   const key = refs.slice().sort().join(",");
-  const same = list.find(s => refsOf(s).sort().join(",") === key);
+  const same = list.find(s => String(s.station_pota || "").toUpperCase().split(/[\s,]+/).filter(Boolean).sort().join(",") === key) || (refs.length === 1 ? list.find(s => refsOf(s).length === 1 && refsOf(s)[0] === refs[0]) : null);
   const partly = found.map(p => ({ ref: p.reference, station: list.find(s => refsOf(s).includes(p.reference)) }))
     .filter(x => x.station).map(x => ({ ref: x.ref, name: x.station.station_profile_name }));
   const first = found[0];
@@ -260,9 +273,11 @@ http.createServer(async (req, res) => {
     if (!pinOk(req)) return send(res, 401, { error: "pin" });
     if (req.method === "GET" && u.pathname === "/api/search") {
       await loadParks();
-      const list = await stations().catch(() => []);
-      const mine = new Set(list.flatMap(refsOf));
-      return send(res, 200, { results: search(u.searchParams.get("q") || "").map(p => ({ ref: p.reference, name: p.name, where: p.locationDesc, grid: p.grid, mi: Math.round(p.mi), activations: p.activations, mine: mine.has(p.reference) })) });
+      await loadActivated();
+      let list = [], warn = "";
+      try { list = await stations(); } catch (e) { warn = "Couldn't read your Wavelog locations: " + e.message; }
+      const setUp = new Set(list.flatMap(refsOf));
+      return send(res, 200, { warn, results: search(u.searchParams.get("q") || "").map(p => ({ ref: p.reference, name: p.name, where: p.locationDesc, grid: p.grid, mi: Math.round(p.mi), activations: p.activations, setUp: setUp.has(p.reference), mine: activated.has(p.reference) })) });
     }
     if (req.method === "GET" && u.pathname === "/api/recent") return send(res, 200, { recent });
     if (req.method === "POST" && u.pathname === "/api/preview") {
@@ -280,4 +295,4 @@ http.createServer(async (req, res) => {
     log("Error:", e.message);
     send(res, 400, { error: e.name === "AbortError" ? "Timed out reaching Wavelog or POTA" : e.message });
   }
-}).listen(PORT, HOST, () => { log("Park setup on http://" + HOST + ":" + PORT + (cfg.MOCK_WAVELOG ? " (mock Wavelog)" : "")); loadParks(); });
+}).listen(PORT, HOST, () => { log("Park setup on http://" + HOST + ":" + PORT + (cfg.MOCK_WAVELOG ? " (mock Wavelog)" : "")); loadParks(); loadActivated(); });
