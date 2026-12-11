@@ -249,41 +249,33 @@
   function sunMark(kind) { return kind === "sunset" ? "☾ sun set" : "☀ sun up"; }
 
   var cur = null, story = [];
+  // The trip, one short line per step (same wording on every path).
   function buildStory(j) {
-    var c = j.contact, b = j.best, from = c.from, to = c.to;
-    var list = [{ km: 0, cls: "end", t: "Left K1KFX at " + esc(kidPlace(from.name)), s: "aimed " + b.elev_deg + "° above the horizon" }];
+    var c = j.contact, b = j.best, to = c.to;
+    var home = kidPlace(c.from.name).split(",")[0];
+    var list = [{ km: 0, cls: "end", t: "Left " + esc(home) + " at " + b.elev_deg + "° above the horizon" }];
     b.events.forEach(function (e) {
-      var o = { km: e.km };
+      var o = { km: e.km }, over = e.place ? " over " + esc(e.place) : "";
       if (e.kind === "bent back") {
         var L = LAYERS[layerOf(e)];
         o.cls = "bend"; o.c = L.c;
-        o.t = "The " + L.name + " bent it back down, " + fmt(e.height_km) + " km up";
-        o.s = [where(e.place, "over "), e.sunlit ? "sun up" : "after dark"].filter(Boolean).join(" · ");
+        o.t = "Bent thru the " + L.name + over;
       } else if (e.kind === "touched down") {
         var sea = e.over === "sea";
         o.cls = "touch"; o.c = sea ? C.sea : C.land;
-        o.t = sea ? "Bounced off the sea" : "Bounced off the ground";
-        o.s = e.place ? (sea ? esc(e.place) : "in " + esc(e.place)) : (sea ? "touched sea" : "touched land");
+        o.t = sea ? "Bounced off " + (e.place ? esc(e.place) : "the sea") : "Bounced off land" + (e.place ? " in " + esc(e.place) : "");
       } else if (e.kind === "skimmed past") {
         o.cls = "skim"; o.c = C.skim;
-        if (nearMiss(e)) {
-          o.t = "Skimmed past, only " + fmt(e.height_km) + " km above " + (e.place ? esc(e.place) : e.over);
-          o.s = "came close to the ground but didn't touch";
-        } else {
-          o.t = "Stayed up high, " + fmt(e.height_km) + " km above " + (e.place ? esc(e.place) : e.over);
-          o.s = "it never came down to the ground here";
-        }
+        o.t = nearMiss(e) ? "Skimmed past, " + fmt(e.height_km) + " km above " + (e.place ? esc(e.place) : "the " + e.over) : "Stayed up high" + over;
       } else return;
       list.push(o);
     });
     (j.sun_changes || []).forEach(function (sc) {
-      list.push({ km: sc.km, cls: sc.kind === "sunset" ? "sun" : "sunup",
-        t: sc.kind === "sunset" ? "The sun had set past here" : "The sun was up past here",
-        s: sc.kind === "sunset" ? fmt(sc.km) + " km out · in the dark the D layer is gone" : fmt(sc.km) + " km out · in daylight the D layer wakes up" });
+      var night = sc.kind === "sunset";
+      list.push({ km: sc.km, cls: night ? "sun" : "sunup", t: "Crossed into " + (night ? "night" : "daylight") + (sc.place ? " over " + esc(sc.place) : "") });
     });
     var secs = b.path_km / 299792;
-    list.push({ km: c.ground_km, cls: "end", t: "Arrived at " + esc(c.call) + " in " + esc(placeName(to.name)),
-      s: fmt(c.ground_km) + " km away, in about 1/" + Math.round(1 / secs) + " of a second" });
+    list.push({ km: c.ground_km, cls: "end", t: "Arrived in " + esc(placeName(to.name)) + " " + fmt(c.ground_km) + " km away, in 1/" + Math.round(1 / secs) + " of a second" });
     list.sort(function (a, b) { return a.km - b.km; });
     return list;
   }
@@ -338,7 +330,7 @@
       '<div class="tile"><div class="v">' + touches + '</div><div class="k">' + (touches === 1 ? "time" : "times") + " it bounced off the ground" + (skims ? ", and " + plural(skims, "near miss", "near misses") : "") + "</div></div>" +
       "</div></div>" +
       '<div class="sec"><div class="lbl">The sky layers it met</div><ul class="layers">' + key + "</ul>" +
-      '<div class="hint">' + (reduceMotion ? "Each coloured patch is where a layer bent the signal back." : "Watch the white pulse: a beacon flashes each time it bends off a layer or touches the sea or land.") + "</div></div>" +
+      "</div>" +
       '<div class="sec"><div class="lbl">The trip</div><ol class="story">' + story.map(function (s) {
         return '<li class="' + s.cls + '" style="--c:' + (s.c || "#fff") + '">' + s.t + (s.s ? "<small>" + s.s + "</small>" : "") + "</li>";
       }).join("") + "</ol></div>" +

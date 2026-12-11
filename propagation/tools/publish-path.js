@@ -69,7 +69,7 @@ function waterAt(lat, lng) {
   if (lng >= -100 && lng <= -70 && lat > 8) return "the Atlantic Ocean";
   return "the Pacific Ocean";
 }
-const PRETTY = { "United States of America": "the United States", "United Kingdom": "the United Kingdom", "Netherlands": "the Netherlands", "Philippines": "the Philippines", "W. Sahara": "Western Sahara", "Dem. Rep. Congo": "DR Congo", "Central African Rep.": "the Central African Republic" };
+const PRETTY = { "United States of America": "the United States", "United Kingdom": "the United Kingdom", "Netherlands": "the Netherlands", "Philippines": "the Philippines", "W. Sahara": "Western Sahara", "Dem. Rep. Congo": "DR Congo", "Central African Rep.": "the Central African Republic", "S. Sudan": "South Sudan", "Dominican Rep.": "the Dominican Republic", "Bosnia and Herz.": "Bosnia and Herzegovina", "Eq. Guinea": "Equatorial Guinea", "Solomon Is.": "the Solomon Islands", "Falkland Is.": "the Falkland Islands", "Fr. S. Antarctic Lands": "the French Southern Lands", "N. Cyprus": "Cyprus", "Côte d'Ivoire": "Ivory Coast", "eSwatini": "Eswatini" };
 function placeAt(countries, lat, lng, over) {
   const c = countryAt(countries, lat, lng);
   if (c) return PRETTY[c] || c;
@@ -91,13 +91,15 @@ function continentAt(lat, lng) {
 const CONTINENT_ORDER = ["Africa", "Asia", "Central America", "Europe", "Oceania", "South America", "North America"];
 
 // ── where the sun had set (or risen) along the path ──
-function sunChanges(iono) {
+function sunChanges(iono, countries) {
   const out = [];
   for (let i = 1; i < iono.length; i++) {
     const a = iono[i - 1], b = iono[i];
     if ((a.sun_deg >= 0) !== (b.sun_deg >= 0)) {
       const t = a.sun_deg / (a.sun_deg - b.sun_deg);
-      out.push({ km: Math.round(a.km + t * (b.km - a.km)), kind: a.sun_deg >= 0 ? "sunset" : "sunrise" });
+      const lat = a.lat + t * (b.lat - a.lat), lng = a.lng + t * (b.lng - a.lng);
+      out.push({ km: Math.round(a.km + t * (b.km - a.km)), kind: a.sun_deg >= 0 ? "sunset" : "sunrise",
+        place: countries ? placeAt(countries, lat, lng, null) : null });
     }
   }
   return out;
@@ -156,7 +158,7 @@ function slim(h, countries) {
       v: 1, model: h.model, contact: h.contact, f107: h.f107, r12: h.r12, sun: h.sun,
       sun_home_deg: iono0.length ? iono0[0].sun_deg : null,
       sun_far_deg: iono0.length ? iono0[iono0.length - 1].sun_deg : null,
-      sun_changes: sunChanges(iono0),
+      sun_changes: sunChanges(iono0, countries),
       mystery: true, best: null, fan: fanRays(h), why: extras(h.contact.call).why || null,
       min_foF2: iono0.reduce((m, x) => (x.foF2 != null && x.foF2 < m ? x.foF2 : m), 99)
     };
@@ -178,7 +180,7 @@ function slim(h, countries) {
     sun: h.sun,
     sun_home_deg: iono.length ? iono[0].sun_deg : null,
     sun_far_deg: iono.length ? iono[iono.length - 1].sun_deg : null,
-    sun_changes: sunChanges(iono),
+    sun_changes: sunChanges(iono, countries),
     best: {
       hops: best.hops, sky_bounces: best.sky_bounces, elev_deg: best.elev_deg, path_km: best.path_km,
       loss_db: best.loss_db, hop_list: best.hop_list, events, path: best.path
