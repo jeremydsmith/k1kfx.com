@@ -169,13 +169,15 @@ const refsOf = s => [...new Set([s.station_pota, /pota/i.test(s.station_sig || "
   .join(" ").toUpperCase().match(/\b[A-Z0-9]{1,4}-\d{4,5}\b/g) || [])];
 
 // Parks K1KFX has activated: the ones with contacts in the published log (refreshed hourly).
-let activated = new Set(), activatedAt = 0;
+let activated = new Map(), activatedAt = 0; // park -> set of UTC days with contacts there (POTA counts by UTC day)
 async function loadActivated() {
   if (Date.now() - activatedAt < 3600e3) return;
   activatedAt = Date.now();
   try {
     const d = await (await timed("https://k1kfx.com/logs/qsos.json", {}, 30000)).json();
-    activated = new Set([...Object.keys(d.parks || {}), ...(d.qsos || []).map(q => q.p).filter(Boolean)].flatMap(p => String(p).toUpperCase().split(/[\s,]+/)));
+    const m = new Map();
+    (d.qsos || []).forEach(q => { if (!q.p || !q.t) return; String(q.p).toUpperCase().split(/[\s,]+/).forEach(p => { if (!m.has(p)) m.set(p, new Set()); m.get(p).add(q.t.slice(0, 10)); }); });
+    activated = m;
   } catch (e) { log("Activated parks failed:", e.message); activatedAt = 0; }
 }
 function template(list) {
@@ -305,7 +307,7 @@ http.createServer(async (req, res) => {
         const have = new Set(found.map(p => p.reference));
         found = found.concat((await potaSearch(q)).filter(p => !have.has(p.reference))).slice(0, 15);
       }
-      return send(res, 200, { warn, results: found.map(p => ({ ref: p.reference, name: p.name, where: p.locationDesc, grid: p.grid, mi: p.mi == null ? null : Math.round(p.mi), activations: p.activations, setUp: setUp.has(p.reference), mine: activated.has(p.reference) })) });
+      return send(res, 200, { warn, results: found.map(p => ({ ref: p.reference, name: p.name, where: p.locationDesc, grid: p.grid, mi: p.mi == null ? null : Math.round(p.mi), activations: p.activations, setUp: setUp.has(p.reference), mine: activated.has(p.reference) ? activated.get(p.reference).size : 0 })) });
     }
     if (req.method === "GET" && u.pathname === "/api/recent") return send(res, 200, { recent });
     if (req.method === "POST" && u.pathname === "/api/preview") {
