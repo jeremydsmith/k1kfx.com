@@ -3,57 +3,83 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>K1KFX Log · radio contacts from parks and home</title>
-<meta name="description" content="What K1KFX has been up to on the radio: the latest park outing, the farthest contacts, and every outing so far.">
+<title>K1KFX on the air · who we've talked to by radio</title>
+<meta name="description" content="A radio, a wire antenna and a park. Here's how far around the world K1KFX's signals have reached.">
 <meta property="og:title" content="K1KFX on the air">
-<meta property="og:description" content="Simple radios, parks in Nebraska, contacts around the world.">
+<meta property="og:description" content="A small radio, a wire in a tree, and people all over the world.">
 <link rel="stylesheet" href="/kit/k1kfx.css">
 <link rel="icon" href="/globe/icon-32.png">
 <style>
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 var(--font-body); }
-  main { max-width: 760px; margin: 0 auto; padding: max(20px, env(safe-area-inset-top)) 18px 60px; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.5 var(--font-body); }
+  main { max-width: 820px; margin: 0 auto; padding: max(22px, env(safe-area-inset-top)) 18px 64px; }
   header { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
-  h1 { font: 400 clamp(30px, 8vw, 46px)/1 var(--font-display); letter-spacing: -.02em; margin: 0; }
+  h1 { font: 400 clamp(32px, 9vw, 52px)/1 var(--font-display); letter-spacing: -.02em; margin: 0; }
   h1 em { font: italic 400 1.1em/1 var(--font-serif); color: var(--accent-text); letter-spacing: 0; }
-  .lede { color: var(--muted); margin: 10px 0 0; max-width: 34em; }
+  .lede { color: var(--muted); margin: 10px 0 0; max-width: 32em; }
   .globe { flex: none; display: inline-flex; align-items: center; gap: 8px; background: var(--accent); color: var(--accent-ink);
-    font-weight: 600; text-decoration: none; border-radius: 99px; padding: 10px 16px; white-space: nowrap; }
-  .globe:hover { filter: brightness(1.08); }
-  h2 { font: 400 13px/1 var(--font-mono); text-transform: uppercase; letter-spacing: .12em; color: var(--muted); margin: 40px 0 12px; }
-  .card { background: var(--card); border-radius: var(--radius); padding: 18px 18px 16px; }
-  .when { font: italic 400 26px/1.1 var(--font-serif); }
-  .sub { color: var(--muted); font-size: 15px; margin-top: 4px; }
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
-  .stat { background: var(--card); border-radius: var(--radius); padding: 14px 16px; }
-  .stat b { display: block; font: 400 30px/1 var(--font-display); }
-  .stat span { color: var(--muted); font-size: 14px; }
-  .park { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
-  .park:first-of-type { border-top: 0; padding-top: 0; }
-  .park h3 { margin: 0; font-size: 17px; }
-  .park h3 small { color: var(--muted); font-weight: 400; font-size: 14px; margin-left: 6px; }
-  .dx { list-style: none; margin: 10px 0 0; padding: 0; }
-  .dx li { display: flex; gap: 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px dashed var(--line); }
-  .dx li:last-child { border-bottom: 0; }
-  .dx .co { font-weight: 600; flex: 1; min-width: 0; }
-  .dx .co small, .top small { color: var(--muted); font-weight: 400; }
-  .mi { font: 500 14px/1 var(--font-mono); white-space: nowrap; }
-  .none { color: var(--muted); font-size: 15px; margin-top: 8px; }
-  .top { counter-reset: n; list-style: none; padding: 0; margin: 0; }
-  .top li { counter-increment: n; display: grid; grid-template-columns: 34px 1fr auto; gap: 4px 10px; align-items: baseline;
-    padding: 12px 0; border-bottom: 1px solid var(--line); }
-  .top li::before { content: counter(n); font: 400 20px/1 var(--font-display); color: var(--accent-text); }
-  .top .co { font-weight: 600; }
-  .top .det { grid-column: 2 / 4; color: var(--muted); font-size: 14px; }
-  .past { list-style: none; padding: 0; margin: 0; }
-  .past li { padding: 12px 0; border-bottom: 1px solid var(--line); }
-  .past .d { font-weight: 600; }
-  .past .det { color: var(--muted); font-size: 14px; }
-  footer { margin-top: 48px; color: var(--muted); font-size: 13px; }
+    font-weight: 600; text-decoration: none; border-radius: 99px; padding: 12px 18px; white-space: nowrap; }
+  .globe:hover { filter: brightness(1.08); color: var(--accent-ink); }
+  h2 { font: 400 clamp(24px, 6vw, 32px)/1.1 var(--font-display); letter-spacing: -.01em; margin: 52px 0 6px; }
+  .h2sub { color: var(--muted); margin: 0 0 16px; }
+
+  /* Last time on the air */
+  .hero { margin-top: 26px; background: var(--ink); color: var(--bg); border-radius: 20px; padding: 24px 22px; }
+  .hero .k { font: 500 12px/1 var(--font-mono); letter-spacing: .14em; text-transform: uppercase; opacity: .7; }
+  .hero .ago { font: 400 clamp(40px, 13vw, 76px)/1 var(--font-display); letter-spacing: -.02em; margin: 10px 0 6px; }
+  .hero .where { font: italic 400 clamp(20px, 5vw, 26px)/1.25 var(--font-serif); }
+  .hero .said { margin-top: 14px; font-size: 18px; }
+  .hero .said b { color: var(--accent); }
+  .hero .flags { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+  .hero .flags span { display: inline-flex; align-items: center; gap: 7px; background: rgba(127,127,127,.22); border-radius: 99px; padding: 5px 12px 5px 6px; font-size: 15px; }
+  .hero .flags img, .hero .flags .noflag { width: 28px; height: 21px; border-radius: 4px; object-fit: cover; font-size: 16px; }
+  .wow { margin-top: 18px; background: var(--accent); color: var(--accent-ink); border-radius: 14px; padding: 12px 16px; font-weight: 600; font-size: 18px; }
+
+  /* Big numbers */
+  .nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 12px; }
+  @media (max-width: 600px) { .nums { grid-template-columns: repeat(2, 1fr); } }
+  .num { background: var(--card); border-radius: var(--radius); padding: 18px 16px; }
+  .num .e { font-size: 30px; line-height: 1; }
+  .num b { display: block; font: 400 clamp(36px, 9vw, 48px)/1 var(--font-display); margin: 10px 0 4px; letter-spacing: -.02em; }
+  .num span { color: var(--muted); font-size: 15px; }
+  .fact { margin-top: 12px; padding: 16px 18px; border-radius: var(--radius); border: 2px dashed var(--line); font-size: 17px; }
+  .fact b { color: var(--accent-text); }
+
+  /* Farthest */
+  .far { list-style: none; margin: 0; padding: 0; }
+  .far li { display: grid; grid-template-columns: 30px 52px 1fr auto; gap: 6px 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .far .n { font: 400 20px/1 var(--font-display); color: var(--accent-text); text-align: center; }
+  .far img, .far .noflag { width: 52px; height: 39px; border-radius: 6px; object-fit: cover; box-shadow: 0 0 0 1px var(--line); }
+  .far .noflag { display: grid; place-items: center; font-size: 26px; box-shadow: none; }
+  .far .co { font-weight: 600; font-size: 18px; line-height: 1.2; }
+  .far .when { color: var(--muted); font-size: 14px; }
+  .far .mi { font: 400 20px/1 var(--font-display); white-space: nowrap; text-align: right; }
+  .far .mi small { display: block; font: 400 12px/1.4 var(--font-body); color: var(--muted); }
+  .far .bar { grid-column: 3 / 5; height: 8px; background: var(--card); border-radius: 99px; overflow: hidden; }
+  .far .bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+  .scale { display: flex; justify-content: space-between; color: var(--muted); font-size: 13px; margin-top: 10px; }
+
+  /* Flag wall */
+  .wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
+  .fl { position: relative; background: var(--card); border-radius: 12px; padding: 12px 8px 10px; text-align: center; }
+  .fl img, .fl .noflag { width: 60px; height: 45px; margin: 0 auto; border-radius: 6px; object-fit: cover; box-shadow: 0 0 0 1px var(--line); }
+  .fl .noflag { display: grid; place-items: center; font-size: 30px; box-shadow: none; }
+  .fl div { font-size: 13px; line-height: 1.25; margin-top: 8px; font-weight: 500; }
+  .fl .new { position: absolute; top: -6px; right: -4px; }
+  .new { font: 600 10px/1 var(--font-mono); letter-spacing: .08em; background: var(--accent); color: var(--accent-ink); border-radius: 99px; padding: 4px 7px; }
+
+  /* States */
+  .us { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; max-width: 620px; }
+  .us div { aspect-ratio: 1; display: grid; place-items: center; border-radius: 6px; font: 600 clamp(9px, 2.4vw, 13px)/1 var(--font-mono);
+    background: var(--card); color: var(--muted); }
+  .us div.yes { background: var(--accent); color: var(--accent-ink); }
+  .us div.home { box-shadow: inset 0 0 0 2px var(--ink); color: var(--ink); }
+  .us div.home.yes { color: var(--accent-ink); }
+  .need { margin-top: 16px; font-size: 18px; }
+  .need b { color: var(--accent-text); }
+
+  footer { margin-top: 56px; color: var(--muted); font-size: 14px; }
   footer a { color: inherit; }
-  .new { font: 600 10px/1 var(--font-mono); letter-spacing: .08em; background: var(--ink); color: var(--bg); border-radius: 99px; padding: 3px 7px; vertical-align: 2px; }
-  .firsts { margin-top: 10px; font-weight: 600; }
-  .p2p { font: 500 12px/1 var(--font-mono); background: var(--accent); color: var(--accent-ink); border-radius: 99px; padding: 2px 7px; margin-left: 4px; }
-  @media (max-width: 520px) { header { flex-direction: column; } }
+  @media (max-width: 560px) { header { flex-direction: column; } .far li { grid-template-columns: 24px 44px 1fr auto; gap: 6px 10px; } .far img, .far .noflag { width: 44px; height: 33px; } }
 </style>
 </head>
 <body>
@@ -61,49 +87,99 @@
   <header>
     <div>
       <h1>K1KFX <em>on the air</em></h1>
-      <p class="lede">I take a small radio and a wire antenna to parks around Nebraska and talk to people around the world. Here's what's come in lately.</p>
+      <p class="lede">A small radio, a wire antenna strung in a tree, and a park in Nebraska. No internet, no phones: just radio waves bouncing off the sky to people all over the world.</p>
     </div>
-    <a class="globe" href="/globe/">🌎 See it on the globe</a>
+    <a class="globe" href="/globe/">🌎 Spin the globe</a>
   </header>
 
-  <h2>Latest outing</h2>
-  <div id="latest" class="card"><div class="sub">Loading…</div></div>
+  <div id="hero" class="hero"><div class="k">Loading…</div></div>
 
-  <h2>Farthest contacts · one per country</h2>
-  <ol class="top" id="top"></ol>
+  <h2>So far</h2>
+  <div class="nums" id="nums"></div>
+  <div class="fact" id="fact" hidden></div>
 
-  <h2>All time</h2>
-  <div class="stats" id="stats"></div>
+  <h2>Farthest away</h2>
+  <p class="h2sub">The longest-distance contact in each place, measured from where the radio was.</p>
+  <ol class="far" id="far"></ol>
+  <div class="scale"><span>Nebraska</span><span>Other side of the world ↦</span></div>
 
-  <h2>Every outing</h2>
-  <ul class="past" id="past"></ul>
+  <h2>Every country</h2>
+  <p class="h2sub" id="wallsub">Newest first.</p>
+  <div class="wall" id="wall"></div>
 
-  <footer>Updated <span id="updated">—</span>. Contacts are made with 50 to 80 watts and a simple antenna.
-    Parks on the Air: <a href="https://pota.app/">pota.app</a>. Plain data: <a href="/log/summary.json">summary.json</a>.</footer>
+  <h2>US states</h2>
+  <p class="h2sub" id="ussub"></p>
+  <div class="us" id="us"></div>
+  <div class="need" id="need"></div>
+
+  <footer>Updated <span id="updated">—</span>. Parks on the Air: <a href="https://pota.app/">pota.app</a>.
+    For hams: <a href="/log/summary.json">the details</a>.</footer>
 </main>
 
 <script>
 (function () {
   "use strict";
-  var TZ = "America/Chicago", KM_MI = 0.621371;
+  var TZ = "America/Chicago", KM_MI = 0.621371, HALF_WORLD = 12450, LIGHT_MI_S = 186282;
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
-  var mi = function (km) { return Math.round(km * KM_MI).toLocaleString() + " mi"; };
-  var dayKey = function (t) { return new Date(t).toLocaleDateString("en-CA", { timeZone: TZ }); }; // YYYY-MM-DD, local
-  var dayName = function (k, long) {
-    return new Date(k + "T12:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", weekday: long ? "long" : undefined, month: long ? "long" : "short", day: "numeric", year: "numeric" });
+  var miles = function (km) { return Math.round(km * KM_MI); };
+  var dayKey = function (t) { return new Date(t).toLocaleDateString("en-CA", { timeZone: TZ }); }; // YYYY-MM-DD, Central
+  var dayName = function (k) { return new Date(k + "T12:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" }); };
+  var TODAY = dayKey(Date.now());
+  function ago(k) {
+    var d = Math.round((Date.parse(TODAY) - Date.parse(k)) / 864e5);
+    if (d <= 0) return "Today";
+    if (d === 1) return "Yesterday";
+    if (d < 7) return d + " days ago";
+    if (d < 14) return "Last week";
+    if (d < 60) return Math.floor(d / 7) + " weeks ago";
+    if (d < 365) return Math.floor(d / 30) + " months ago";
+    var y = Math.floor(d / 365); return y === 1 ? "A year ago" : y + " years ago";
+  }
+
+  // Radio "countries" (DXCC names, as the log has them) → flag files. Alaska and Hawaii count as US states here.
+  var FLAG = {
+    "United States": "us", "Alaska": "us", "Hawaii": "us", "Canada": "ca", "Mexico": "mx", "Germany": "de", "Brazil": "br", "France": "fr",
+    "Japan": "jp", "Senegal": "sn", "Belgium": "be", "Angola": "ao", "United Nations Headquarters": "un", "Madagascar": "mg", "Chile": "cl",
+    "Portugal": "pt", "Azores": "pt", "Madeira Islands": "pt", "Northern Ireland": "gb-nir", "England": "gb-eng", "Wales": "gb-wls",
+    "Scotland": "gb-sct", "Ireland": "ie", "Saint Martin": "mf", "Sint Maarten": "sx", "Spain": "es", "Canary Islands": "ic",
+    "Balearic Islands": "es", "Costa Rica": "cr", "British Virgin Islands": "vg", "Virgin Islands": "vi", "Puerto Rico": "pr",
+    "Bosnia-Herzegovina": "ba", "Greece": "gr", "Croatia": "hr", "Argentina": "ar", "Fiji": "fj", "Australia": "au",
+    "New Zealand": "nz", "Dominican Republic": "do", "Namibia": "na", "Saint Vincent": "vc", "Chad": "td", "Sweden": "se",
+    "Ecuador": "ec", "Italy": "it", "Netherlands": "nl", "Switzerland": "ch", "Austria": "at", "Poland": "pl", "Czech Republic": "cz",
+    "Slovak Republic": "sk", "Hungary": "hu", "Slovenia": "si", "Serbia": "rs", "Romania": "ro", "Bulgaria": "bg", "Ukraine": "ua",
+    "European Russia": "ru", "Asiatic Russia": "ru", "Finland": "fi", "Norway": "no", "Denmark": "dk", "Iceland": "is", "Estonia": "ee",
+    "Latvia": "lv", "Lithuania": "lt", "Luxembourg": "lu", "Cuba": "cu", "Bahamas": "bs", "Jamaica": "jm", "Haiti": "ht",
+    "Cayman Islands": "ky", "Aruba": "aw", "Curacao": "cw", "Bonaire": "bq", "Barbados": "bb", "Trinidad & Tobago": "tt",
+    "Antigua & Barbuda": "ag", "St. Kitts & Nevis": "kn", "St. Lucia": "lc", "Grenada": "gd", "Dominica": "dm", "Guadeloupe": "gp",
+    "Martinique": "mq", "Montserrat": "ms", "Anguilla": "ai", "Turks & Caicos Islands": "tc", "Bermuda": "bm", "Guatemala": "gt",
+    "Honduras": "hn", "El Salvador": "sv", "Nicaragua": "ni", "Panama": "pa", "Belize": "bz", "Colombia": "co", "Venezuela": "ve",
+    "Peru": "pe", "Bolivia": "bo", "Paraguay": "py", "Uruguay": "uy", "Guyana": "gy", "Suriname": "sr", "French Guiana": "gf",
+    "South Africa": "za", "Morocco": "ma", "Kenya": "ke", "Nigeria": "ng", "Ghana": "gh", "Cape Verde": "cv", "Israel": "il",
+    "Turkey": "tr", "Asiatic Turkey": "tr", "European Turkey": "tr", "Saudi Arabia": "sa", "United Arab Emirates": "ae", "India": "in",
+    "China": "cn", "Taiwan": "tw", "Republic of Korea": "kr", "Philippines": "ph", "Indonesia": "id", "Thailand": "th", "Malaysia": "my",
+    "Singapore": "sg", "Vietnam": "vn", "Hong Kong": "hk", "Kazakhstan": "kz", "Greenland": "gl", "French Polynesia": "pf",
+    "New Caledonia": "nc", "Samoa": "ws", "Tonga": "to", "Guam": "gu", "Cook Islands": "ck", "Lebanon": "lb", "Cyprus": "cy",
+    "Malta": "mt", "Monaco": "mc", "Andorra": "ad", "San Marino": "sm", "Liechtenstein": "li", "Gibraltar": "gi", "Belarus": "by",
+    "Moldova": "md", "Georgia": "ge", "Armenia": "am", "Albania": "al", "North Macedonia": "mk", "Montenegro": "me", "Kosovo": "xk"
   };
-  // Countries, as the log names them. Alaska and Hawaii are separate radio "countries" (DXCC entities).
-  var isDX = function (q) { return q.co && q.co !== "United States"; };
-  var STATES = "AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC".split(" ");
-  var STATE_NAMES = "Alabama,Alaska,Arizona,Arkansas,California,Colorado,Connecticut,Delaware,Florida,Georgia,Hawaii,Idaho,Illinois,Indiana,Iowa,Kansas,Kentucky,Louisiana,Maine,Maryland,Massachusetts,Michigan,Minnesota,Mississippi,Missouri,Montana,Nebraska,Nevada,New Hampshire,New Jersey,New Mexico,New York,North Carolina,North Dakota,Ohio,Oklahoma,Oregon,Pennsylvania,Rhode Island,South Carolina,South Dakota,Tennessee,Texas,Utah,Vermont,Virginia,Washington,West Virginia,Wisconsin,Wyoming,Washington DC".split(",");
+  var flag = function (co) {
+    var f = FLAG[co];
+    return f ? '<img src="https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.3.2/flags/4x3/' + f + '.svg" alt="" loading="lazy">'
+             : '<span class="noflag" aria-hidden="true">🌍</span>';
+  };
+  var US_PARTS = { "United States": 1, "Alaska": 1, "Hawaii": 1 };
+  var isAbroad = function (q) { return q.co && !US_PARTS[q.co]; };
+
+  var STATES = "AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY".split(" ");
+  var STATE_NAMES = "Alabama,Alaska,Arizona,Arkansas,California,Colorado,Connecticut,Delaware,Florida,Georgia,Hawaii,Idaho,Illinois,Indiana,Iowa,Kansas,Kentucky,Louisiana,Maine,Maryland,Massachusetts,Michigan,Minnesota,Mississippi,Missouri,Montana,Nebraska,Nevada,New Hampshire,New Jersey,New Mexico,New York,North Carolina,North Dakota,Ohio,Oklahoma,Oregon,Pennsylvania,Rhode Island,South Carolina,South Dakota,Tennessee,Texas,Utah,Vermont,Virginia,Washington,West Virginia,Wisconsin,Wyoming".split(",");
   var stateName = function (s) { var i = STATES.indexOf(s); return i < 0 ? s : STATE_NAMES[i]; };
-  // POTA counts a station once per park, band and mode group (CW, phone, data) per UTC day.
-  var group = function (m) { return /^CW$/i.test(m) ? "CW" : /^(SSB|USB|LSB|AM|FM)$/i.test(m) ? "PH" : "DATA"; };
-  var credit = function (list) { var s = {}; list.forEach(function (q) { s[q.p + q.t.slice(0, 10) + q.c + q.b + group(q.m)] = 1; }); return Object.keys(s).length; };
-  var FIRST = {}; // "co:Chad" -> the first contact with it
-  var isNew = function (q) { return isDX(q) && FIRST["co:" + q.co] === q; };
-  var NEW = '<span class="new">FIRST</span>';
+  // A tile map of the US: [state, row, column].
+  var TILES = [["AK",0,0],["ME",0,11],["VT",1,10],["NH",1,11],["WA",2,1],["ID",2,2],["MT",2,3],["ND",2,4],["MN",2,5],["IL",2,6],["WI",2,7],["MI",2,8],["NY",2,9],["RI",2,10],["MA",2,11],
+    ["OR",3,1],["NV",3,2],["WY",3,3],["SD",3,4],["IA",3,5],["IN",3,6],["OH",3,7],["PA",3,8],["NJ",3,9],["CT",3,10],
+    ["CA",4,1],["UT",4,2],["CO",4,3],["NE",4,4],["MO",4,5],["KY",4,6],["WV",4,7],["VA",4,8],["MD",4,9],["DE",4,10],
+    ["AZ",5,2],["NM",5,3],["KS",5,4],["AR",5,5],["TN",5,6],["NC",5,7],["SC",5,8],["OK",6,4],["LA",6,5],["MS",6,6],["AL",6,7],["GA",6,8],
+    ["HI",7,0],["TX",7,4],["FL",7,9]];
 
   // Park names from POTA, cached on this device.
   var NAMES = {};
@@ -116,117 +192,94 @@
         .catch(function () {});
     })).then(function () { try { localStorage.setItem("k1kfxParkNames", JSON.stringify(NAMES)); } catch (e) {} });
   }
-  var pname = function (r) { return NAMES[r] ? esc(NAMES[r]) + " <small>" + esc(r) + "</small>" : esc(r); };
 
   fetch("/logs/qsos.json?ts=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
     var qs = (d.qsos || []).filter(function (q) { return q.c && q.t; }).sort(function (a, b) { return a.t < b.t ? -1 : 1; });
+    var FIRST = {}, stSeen = {};
     qs.forEach(function (q) {
       if (q.st && STATES.indexOf(q.st) < 0) q.st = undefined; // a typo like "0R" isn't a state
-      if (q.co && !FIRST["co:" + q.co]) FIRST["co:" + q.co] = q;
-      if (q.usa && q.st && !FIRST["st:" + q.st]) FIRST["st:" + q.st] = q;
+      if (isAbroad(q) && !FIRST[q.co]) FIRST[q.co] = q;
+      if (q.usa && q.st) stSeen[q.st] = 1;
     });
     $("updated").textContent = new Date(d.updated).toLocaleString("en-US", { timeZone: TZ, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " Central";
 
-    // Outings: the local days with park contacts, each split by park in time order.
-    var days = {};
-    qs.forEach(function (q) {
-      if (!q.p) return;
-      var k = dayKey(q.t);
-      (days[k] = days[k] || []).push(q);
-    });
-    var outings = Object.keys(days).sort().reverse().map(function (k) {
-      var list = days[k].sort(function (a, b) { return a.t < b.t ? -1 : 1; }), parks = [];
-      list.forEach(function (q) {
-        var last = parks[parks.length - 1];
-        if (!last || last.ref !== q.p) parks.push(last = { ref: q.p, qs: [] });
-        last.qs.push(q);
-      });
-      // The same park twice in a day (a break between) is still one park.
-      var merged = [];
-      parks.forEach(function (p) { var m = merged.find(function (x) { return x.ref === p.ref; }); if (m) m.qs = m.qs.concat(p.qs); else merged.push(p); });
-      return { day: k, parks: merged, qs: list };
-    });
-
-    var allRefs = {};
-    outings.forEach(function (o) { o.parks.forEach(function (p) { allRefs[p.ref] = 1; }); });
-    function draw() {
-      drawLatest(outings[0]);
-      drawPast(outings);
+    // The last day on the air (Central time), from a park or from home.
+    var last = dayKey(qs[qs.length - 1].t);
+    var day = qs.filter(function (q) { return dayKey(q.t) === last; });
+    var parks = [];
+    day.forEach(function (q) { if (q.p && parks.indexOf(q.p) < 0) parks.push(q.p); });
+    function drawHero() {
+      var people = {}, cos = {}, sts = {};
+      day.forEach(function (q) { people[q.c] = 1; if (isAbroad(q)) cos[q.co] = 1; if (q.usa && q.st) sts[q.st] = 1; });
+      var np = Object.keys(people).length, nc = Object.keys(cos).length, ns = Object.keys(sts).length;
+      var where = parks.length === 1 ? "at " + esc(NAMES[parks[0]] || "a park (" + parks[0] + ")")
+        : parks.length ? "at " + parks.length + " parks" : "from home in Lincoln";
+      var said = "Talked with <b>" + np + "</b> " + (np === 1 ? "person" : "people") +
+        (ns ? " in <b>" + ns + "</b> " + (ns === 1 ? "state" : "states") : "") +
+        (nc ? (ns ? " and " : " in ") + "<b>" + nc + "</b> other " + (nc === 1 ? "country" : "countries") : "") + ".";
+      var newCo = Object.keys(cos).filter(function (c) { return day.indexOf(FIRST[c]) >= 0; });
+      var html = '<div class="k">Last time on the air</div><div class="ago">' + ago(last) + '</div>' +
+        '<div class="where">' + dayName(last) + ', ' + where + '</div><div class="said">' + said + '</div>';
+      if (nc) html += '<div class="flags">' + Object.keys(cos).map(function (c) { return '<span>' + flag(c) + esc(c) + '</span>'; }).join("") + '</div>';
+      if (newCo.length) html += '<div class="wow">🎉 First time ever: ' + esc(newCo.join(", ")) + '!</div>';
+      $("hero").innerHTML = html;
     }
-    draw();
-    parkNames(Object.keys(allRefs)).then(function () { draw(); drawTop(qs); });
-    drawTop(qs);
-    drawStats(qs, outings);
-  }).catch(function () { $("latest").innerHTML = '<div class="sub">Couldn\'t load the log. Try again in a minute.</div>'; });
+    drawHero();
+    if (parks.length === 1) parkNames(parks).then(drawHero);
 
-  function bestPerCountry(list) {
-    var best = {};
-    list.forEach(function (q) { if (isDX(q) && q.km && (!best[q.co] || q.km > best[q.co].km)) best[q.co] = q; });
-    return Object.keys(best).map(function (k) { return best[k]; }).sort(function (a, b) { return b.km - a.km; });
-  }
-
-  function drawLatest(o) {
-    if (!o) { $("latest").innerHTML = '<div class="sub">No park outings yet.</div>'; return; }
-    var countries = {}, states = {};
-    o.qs.forEach(function (q) { if (isDX(q)) countries[q.co] = 1; if (q.usa && q.st) states[q.st] = 1; });
-    var nc = Object.keys(countries).length, ns = Object.keys(states).length;
-    var html = '<div class="when">' + dayName(o.day, true) + '</div>' +
-      '<div class="sub">' + o.parks.length + (o.parks.length === 1 ? " park · " : " parks · ") + credit(o.qs) + " contacts · " +
-      ns + (ns === 1 ? " state" : " states") + " · " + nc + (nc === 1 ? " other country" : " other countries") + '</div>';
-    var newCo = Object.keys(countries).filter(function (c) { return o.qs.indexOf(FIRST["co:" + c]) >= 0; });
-    var newSt = Object.keys(states).filter(function (s) { return o.qs.indexOf(FIRST["st:" + s]) >= 0; });
-    if (newCo.length || newSt.length) html += '<div class="firsts">' + NEW + ' First time ever: ' + esc(newCo.concat(newSt.map(stateName)).join(", ")) + '</div>';
-    o.parks.forEach(function (p) {
-      var dx = bestPerCountry(p.qs), p2p = p.qs.filter(function (q) { return q.pp; }).length;
-      html += '<div class="park"><h3>' + pname(p.ref) + '</h3>' +
-        '<div class="sub">' + credit(p.qs) + ' contacts' + (p2p ? ' · ' + p2p + ' park-to-park' : '') + '</div>';
-      html += dx.length ? '<ul class="dx">' + dx.map(function (q) {
-        return '<li><span class="co">' + esc(q.co) + (isNew(q) ? ' ' + NEW : '') + ' <small>' + esc(q.c) + ' · ' + esc(q.b) + ' ' + esc(q.m) + '</small>' +
-          (q.pp ? '<span class="p2p">' + esc(q.pp) + '</span>' : '') + '</span><span class="mi">' + mi(q.km) + '</span></li>';
-      }).join("") + '</ul>' : '<div class="none">All contacts in the US this time.</div>';
-      html += '</div>';
-    });
-    $("latest").innerHTML = html;
-  }
-
-  function drawTop(qs) {
-    var top = bestPerCountry(qs).slice(0, 10);
-    $("top").innerHTML = top.map(function (q) {
-      return '<li><span class="co">' + esc(q.co) + '</span><span class="mi">' + mi(q.km) + '</span>' +
-        '<span class="det">' + esc(q.c) + ' · ' + esc(q.b) + ' ' + esc(q.m) + ' · ' + dayName(dayKey(q.t)) + ' · ' +
-        (q.p ? 'from ' + (NAMES[q.p] ? esc(NAMES[q.p]) : 'park ' + esc(q.p)) : 'from home') + '</span></li>';
-    }).join("") || '<li>No contacts outside the US yet.</li>';
-  }
-
-  function drawStats(qs, outings) {
-    var co = {}, st = {}, pk = {}, far = 0;
-    qs.forEach(function (q) {
-      if (q.co) co[q.co] = 1;
-      if (q.usa && q.st) st[q.st] = 1;
-      if (q.p) pk[q.p] = 1;
-      if (q.km > far) far = q.km;
-    });
-    var tiles = [
-      [qs.length.toLocaleString(), "contacts"],
-      [Object.keys(co).length, "countries"],
-      [Object.keys(st).length, "US states"],
-      [Object.keys(pk).length, "parks activated"],
-      [outings.length, "park outings"],
-      [mi(far).replace(" mi", ""), "miles, farthest"]
+    // Big numbers.
+    var people = {}, pk = {}, top = null;
+    qs.forEach(function (q) { people[q.c] = 1; if (q.p) pk[q.p] = 1; if (q.km && (!top || q.km > top.km)) top = q; });
+    var nCo = Object.keys(FIRST).length, nSt = Object.keys(stSeen).length;
+    var nums = [
+      ["🌍", nCo, nCo === 1 ? "other country" : "other countries"],
+      ["🗺️", nSt, "of 50 states"],
+      ["🌲", Object.keys(pk).length, "parks visited"],
+      ["👋", Object.keys(people).length.toLocaleString(), "different people"]
     ];
-    $("stats").innerHTML = tiles.map(function (t) { return '<div class="stat"><b>' + t[0] + '</b><span>' + t[1] + '</span></div>'; }).join("");
-  }
+    $("nums").innerHTML = nums.map(function (n) { return '<div class="num"><div class="e" aria-hidden="true">' + n[0] + '</div><b>' + n[1] + '</b><span>' + n[2] + '</span></div>'; }).join("");
+    if (top) {
+      var m = miles(top.km), pct = Math.round(m / HALF_WORLD * 100), secs = m / LIGHT_MI_S;
+      $("fact").innerHTML = "The farthest was <b>" + esc(top.co) + "</b>, " + m.toLocaleString() + " miles away. That's " + pct +
+        "% of the way to the other side of the Earth, and the radio waves got there in <b>" + (secs < 0.1 ? secs.toFixed(2) : secs.toFixed(1)) +
+        " seconds</b>: faster than a blink.";
+      $("fact").hidden = false;
+    }
 
-  function drawPast(outings) {
-    $("past").innerHTML = outings.map(function (o) {
-      var dx = {}, far = null;
-      o.qs.forEach(function (q) { if (isDX(q)) dx[q.co] = 1; if (q.km && (!far || q.km > far.km)) far = q; });
-      var nd = Object.keys(dx).length;
-      return '<li><div class="d">' + dayName(o.day) + '</div><div>' + o.parks.map(function (p) { return pname(p.ref); }).join(" · ") + '</div>' +
-        '<div class="det">' + credit(o.qs) + ' contacts' + (nd ? ' · ' + nd + (nd === 1 ? ' country' : ' countries') + ' outside the US' : '') +
-        (far ? ' · farthest ' + esc(far.usa && far.st ? stateName(far.st) : far.co) + ', ' + mi(far.km) : '') + '</div></li>';
+    // Farthest, one per place. Alaska and Hawaii are fun, so they're in this list.
+    var best = {};
+    qs.forEach(function (q) { if (q.co && q.co !== "United States" && q.km && (!best[q.co] || q.km > best[q.co].km)) best[q.co] = q; });
+    var far = Object.keys(best).map(function (k) { return best[k]; }).sort(function (a, b) { return b.km - a.km; }).slice(0, 10);
+    $("far").innerHTML = far.map(function (q, i) {
+      var m = miles(q.km);
+      return '<li><span class="n">' + (i + 1) + '</span>' + flag(q.co) +
+        '<span><div class="co">' + esc(q.co) + '</div><div class="when">' + ago(dayKey(q.t)) + ' · ' + (q.p ? 'from a park' : 'from home') + '</div></span>' +
+        '<span class="mi">' + m.toLocaleString() + '<small>miles</small></span>' +
+        '<span class="bar"><i style="width:' + Math.min(100, m / HALF_WORLD * 100).toFixed(1) + '%"></i></span></li>';
+    }).join("") || "<li>Nothing outside the US yet.</li>";
+
+    // Flag wall, newest first.
+    var since = Date.now() - 30 * 864e5;
+    var wall = Object.keys(FIRST).map(function (c) { return FIRST[c]; }).sort(function (a, b) { return a.t < b.t ? 1 : -1; });
+    var fresh = wall.filter(function (q) { return Date.parse(q.t) >= since; }).length;
+    $("wallsub").textContent = wall.length + " countries so far" + (fresh ? ", " + fresh + " of them new this month" : "") + ". Newest first.";
+    $("wall").innerHTML = wall.map(function (q) {
+      return '<div class="fl" title="First reached ' + esc(dayName(dayKey(q.t))) + '">' +
+        (Date.parse(q.t) >= since ? '<span class="new">NEW</span>' : '') + flag(q.co) + '<div>' + esc(q.co) + '</div></div>';
     }).join("");
-  }
+
+    // States.
+    var missing = STATES.filter(function (s) { return !stSeen[s]; });
+    $("ussub").textContent = nSt + " of 50 so far. The outlined one is home.";
+    $("us").innerHTML = TILES.map(function (t) {
+      return '<div class="' + (stSeen[t[0]] ? "yes" : "") + (t[0] === "NE" ? " home" : "") + '" style="grid-row:' + (t[1] + 1) + ';grid-column:' + (t[2] + 1) +
+        '" title="' + esc(stateName(t[0])) + '">' + t[0] + '</div>';
+    }).join("");
+    $("need").innerHTML = missing.length
+      ? "Still need: <b>" + missing.map(stateName).join(", ") + "</b>." +
+        (missing.indexOf("NE") >= 0 ? " Yes, even Nebraska: radio waves skip right over the people closest to you." : "")
+      : "<b>All 50 states!</b> 🎉";
+  }).catch(function () { $("hero").innerHTML = '<div class="k">Couldn\'t load the log. Try again in a minute.</div>'; });
 })();
 </script>
 </body>
