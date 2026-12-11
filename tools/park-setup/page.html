@@ -87,8 +87,9 @@ function status(p) {
 $("q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(find, 200); });
 $("q").addEventListener("keydown", async e => {
   if (e.key !== "Enter") return;
-  clearTimeout(timer); await find(); // results may not be in yet
-  const f = $("results").querySelector(".row"); if (f) f.click();
+  clearTimeout(timer); await find(); $("q").blur(); // search and close the keyboard; pick only an exact park number
+  const q = $("q").value.trim().toUpperCase(), f = $("results").querySelector(".row");
+  if (f && /^[A-Z0-9]{1,4}-\d{4,5}$/.test(q) && f.dataset.ref === q) f.click();
 });
 
 async function find() {
