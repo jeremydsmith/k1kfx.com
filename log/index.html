@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>K1KFX Log · radio contacts from parks and home</title>
+<meta name="description" content="What K1KFX has been up to on the radio: the latest park outing, the farthest contacts, and every outing so far.">
+<meta property="og:title" content="K1KFX on the air">
+<meta property="og:description" content="Simple radios, parks in Nebraska, contacts around the world.">
+<link rel="stylesheet" href="/kit/k1kfx.css">
+<link rel="icon" href="/globe/icon-32.png">
+<style>
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 var(--font-body); }
+  main { max-width: 760px; margin: 0 auto; padding: max(20px, env(safe-area-inset-top)) 18px 60px; }
+  header { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+  h1 { font: 400 clamp(30px, 8vw, 46px)/1 var(--font-display); letter-spacing: -.02em; margin: 0; }
+  h1 em { font: italic 400 1.1em/1 var(--font-serif); color: var(--accent-text); letter-spacing: 0; }
+  .lede { color: var(--muted); margin: 10px 0 0; max-width: 34em; }
+  .globe { flex: none; display: inline-flex; align-items: center; gap: 8px; background: var(--accent); color: var(--accent-ink);
+    font-weight: 600; text-decoration: none; border-radius: 99px; padding: 10px 16px; white-space: nowrap; }
+  .globe:hover { filter: brightness(1.08); }
+  h2 { font: 400 13px/1 var(--font-mono); text-transform: uppercase; letter-spacing: .12em; color: var(--muted); margin: 40px 0 12px; }
+  .card { background: var(--card); border-radius: var(--radius); padding: 18px 18px 16px; }
+  .when { font: italic 400 26px/1.1 var(--font-serif); }
+  .sub { color: var(--muted); font-size: 15px; margin-top: 4px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+  .stat { background: var(--card); border-radius: var(--radius); padding: 14px 16px; }
+  .stat b { display: block; font: 400 30px/1 var(--font-display); }
+  .stat span { color: var(--muted); font-size: 14px; }
+  .park { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .park:first-of-type { border-top: 0; padding-top: 0; }
+  .park h3 { margin: 0; font-size: 17px; }
+  .park h3 small { color: var(--muted); font-weight: 400; font-size: 14px; margin-left: 6px; }
+  .dx { list-style: none; margin: 10px 0 0; padding: 0; }
+  .dx li { display: flex; gap: 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+  .dx li:last-child { border-bottom: 0; }
+  .dx .co { font-weight: 600; flex: 1; min-width: 0; }
+  .dx .co small, .top small { color: var(--muted); font-weight: 400; }
+  .mi { font: 500 14px/1 var(--font-mono); white-space: nowrap; }
+  .none { color: var(--muted); font-size: 15px; margin-top: 8px; }
+  .top { counter-reset: n; list-style: none; padding: 0; margin: 0; }
+  .top li { counter-increment: n; display: grid; grid-template-columns: 34px 1fr auto; gap: 4px 10px; align-items: baseline;
+    padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .top li::before { content: counter(n); font: 400 20px/1 var(--font-display); color: var(--accent-text); }
+  .top .co { font-weight: 600; }
+  .top .det { grid-column: 2 / 4; color: var(--muted); font-size: 14px; }
+  .past { list-style: none; padding: 0; margin: 0; }
+  .past li { padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .past .d { font-weight: 600; }
+  .past .det { color: var(--muted); font-size: 14px; }
+  footer { margin-top: 48px; color: var(--muted); font-size: 13px; }
+  footer a { color: inherit; }
+  .p2p { font: 500 12px/1 var(--font-mono); background: var(--accent); color: var(--accent-ink); border-radius: 99px; padding: 2px 7px; margin-left: 4px; }
+  @media (max-width: 520px) { header { flex-direction: column; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>K1KFX <em>on the air</em></h1>
+      <p class="lede">I take a small radio and a wire antenna to parks around Nebraska and talk to people around the world. Here's what's come in lately.</p>
+    </div>
+    <a class="globe" href="/globe/">🌎 See it on the globe</a>
+  </header>
+
+  <h2>Latest outing</h2>
+  <div id="latest" class="card"><div class="sub">Loading…</div></div>
+
+  <h2>Farthest contacts · one per country</h2>
+  <ol class="top" id="top"></ol>
+
+  <h2>All time</h2>
+  <div class="stats" id="stats"></div>
+
+  <h2>Every outing</h2>
+  <ul class="past" id="past"></ul>
+
+  <footer>Updated <span id="updated">—</span>. Contacts are made with 50 to 80 watts and a simple antenna.
+    Parks on the Air: <a href="https://pota.app/">pota.app</a>.</footer>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var TZ = "America/Chicago", KM_MI = 0.621371;
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  var mi = function (km) { return Math.round(km * KM_MI).toLocaleString() + " mi"; };
+  var dayKey = function (t) { return new Date(t).toLocaleDateString("en-CA", { timeZone: TZ }); }; // YYYY-MM-DD, local
+  var dayName = function (k, long) {
+    return new Date(k + "T12:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", weekday: long ? "long" : undefined, month: long ? "long" : "short", day: "numeric", year: "numeric" });
+  };
+  // Countries, as the log names them. Alaska and Hawaii are separate radio "countries" (DXCC entities).
+  var isDX = function (q) { return q.co && q.co !== "United States"; };
+
+  // Park names from POTA, cached on this device.
+  var NAMES = {};
+  try { NAMES = JSON.parse(localStorage.getItem("k1kfxParkNames") || "{}"); } catch (e) {}
+  function parkNames(refs) {
+    var need = refs.filter(function (r) { return !NAMES[r]; });
+    return Promise.all(need.map(function (r) {
+      return fetch("https://api.pota.app/park/" + encodeURIComponent(r)).then(function (x) { return x.ok ? x.json() : null; })
+        .then(function (j) { if (j && j.name) NAMES[r] = j.name + (j.parktypeDesc && j.name.indexOf(j.parktypeDesc) < 0 ? " " + j.parktypeDesc : ""); })
+        .catch(function () {});
+    })).then(function () { try { localStorage.setItem("k1kfxParkNames", JSON.stringify(NAMES)); } catch (e) {} });
+  }
+  var pname = function (r) { return NAMES[r] ? esc(NAMES[r]) + " <small>" + esc(r) + "</small>" : esc(r); };
+
+  fetch("/logs/qsos.json?ts=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
+    var qs = (d.qsos || []).filter(function (q) { return q.c && q.t; });
+    $("updated").textContent = new Date(d.updated).toLocaleString("en-US", { timeZone: TZ, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " Central";
+
+    // Outings: the local days with park contacts, each split by park in time order.
+    var days = {};
+    qs.forEach(function (q) {
+      if (!q.p) return;
+      var k = dayKey(q.t);
+      (days[k] = days[k] || []).push(q);
+    });
+    var outings = Object.keys(days).sort().reverse().map(function (k) {
+      var list = days[k].sort(function (a, b) { return a.t < b.t ? -1 : 1; }), parks = [];
+      list.forEach(function (q) {
+        var last = parks[parks.length - 1];
+        if (!last || last.ref !== q.p) parks.push(last = { ref: q.p, qs: [] });
+        last.qs.push(q);
+      });
+      // The same park twice in a day (a break between) is still one park.
+      var merged = [];
+      parks.forEach(function (p) { var m = merged.find(function (x) { return x.ref === p.ref; }); if (m) m.qs = m.qs.concat(p.qs); else merged.push(p); });
+      return { day: k, parks: merged, qs: list };
+    });
+
+    var allRefs = {};
+    outings.forEach(function (o) { o.parks.forEach(function (p) { allRefs[p.ref] = 1; }); });
+    function draw() {
+      drawLatest(outings[0]);
+      drawPast(outings);
+    }
+    draw();
+    parkNames(Object.keys(allRefs)).then(function () { draw(); drawTop(qs); });
+    drawTop(qs);
+    drawStats(qs, outings);
+  }).catch(function () { $("latest").innerHTML = '<div class="sub">Couldn\'t load the log. Try again in a minute.</div>'; });
+
+  function bestPerCountry(list) {
+    var best = {};
+    list.forEach(function (q) { if (isDX(q) && q.km && (!best[q.co] || q.km > best[q.co].km)) best[q.co] = q; });
+    return Object.keys(best).map(function (k) { return best[k]; }).sort(function (a, b) { return b.km - a.km; });
+  }
+
+  function drawLatest(o) {
+    if (!o) { $("latest").innerHTML = '<div class="sub">No park outings yet.</div>'; return; }
+    var countries = {}, states = {};
+    o.qs.forEach(function (q) { if (isDX(q)) countries[q.co] = 1; if (q.usa && q.st) states[q.st] = 1; });
+    var nc = Object.keys(countries).length, ns = Object.keys(states).length;
+    var html = '<div class="when">' + dayName(o.day, true) + '</div>' +
+      '<div class="sub">' + o.parks.length + (o.parks.length === 1 ? " park · " : " parks · ") + o.qs.length + " contacts · " +
+      ns + (ns === 1 ? " state" : " states") + " · " + nc + (nc === 1 ? " other country" : " other countries") + '</div>';
+    o.parks.forEach(function (p) {
+      var dx = bestPerCountry(p.qs), p2p = p.qs.filter(function (q) { return q.pp; }).length;
+      html += '<div class="park"><h3>' + pname(p.ref) + '</h3>' +
+        '<div class="sub">' + p.qs.length + ' contacts' + (p2p ? ' · ' + p2p + ' park-to-park' : '') + '</div>';
+      html += dx.length ? '<ul class="dx">' + dx.map(function (q) {
+        return '<li><span class="co">' + esc(q.co) + ' <small>' + esc(q.c) + ' · ' + esc(q.b) + ' ' + esc(q.m) + '</small>' +
+          (q.pp ? '<span class="p2p">' + esc(q.pp) + '</span>' : '') + '</span><span class="mi">' + mi(q.km) + '</span></li>';
+      }).join("") + '</ul>' : '<div class="none">All contacts in the US this time.</div>';
+      html += '</div>';
+    });
+    $("latest").innerHTML = html;
+  }
+
+  function drawTop(qs) {
+    var top = bestPerCountry(qs).slice(0, 10);
+    $("top").innerHTML = top.map(function (q) {
+      return '<li><span class="co">' + esc(q.co) + '</span><span class="mi">' + mi(q.km) + '</span>' +
+        '<span class="det">' + esc(q.c) + ' · ' + esc(q.b) + ' ' + esc(q.m) + ' · ' + dayName(dayKey(q.t)) + ' · ' +
+        (q.p ? 'from ' + (NAMES[q.p] ? esc(NAMES[q.p]) : 'park ' + esc(q.p)) : 'from home') + '</span></li>';
+    }).join("") || '<li>No contacts outside the US yet.</li>';
+  }
+
+  function drawStats(qs, outings) {
+    var co = {}, st = {}, pk = {}, far = 0;
+    qs.forEach(function (q) {
+      if (q.co) co[q.co] = 1;
+      if (q.usa && q.st) st[q.st] = 1;
+      if (q.p) pk[q.p] = 1;
+      if (q.km > far) far = q.km;
+    });
+    var tiles = [
+      [qs.length.toLocaleString(), "contacts"],
+      [Object.keys(co).length, "countries"],
+      [Object.keys(st).length, "US states"],
+      [Object.keys(pk).length, "parks activated"],
+      [outings.length, "park outings"],
+      [mi(far).replace(" mi", ""), "miles, farthest"]
+    ];
+    $("stats").innerHTML = tiles.map(function (t) { return '<div class="stat"><b>' + t[0] + '</b><span>' + t[1] + '</span></div>'; }).join("");
+  }
+
+  function drawPast(outings) {
+    $("past").innerHTML = outings.map(function (o) {
+      var dx = {}, far = null;
+      o.qs.forEach(function (q) { if (isDX(q)) dx[q.co] = 1; if (q.km && (!far || q.km > far.km)) far = q; });
+      var nd = Object.keys(dx).length;
+      return '<li><div class="d">' + dayName(o.day) + '</div><div>' + o.parks.map(function (p) { return pname(p.ref); }).join(" · ") + '</div>' +
+        '<div class="det">' + o.qs.length + ' contacts' + (nd ? ' · ' + nd + (nd === 1 ? ' country' : ' countries') + ' outside the US' : '') +
+        (far ? ' · farthest ' + esc(far.usa && far.st ? far.st : far.co) + ', ' + mi(far.km) : '') + '</div></li>';
+    }).join("");
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-/* K1KFX Globe: shared geography helpers (used by /globe/ and /logs/).
+/* K1KFX Globe: shared geography helpers (used by /globe/ and tools/wavelog-sync).
    Grid squares, distances, callsign → country, state and country centres.
    Locations here are rough "middle of the place" points used only when a
    contact has no grid square of its own. */

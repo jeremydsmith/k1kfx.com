@@ -98,7 +98,7 @@ async function writeCurrent(text, sha, message) {
   if (!r.ok) throw new Error("GitHub write " + r.status + " " + (await r.text()).slice(0, 200));
 }
 
-// ── lookups, same rules as the /logs/ page ──
+// ── lookups (callook, POTA park grid) ──
 const US = { 291: 1, 6: 1, 110: 1, 202: 1, 9: 1, 103: 1, 123: 1, 166: 1, 182: 1, 285: 1, 297: 1, 515: 1 };
 async function callook(call) {
   const e = G.prefixLookup(call);

@@ -135,6 +135,9 @@
     var fb = bandFromFreq(freq);
     if (fb && !HF[fb]) band = fb;
     var park = String(rec.my_pota_ref || (/pota/i.test(rec.my_sig || "") ? rec.my_sig_info : "") || "").toUpperCase().split(",")[0].trim();
+    // The other station's park(s), for park-to-park contacts.
+    var theirs = String(rec.pota_ref || (/pota/i.test(rec.sig || "") ? rec.sig_info : "") || "").toUpperCase().split(/[\s,]+/)
+      .map(function (r) { return r.replace(/@.*$/, ""); }).filter(function (r) { return REF.test(r); });
     var q = {
       c: call,
       t: t,
@@ -145,6 +148,7 @@
       st: shaped("state", rec.state) || undefined,
       d: rec.dxcc && /^\d{1,3}$/.test(String(rec.dxcc).trim()) ? +rec.dxcc : undefined,
       p: REF.test(park) ? park : undefined,
+      pp: theirs.length ? theirs.slice(0, 6).join(",") : undefined,
       mg: G.grid4(rec.my_gridsquare) || undefined,
       op: shaped("station_callsign", rec.station_callsign) || shaped("operator", rec.operator) || undefined,
       rs: shaped("rst_sent", rec.rst_sent) || undefined,
@@ -509,7 +513,7 @@
   }
 
   // ── public output: only what the globe needs (no names, comments or exact homes) ──
-  var PUBLIC = ["c", "t", "b", "m", "g", "st", "d", "co", "usa", "p", "mg", "la", "lo", "ml", "km", "q", "rs", "rr", "src", "fp"];
+  var PUBLIC = ["c", "t", "b", "m", "g", "st", "d", "co", "usa", "p", "pp", "mg", "la", "lo", "ml", "km", "q", "rs", "rr", "src", "fp"];
   function publicRecord(q) {
     var o = {};
     PUBLIC.forEach(function (k) { if (q[k] != null && q[k] !== "") o[k] = q[k]; });
