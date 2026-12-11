@@ -20,6 +20,7 @@
     background: var(--card); border-radius: var(--radius); text-align: center; -webkit-tap-highlight-color: transparent; }
   a.tile:hover { background: var(--card-hover); }
   a.tile:active { transform: scale(.97); }
+  .tile img.logo { background: #fff; padding: 8px; box-sizing: border-box; box-shadow: inset 0 0 0 1px var(--line); }
   .tile img, .tile svg { width: 72px; height: 72px; border-radius: 18px; display: block; }
   .tile b { font-weight: 600; font-size: 15px; line-height: 1.2; }
   .tile small { color: var(--muted); font-size: 12px; margin-top: -6px; }
@@ -37,10 +38,7 @@
       <b>Park setup</b><span class="home">Home / VPN</span>
     </a>
     <a class="tile" href="http://10.1.1.22:8086/">
-      <svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#1c1c1f"/>
-        <path d="M50 44 L36 80 M50 44 L64 80 M41 67 H59" stroke="#fff" stroke-width="6" stroke-linecap="round" fill="none"/>
-        <circle cx="50" cy="40" r="6" fill="#ff4a1c"/>
-        <path d="M34 28 a22 22 0 0 0 0 24 M66 28 a22 22 0 0 1 0 24 M25 20 a34 34 0 0 0 0 40 M75 20 a34 34 0 0 1 0 40" stroke="#ff4a1c" stroke-width="5" stroke-linecap="round" fill="none"/></svg>
+      <img class="logo" src="/tools/img/wavelog.png" alt=""><!-- Wavelog's own logo (MIT, github.com/wavelog/wavelog) -->
       <b>Wavelog</b><span class="home">Home / VPN</span>
     </a>
     <a class="tile" href="https://k1kfx.com/qrz/">
@@ -50,6 +48,10 @@
     <a class="tile" href="https://k1kfx.com/globe/">
       <img src="/globe/icon-192.png" alt="">
       <b>Globe</b><small>live contacts</small>
+    </a>
+    <a class="tile" href="https://pota.k1kfx.com/map/">
+      <img src="https://pota.k1kfx.com/map/icon-192.png" alt="">
+      <b>States Worked Map</b>
     </a>
   </div>
 
@@ -65,10 +67,6 @@
       <svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#1c1c1f"/>
         <text x="50" y="62" text-anchor="middle" font-family="ui-monospace, monospace" font-size="34" font-weight="700" fill="#fff">{ }</text></svg>
       <b>Log summary</b><small>for the AI assistant</small>
-    </a>
-    <a class="tile" href="https://pota.k1kfx.com/map/">
-      <img src="https://pota.k1kfx.com/map/icon-192.png" alt="">
-      <b>States Worked Map</b>
     </a>
   </div>
 
