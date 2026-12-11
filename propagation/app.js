@@ -176,7 +176,7 @@
     .ringsData([])
     .ringLat("lat").ringLng("lng")
     .ringAltitude(function (d) { return d.h ? alt(d.h) : 0.0015; })
-    .ringColor(function (d) { var c = d.c || C.end, a = d.a || 0.9; return function (t) { return rgba(c, Math.max(0, 1 - t) * a); }; })
+    .ringColor(function (d) { var c = d.c || C.end, a = d.a || 0.9; return function (t) { return rgba(c, Math.pow(Math.max(0, 1 - t), 0.6) * a); }; })
     .ringMaxRadius(function (d) { return d.r || 3.2; })
     .ringPropagationSpeed(function (d) { return d.s || 2.2; })
     .ringRepeatPeriod(function (d) { return d.p || 1400; });
@@ -310,12 +310,12 @@
       '<div class="tile"><div class="v">' + touches + '</div><div class="k">' + (touches === 1 ? "time" : "times") + " it bounced off the ground" + (skims ? ", and " + plural(skims, "near miss", "near misses") : "") + "</div></div>" +
       "</div></div>" +
       '<div class="sec"><div class="lbl">The sky layers it met</div><ul class="layers">' + key + "</ul>" +
-      '<div class="hint">' + (reduceMotion ? "Each coloured patch is where a layer bent the signal back." : "Watch the white pulse: each time it hits a layer, the layer ripples.") + "</div></div>" +
+      '<div class="hint">' + (reduceMotion ? "Each coloured patch is where a layer bent the signal back." : "Watch the white pulse: each time it hits a layer, a beacon flashes.") + "</div></div>" +
       '<div class="sec"><div class="lbl">The trip</div><ol class="story">' + story.map(function (s) {
         return '<li class="' + s.cls + '" style="--c:' + (s.c || "#fff") + '">' + s.t + (s.s ? "<small>" + s.s + "</small>" : "") + "</li>";
       }).join("") + "</ol></div>" +
       '<div class="sec"><div class="lbl">What it lost on the way</div>' +
-      '<div class="fade-key"><i style="--c:' + color + '"></i>The line gets thinner and dimmer as the signal gets weaker.</div>' +
+      '<div class="fade-key"><i style="--c:' + color + '"></i>The line gets thinner as the signal gets weaker.</div>' +
       '<div class="db-note">Radio people count loss in <b>dB</b>. Every 10 dB means ten times weaker.</div><div class="loss">' +
       (L.d_layer < 0.5
         ? "<div><b>0 dB</b><span>The D layer " + (allDark ? "was gone" : "barely touched it") + "<small>" + (allDark ? "it was dark the whole way, and the D layer only forms in daylight" : "it went up and down through the D layer where the sun was low") + "</small></span></div>"
@@ -426,9 +426,9 @@
   // with distance (measured from 200 km, so the first stretch doesn't swamp the rest), the D layer
   // takes its bite where the ray passes through it going up and coming down (on the sunlit
   // pass, when only one end of the hop is in daylight), and each bounce off the ground takes a
-  // step. The line gets thinner and darker as the signal weakens, reaching its faintest at the
-  // far station (or sooner on a path that loses more than FADE_DB).
-  var FADE_DB = 40;
+  // step. The line keeps its full band colour and only gets thinner as the signal weakens,
+  // reaching its thinnest at the far station (or sooner on a path that loses more than FADE_DB).
+  var FADE_DB = 40, STROKE_START = 7, STROKE_END = 2;
   function cumKm(pts) {
     var out = [0];
     for (var i = 1; i < pts.length; i++) out.push(out[i - 1] + hav(pts[i - 1], pts[i]));
@@ -464,7 +464,7 @@
     var scale = Math.max(FADE_DB, db[n - 1]);
     function look(x) {
       var t = Math.min(1, x / scale);
-      return { stroke: 6 - 5 * t, color: dim(color, 0.8 * t) };
+      return { stroke: STROKE_START - (STROKE_START - STROKE_END) * t, color: color };
     }
     var segs = [], piece = [pts[0]], pieceDb = db[0];
     for (var k = 1; k < n; k++) {
@@ -518,16 +518,25 @@
     if (!anim) return;
     var found = null;
     try {
-      world.scene().traverse(function (o) { if (!found && o.__dashAnimateStep > 0 && o.material && o.material.dashSize != null) found = o; });
+      // globe.gl ties each data item to its 3-D object; the first pulse piece starts at the
+      // path's start with no offset, so its dash phase is the whole pulse's phase.
+      var g = anim.first && anim.first.__threeObjPath;
+      var o = g && g.children && g.children[0];
+      if (o && o.material && o.material.dashSize != null) found = o;
     } catch (e) {}
     anim.line = found;
   }
   function fire(h) {
-    var now = performance.now();
-    var ring = { lat: h.lat, lng: h.lng, h: h.h, c: h.c, r: h.kind === "D" ? 2.2 : 4.5, s: h.kind === "D" ? 3 : 4.5, p: 1e9, a: 0.95, dies: now + 1300 };
-    anim.live = anim.live.filter(function (r) { return r.dies > now; }).concat([ring]);
-    world.ringsData(anim.base.concat(anim.live));
-    if (h.el) { h.el.classList.remove("hit"); void h.el.offsetWidth; h.el.classList.add("hit"); }
+    var big = h.kind !== "D", r = big ? 7 : 3.5, sp = big ? 6 : 4;
+    [0, 220, 440].forEach(function (delay, n) {
+      setTimeout(function () {
+        if (!anim) return;
+        var now = performance.now();
+        var ring = { lat: h.lat, lng: h.lng, h: h.h, c: n === 0 ? "#ffffff" : h.c, r: r * (1 - n * 0.15), s: sp, p: 1e9, a: 1, dies: now + r / sp * 1000 + 100 };
+        anim.live = anim.live.filter(function (x) { return x.dies > now; }).concat([ring]);
+        world.ringsData(anim.base.concat(anim.live));
+      }, delay);
+    });
   }
   function tick() {
     requestAnimationFrame(tick);
@@ -540,6 +549,27 @@
     });
   }
   requestAnimationFrame(tick);
+
+  var PULSE_PIECES = 14;
+  function pulsePieces(b, cum) {
+    var frac = along3d(b.path), n = b.path.length, out = [];
+    var total = cum[n - 1] || 1;
+    for (var k = 0; k < PULSE_PIECES; k++) {
+      var i0 = Math.round(k * (n - 1) / PULSE_PIECES), i1 = Math.round((k + 1) * (n - 1) / PULSE_PIECES);
+      if (i1 <= i0) continue;
+      var a = frac[i0], L = Math.max(1e-6, frac[i1] - a), cycle = 1 / L;
+      // width follows the line underneath (by distance), plus a margin so the pulse stands out
+      var t = (cum[i0] + cum[i1]) / 2 / total;
+      out.push({
+        pts: b.path.slice(i0, i1 + 1),
+        color: ["rgba(255,255,255,0.15)", "rgba(255,255,255,1)"],
+        stroke: (STROKE_START + 5) - (STROKE_START - STROKE_END + 2) * t,
+        dl: PULSE_LEN * cycle, dg: (1 - PULSE_LEN) * cycle, di: ((1 - a) * cycle) % cycle,
+        at: PULSE_MS * L, pulse: k
+      });
+    }
+    return out;
+  }
 
   function drawGlobe(j) {
     if (j.mystery) return drawMystery(j);
@@ -574,14 +604,13 @@
       var i = nearestIdx(cum, s.km), p = b.path[i];
       hits.push({ i: i, lat: p[0], lng: p[1], h: p[2], c: LAYERS.D.c, kind: "D" });
     });
-    world.pathsData(shields.concat(fadeSegments(b, color, cum), reduceMotion ? [] : [
-      // the pulse: a short bright dash that runs from K1KFX to the far station
-      { pts: b.path, color: ["rgba(255,255,255,0)", "rgba(255,255,255,0.9)"], stroke: 4, dl: PULSE_LEN, dg: 1 - PULSE_LEN, di: 0, at: PULSE_MS }
-    ]));
+    // the pulse: a bright dash that runs from K1KFX to the far station, wide at the start
+    var pulse = reduceMotion ? [] : pulsePieces(b, cum);
+    world.pathsData(shields.concat(fadeSegments(b, color, cum), pulse));
     world.htmlElementsData(marks.concat(sunMarks(j), stationMarks()));
     var base = endRings(c);
     world.ringsData(base);
-    anim = { pts: b.path, hits: hits, base: base, live: [], line: null, t0: performance.now(), last: null };
+    anim = { pts: b.path, hits: hits, base: base, live: [], line: null, first: pulse[0] || null, t0: performance.now(), last: null };
     placeHits();
     setTimeout(findPulseLine, 60);
   }

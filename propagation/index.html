@@ -79,7 +79,7 @@
   .mystery { padding: 12px 14px; border-radius: 12px; background: rgba(255, 122, 92, 0.12); border: 1px solid rgba(255, 122, 92, 0.4); font-size: 14.5px; line-height: 1.35; }
   .mystery b { display: block; font-family: var(--font-display); font-weight: normal; font-size: 22px; color: #ffb4a3; margin-bottom: 4px; }
   .fade-key { display: flex; align-items: center; gap: 10px; font-size: 13px; color: #c9d1e0; margin-bottom: 10px; }
-  .fade-key i { flex: none; width: 64px; height: 8px; border-radius: 4px; background: var(--c); background: linear-gradient(90deg, var(--c), rgba(4, 6, 12, 0.85)); clip-path: polygon(0 0, 100% 35%, 100% 65%, 0 100%); }
+  .fade-key i { flex: none; width: 64px; height: 8px; border-radius: 4px; background: var(--c); clip-path: polygon(0 0, 100% 38%, 100% 62%, 0 100%); }
   .db-note { font-size: 12.5px; color: var(--dim); margin-bottom: 8px; }
   .db-note b { color: #c9d1e0; font-weight: 600; }
   .layers { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
@@ -112,10 +112,6 @@
   .mk .t small { display: block; font-weight: 400; font-size: 11.5px; color: #dfe5f0; }
   .mk.bend .t { top: auto; bottom: 6px; color: #ffe27a; }
   .mk.bend .tick { width: 9px; height: 9px; background: var(--c, var(--ray)); transform: rotate(45deg); margin: 0 auto; box-shadow: 0 0 8px var(--c, var(--ray)); }
-  .mk.bend.hit .tick { animation: hit 0.9s ease-out; }
-  .mk.bend.hit .t { animation: hitT 0.9s ease-out; }
-  @keyframes hit { 0% { transform: rotate(45deg) scale(1); } 18% { transform: rotate(45deg) scale(2.4); box-shadow: 0 0 22px 6px var(--c, var(--ray)); background: #fff; } 100% { transform: rotate(45deg) scale(1); } }
-  @keyframes hitT { 0% { transform: translateX(-50%) scale(1); } 18% { transform: translateX(-50%) scale(1.12); } 100% { transform: translateX(-50%) scale(1); } }
   /* other modeled stations: tap one to see its path */
   .mk.station { pointer-events: auto; cursor: pointer; padding: 10px; border-radius: 50%; outline: none; }
   .mk.station .pin { width: 13px; height: 13px; border-radius: 50%; background: var(--c); border: 2px solid #fff; box-shadow: 0 0 0 4px rgba(255,255,255,0.12), 0 0 12px var(--c); }
@@ -124,7 +120,6 @@
   .mk.station:hover .pin, .mk.station:focus-visible .pin { transform: scale(1.35); box-shadow: 0 0 0 5px rgba(255,255,255,0.25), 0 0 16px var(--c); }
   .mk.station:hover .t, .mk.station:focus-visible .t { opacity: 1; }
   .mk.sunset.up .t { color: #ffd27a; }
-  @media (prefers-reduced-motion: reduce) { .mk.bend.hit .tick, .mk.bend.hit .t { animation: none; } }
   .mk.end .t { color: #ffb4a3; font-family: var(--font-mono); font-size: 13px; }
   .mk.sunset .t { top: 4px; color: #aab4ff; font-weight: 500; }
 
