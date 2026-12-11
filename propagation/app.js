@@ -148,7 +148,10 @@
   // ── layers: the path, its pulse, the markers ──
   var stretch = OPEN_STRETCH;
   function alt(hKm) { return hKm / RE * stretch; }
-  var PULSE_MS = 6000, PULSE_LEN = 0.035;
+  // The pulse moves at one steady speed and is one length on every path (a short path is
+  // crossed quickly, a long one slowly), instead of taking the same time for any distance.
+  var PULSE_KM_S = 2300, PULSE_KM = 500;
+  var PULSE_MS = 6000, PULSE_LEN = 0.035; // set for each path in drawGlobe
   world
     .pathsData([])
     .pathPoints("pts")
@@ -592,6 +595,8 @@
       }
     });
     // the pulse: a bright dash that runs from K1KFX to the far station, wide at the start
+    PULSE_MS = Math.max(1500, b.path_km / PULSE_KM_S * 1000);
+    PULSE_LEN = Math.min(0.12, PULSE_KM / b.path_km);
     var pulse = reduceMotion ? [] : pulsePieces(b, cum);
     world.pathsData(fadeSegments(b, color, cum).concat(pulse));
     world.htmlElementsData(marks.concat(sunMarks(j), stationMarks()));
