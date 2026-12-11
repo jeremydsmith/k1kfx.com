@@ -184,6 +184,31 @@
     .ringPropagationSpeed(function (d) { return d.s || 2.2; })
     .ringRepeatPeriod(function (d) { return d.p || 1400; });
 
+  world
+    .polygonsData([])
+    .polygonGeoJsonGeometry("geo")
+    .polygonAltitude(function (d) { return alt(d.h); })
+    .polygonCapColor("color")
+    .polygonSideColor(function () { return "rgba(0,0,0,0)"; })
+    .polygonStrokeColor(function () { return false; })
+    .polygonCapCurvatureResolution(2)
+    .polygonsTransitionDuration(0);
+  var DISK_DEG = 3.6; // outer radius of a layer disk, in degrees of arc (about 400 km)
+  function disk(lat, lng, rDeg) {
+    var ring = [];
+    for (var k = 0; k <= 48; k++) {
+      var p = travel({ lat: lat, lng: lng }, k * 7.5, rDeg); // compass order (clockwise seen from above): the globe fills the inside
+      ring.push([p.lng, p.lat]);
+    }
+    return { type: "Polygon", coordinates: [ring] };
+  }
+  function layerDisks(lat, lng, h, color) {
+    return [[1, 0.22], [0.66, 0.3], [0.33, 0.5]].map(function (r, n) {
+      // each smaller disk sits a hair higher so the layers never fight over the same pixels
+      return { geo: disk(lat, lng, DISK_DEG * r[0]), h: h + n * 0.6, color: rgba(color, r[1]) };
+    });
+  }
+
   function mk(cls, inner) {
     var d = document.createElement("div");
     d.className = "mk " + cls;
@@ -420,6 +445,7 @@
     var q = gcAt(c.from, c.to, c.ground_km * 0.62);
     marks.push({ lat: q.lat, lng: q.lng, h: 0, el: mk("sunset", '<div class="t" style="color:#fff">? no path found ?</div>') });
     world.htmlElementsData(marks.concat(sunMarks(j), stationMarks()));
+    world.polygonsData([]);
     world.ringsData(endRings(c));
   }
 
@@ -578,13 +604,14 @@
     var c = j.contact, b = j.best;
     var color = BAND_COLOR[c.band] || "#ffd23f";
     var cum = cumKm(b.path);
-    var hits = [];
+    var hits = [], disks = [];
     var marks = endMarks(c);
     b.events.forEach(function (e) {
       if (e.kind === "bent back") {
         var L = LAYERS[layerOf(e)];
-        var el = mk("bend", '<div class="t" style="color:' + L.c + '">' + L.name + "<small>bent it back · " + fmt(e.height_km) + " km up</small></div><div class=\"cloud\" style=\"--c:" + L.c + "\"></div>");
+        var el = mk("bend", '<div class="t" style="color:' + L.c + '">' + L.name + "<small>" + fmt(e.height_km) + " km up</small></div>");
         marks.push({ lat: e.lat, lng: e.lng, h: e.height_km, el: el });
+        disks = disks.concat(layerDisks(e.lat, e.lng, e.height_km, L.c));
         hits.push({ i: nearestIdx(cum, e.km), lat: e.lat, lng: e.lng, h: e.height_km, c: L.c, el: el, kind: "bend" });
       } else if (e.kind === "touched down") {
         var sea = e.over === "sea";
@@ -600,6 +627,7 @@
     var pulse = reduceMotion ? [] : pulsePieces(b, cum);
     world.pathsData(fadeSegments(b, color, cum).concat(pulse));
     world.htmlElementsData(marks.concat(sunMarks(j), stationMarks()));
+    world.polygonsData(disks);
     var base = endRings(c);
     world.ringsData(base);
     anim = { pts: b.path, hits: hits, base: base, live: [], line: null, first: pulse[0] || null, t0: performance.now(), last: null };
@@ -696,6 +724,7 @@
     world.pathPointAlt(function (p) { return alt(p[2]); });
     world.htmlAltitude(function (d) { return alt(d.h) + 0.004; });
     world.ringAltitude(function (d) { return d.h ? alt(d.h) : 0.0015; });
+    world.polygonAltitude(function (d) { return alt(d.h); });
     placeHits();
     if (anim) { anim.last = null; setTimeout(findPulseLine, 60); }
   }
