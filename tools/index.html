@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>K1KFX tools</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="stylesheet" href="/kit/k1kfx.css">
+<link rel="icon" href="/tools/park-setup/icon-32.png">
+<link rel="apple-touch-icon" href="/tools/park-setup/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Tools">
+<style>
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.4 var(--font-body); }
+  main { max-width: 980px; margin: 0 auto; padding: max(18px, env(safe-area-inset-top)) 16px 40px; }
+  h1 { font: 400 28px/1 var(--font-display); letter-spacing: -.02em; margin: 4px 0 18px; }
+  h1 em { font: italic 400 1.15em/1 var(--font-serif); color: var(--accent-text); letter-spacing: 0; }
+  h2 { font: 400 12px/1 var(--font-mono); text-transform: uppercase; letter-spacing: .12em; color: var(--muted); margin: 26px 0 10px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  a.tile { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 10px 14px; text-decoration: none; color: inherit;
+    background: var(--card); border-radius: var(--radius); text-align: center; -webkit-tap-highlight-color: transparent; }
+  a.tile:hover { background: var(--card-hover); }
+  a.tile:active { transform: scale(.97); }
+  .tile img, .tile svg { width: 72px; height: 72px; border-radius: 18px; display: block; }
+  .tile b { font-weight: 600; font-size: 15px; line-height: 1.2; }
+  .tile small { color: var(--muted); font-size: 12px; margin-top: -6px; }
+  .home { font: 500 10px/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--accent-text); }
+</style>
+</head>
+<body>
+<main>
+  <h1>K1KFX <em>tools</em></h1>
+
+  <h2>At the park</h2>
+  <div class="grid">
+    <a class="tile" href="http://10.1.1.22:8087/">
+      <img src="/tools/park-setup/icon-192.png" alt="">
+      <b>Park setup</b><span class="home">Home / VPN</span>
+    </a>
+    <a class="tile" href="http://10.1.1.22:8086/">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#1c1c1f"/>
+        <path d="M50 44 L36 80 M50 44 L64 80 M41 67 H59" stroke="#fff" stroke-width="6" stroke-linecap="round" fill="none"/>
+        <circle cx="50" cy="40" r="6" fill="#ff4a1c"/>
+        <path d="M34 28 a22 22 0 0 0 0 24 M66 28 a22 22 0 0 1 0 24 M25 20 a34 34 0 0 0 0 40 M75 20 a34 34 0 0 1 0 40" stroke="#ff4a1c" stroke-width="5" stroke-linecap="round" fill="none"/></svg>
+      <b>Wavelog</b><span class="home">Home / VPN</span>
+    </a>
+    <a class="tile" href="https://k1kfx.com/qrz/">
+      <img src="/qrz/icon-192.png" alt="">
+      <b>Callsign Lookup</b>
+    </a>
+    <a class="tile" href="https://k1kfx.com/globe/">
+      <img src="/globe/icon-192.png" alt="">
+      <b>Globe</b><small>live contacts</small>
+    </a>
+  </div>
+
+  <h2>After</h2>
+  <div class="grid">
+    <a class="tile" href="https://k1kfx.com/log/">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#ff4a1c"/>
+        <rect x="27" y="20" width="46" height="60" rx="6" fill="#fff"/>
+        <path d="M36 36 H64 M36 48 H64 M36 60 H54" stroke="#ff4a1c" stroke-width="5" stroke-linecap="round"/></svg>
+      <b>Log</b><small>for friends &amp; family</small>
+    </a>
+    <a class="tile" href="https://k1kfx.com/log/summary.json">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#1c1c1f"/>
+        <text x="50" y="62" text-anchor="middle" font-family="ui-monospace, monospace" font-size="34" font-weight="700" fill="#fff">{ }</text></svg>
+      <b>Log summary</b><small>for the AI assistant</small>
+    </a>
+    <a class="tile" href="https://pota.k1kfx.com/map/">
+      <img src="https://pota.k1kfx.com/map/icon-192.png" alt="">
+      <b>States Worked Map</b>
+    </a>
+  </div>
+
+  <h2>Planning</h2>
+  <div class="grid">
+    <a class="tile" href="https://pota.k1kfx.com/parks/">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#14853b"/>
+        <path d="M50 18 C34 18 24 30 24 44 C24 62 50 82 50 82 C50 82 76 62 76 44 C76 30 66 18 50 18 Z" fill="#fff"/>
+        <path d="M50 31 L54 40 L64 41 L56.5 47.5 L59 57 L50 52 L41 57 L43.5 47.5 L36 41 L46 40 Z" fill="#14853b"/></svg>
+      <b>Rare Parks Finder</b>
+    </a>
+    <a class="tile" href="https://sats.k1kfx.com/planner/">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#123a7a"/>
+        <g transform="rotate(-35 50 50)"><rect x="42" y="40" width="16" height="20" rx="2" fill="#fff"/>
+        <rect x="14" y="43" width="24" height="14" fill="#7fb2ff"/><rect x="62" y="43" width="24" height="14" fill="#7fb2ff"/>
+        <path d="M38 50 H42 M58 50 H62" stroke="#fff" stroke-width="3"/></g>
+        <path d="M66 74 a14 14 0 0 0 10 -10 M70 82 a24 24 0 0 0 14 -16" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none"/></svg>
+      <b>Satellite Planner</b>
+    </a>
+    <a class="tile" href="https://hunt.k1kfx.com/foxpursuit/">
+      <img src="https://hunt.k1kfx.com/foxpursuit/icon-192.png" alt="">
+      <b>Fox Pursuit</b>
+    </a>
+  </div>
+</main>
+</body>
+</html>
