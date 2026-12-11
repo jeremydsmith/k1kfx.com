@@ -158,7 +158,7 @@ async function create() {
   }
   const bad = done.filter(d => !d.ok).length;
   show("preview", "");
-  show("msg", done.map(d => esc(d.text)).join("<br>") + (bad ? "" : "<br>Linked to your logbook. Pick each park in qFT8."), bad ? "msg err" : "msg ok");
+  show("msg", done.map(d => esc(d.text)).join("<br>") + (bad ? "" : "<br>Linked to your logbook."), bad ? "msg err" : "msg ok");
   picked = picked.filter(ref => done.some(d => !d.ok && d.text.includes(ref))); // keep only failures, to retry
   drawChips(); loadRecent();
   if (picked.length) preview();
