@@ -1,0 +1,1632 @@
+{
+ "about": "Amateur radio log of K1KFX (Jeremy, Lincoln, Nebraska): Parks on the Air outings and contacts from home, HF only. Distances are miles from where K1KFX was. Dates are US Central time; times are UTC. An outing is a day with park contacts. Every contact: https://k1kfx.com/logs/qsos.json (keys: c call, t UTC time, b band, m mode, co country, st US state, p K1KFX's park, pp the other station's park, km distance in km). Pages: https://k1kfx.com/log/ and https://k1kfx.com/globe/",
+ "updated": "2026-12-11T15:20:02.605Z",
+ "totals": {
+  "contacts": 509,
+  "countries": 36,
+  "us_states": 49,
+  "parks_activated": 8,
+  "park_outings": 7,
+  "park_to_park_contacts": 20,
+  "farthest": {
+   "call": "5R8IC",
+   "time_utc": "2026-12-04T15:44:58Z",
+   "band": "10m",
+   "mode": "FT8",
+   "country": "Madagascar",
+   "miles": 9817,
+   "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+  }
+ },
+ "latest_outing": {
+  "date": "2026-12-10",
+  "weekday": "Thursday",
+  "contacts": 88,
+  "countries_outside_us": [
+   "Canada",
+   "Canary Islands",
+   "France",
+   "Dominican Republic",
+   "Chad",
+   "Japan",
+   "Sweden",
+   "Ecuador",
+   "Costa Rica"
+  ],
+  "us_states": 28,
+  "parks": [
+   {
+    "park": "US-4017",
+    "name": "Lincoln Saline Wetland State Park",
+    "contacts": 30,
+    "first_utc": "2026-12-10T18:51:43Z",
+    "last_utc": "2026-12-10T19:13:15Z",
+    "bands": [
+     "20m"
+    ],
+    "modes": [
+     "FT4"
+    ],
+    "dx": [
+     {
+      "call": "F1PBZ",
+      "time_utc": "2026-12-10T19:11:13Z",
+      "band": "20m",
+      "mode": "FT4",
+      "country": "France",
+      "miles": 4751,
+      "from_park": "US-4017 Lincoln Saline Wetland State Park"
+     },
+     {
+      "call": "EA8TL",
+      "time_utc": "2026-12-10T19:01:43Z",
+      "band": "20m",
+      "mode": "FT4",
+      "country": "Canary Islands",
+      "miles": 4493,
+      "from_park": "US-4017 Lincoln Saline Wetland State Park"
+     },
+     {
+      "call": "VA7GEM",
+      "time_utc": "2026-12-10T18:58:30Z",
+      "band": "20m",
+      "mode": "FT4",
+      "country": "Canada",
+      "miles": 1404,
+      "from_park": "US-4017 Lincoln Saline Wetland State Park"
+     }
+    ],
+    "park_to_park": [
+     {
+      "call": "KB2FA",
+      "time_utc": "2026-12-10T19:03:13Z",
+      "band": "20m",
+      "mode": "FT4",
+      "country": "United States",
+      "state": "NJ",
+      "miles": 1153,
+      "from_park": "US-4017 Lincoln Saline Wetland State Park",
+      "their_park": "US-7504"
+     },
+     {
+      "call": "KB2FA",
+      "time_utc": "2026-12-10T19:06:13Z",
+      "band": "20m",
+      "mode": "FT4",
+      "country": "United States",
+      "state": "NJ",
+      "miles": 1153,
+      "from_park": "US-4017 Lincoln Saline Wetland State Park",
+      "their_park": "US-7504"
+     },
+     {
+      "call": "KR4NUW",
+      "time_utc": "2026-12-10T19:09:28Z",
+      "band": "20m",
+      "mode": "FT4",
+      "country": "United States",
+      "state": "SC",
+      "miles": 1102,
+      "from_park": "US-4017 Lincoln Saline Wetland State Park",
+      "their_park": "US-3888"
+     }
+    ]
+   },
+   {
+    "park": "US-3493",
+    "name": "Nine Mile Prairie National Historical Park",
+    "contacts": 29,
+    "first_utc": "2026-12-10T19:53:37Z",
+    "last_utc": "2026-12-10T20:20:58Z",
+    "bands": [
+     "20m"
+    ],
+    "modes": [
+     "FT4"
+    ],
+    "dx": [
+     {
+      "call": "TT1GD",
+      "time_utc": "2026-12-10T20:20:58Z",
+      "band": "20m",
+      "mode": "FT4",
+      "country": "Chad",
+      "miles": 6765,
+      "from_park": "US-3493 Nine Mile Prairie National Historical Park"
+     },
+     {
+      "call": "HI8D",
+      "time_utc": "2026-12-10T20:19:58Z",
+      "band": "20m",
+      "mode": "FT4",
+      "country": "Dominican Republic",
+      "miles": 2250,
+      "from_park": "US-3493 Nine Mile Prairie National Historical Park"
+     },
+     {
+      "call": "VE2GT",
+      "time_utc": "2026-12-10T20:14:22Z",
+      "band": "20m",
+      "mode": "FT4",
+      "country": "Canada",
+      "miles": 1266,
+      "from_park": "US-3493 Nine Mile Prairie National Historical Park"
+     }
+    ],
+    "park_to_park": [
+     {
+      "call": "KB2FA",
+      "time_utc": "2026-12-10T20:01:05Z",
+      "band": "20m",
+      "mode": "FT4",
+      "country": "United States",
+      "state": "NJ",
+      "miles": 1153,
+      "from_park": "US-3493 Nine Mile Prairie National Historical Park",
+      "their_park": "US-7504"
+     }
+    ]
+   },
+   {
+    "park": "US-5649",
+    "name": "Pawnee State Recreation Area",
+    "contacts": 29,
+    "first_utc": "2026-12-10T20:58:30Z",
+    "last_utc": "2026-12-10T22:08:50Z",
+    "bands": [
+     "20m"
+    ],
+    "modes": [
+     "FT4",
+     "SSB"
+    ],
+    "dx": [
+     {
+      "call": "JA9KRO",
+      "time_utc": "2026-12-10T21:11:30Z",
+      "band": "20m",
+      "mode": "FT4",
+      "country": "Japan",
+      "miles": 6111,
+      "from_park": "US-5649 Pawnee State Recreation Area"
+     },
+     {
+      "call": "SM2LIY",
+      "time_utc": "2026-12-10T21:15:13Z",
+      "band": "20m",
+      "mode": "FT4",
+      "country": "Sweden",
+      "miles": 4448,
+      "from_park": "US-5649 Pawnee State Recreation Area"
+     },
+     {
+      "call": "HC2GRC",
+      "time_utc": "2026-12-10T21:21:35Z",
+      "band": "20m",
+      "mode": "FT4",
+      "country": "Ecuador",
+      "miles": 3181,
+      "from_park": "US-5649 Pawnee State Recreation Area"
+     },
+     {
+      "call": "TI3IEY",
+      "time_utc": "2026-12-10T21:51:45Z",
+      "band": "20m",
+      "mode": "SSB",
+      "country": "Costa Rica",
+      "miles": 2267,
+      "from_park": "US-5649 Pawnee State Recreation Area"
+     },
+     {
+      "call": "VE3EZJ",
+      "time_utc": "2026-12-10T22:08:50Z",
+      "band": "20m",
+      "mode": "SSB",
+      "country": "Canada",
+      "miles": 927,
+      "from_park": "US-5649 Pawnee State Recreation Area"
+     }
+    ],
+    "park_to_park": [
+     {
+      "call": "KI4ENY",
+      "time_utc": "2026-12-10T21:30:33Z",
+      "band": "20m",
+      "mode": "SSB",
+      "country": "United States",
+      "state": "TX",
+      "miles": 754,
+      "from_park": "US-5649 Pawnee State Recreation Area",
+      "their_park": "US-3017"
+     },
+     {
+      "call": "KE0DS",
+      "time_utc": "2026-12-10T21:56:11Z",
+      "band": "20m",
+      "mode": "SSB",
+      "country": "United States",
+      "state": "MN",
+      "miles": 514,
+      "from_park": "US-5649 Pawnee State Recreation Area",
+      "their_park": "US-4811"
+     }
+    ]
+   }
+  ]
+ },
+ "farthest_per_country": [
+  {
+   "call": "5R8IC",
+   "time_utc": "2026-12-04T15:44:58Z",
+   "band": "10m",
+   "mode": "FT8",
+   "country": "Madagascar",
+   "miles": 9817,
+   "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+  },
+  {
+   "call": "VK2ZLX",
+   "time_utc": "2026-12-06T21:14:13Z",
+   "band": "15m",
+   "mode": "FT8",
+   "country": "Australia",
+   "miles": 8613
+  },
+  {
+   "call": "V51JP",
+   "time_utc": "2026-12-09T19:19:00Z",
+   "band": "17m",
+   "mode": "FT8",
+   "country": "Namibia",
+   "miles": 8461
+  },
+  {
+   "call": "D2UY",
+   "time_utc": "2026-11-21T22:17:00Z",
+   "band": "17m",
+   "mode": "FT8",
+   "country": "Angola",
+   "miles": 8041
+  },
+  {
+   "call": "3D2USU",
+   "time_utc": "2026-12-06T20:28:58Z",
+   "band": "10m",
+   "mode": "FT8",
+   "country": "Fiji",
+   "miles": 6793
+  },
+  {
+   "call": "TT1GD",
+   "time_utc": "2026-12-10T20:20:58Z",
+   "band": "20m",
+   "mode": "FT4",
+   "country": "Chad",
+   "miles": 6765,
+   "from_park": "US-3493 Nine Mile Prairie National Historical Park"
+  },
+  {
+   "call": "JE6AVT",
+   "time_utc": "2026-12-09T22:54:58Z",
+   "band": "17m",
+   "mode": "FT8",
+   "country": "Japan",
+   "miles": 6545
+  },
+  {
+   "call": "SV1BLD",
+   "time_utc": "2026-12-06T02:35:58Z",
+   "band": "40m",
+   "mode": "FT8",
+   "country": "Greece",
+   "miles": 5847
+  },
+  {
+   "call": "LU6YR",
+   "time_utc": "2026-12-06T21:20:13Z",
+   "band": "15m",
+   "mode": "FT8",
+   "country": "Argentina",
+   "miles": 5738
+  },
+  {
+   "call": "CA6SNT",
+   "time_utc": "2026-12-04T15:51:28Z",
+   "band": "10m",
+   "mode": "FT8",
+   "country": "Chile",
+   "miles": 5730,
+   "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+  },
+  {
+   "call": "PP5BA",
+   "time_utc": "2026-12-06T21:17:13Z",
+   "band": "15m",
+   "mode": "FT8",
+   "country": "Brazil",
+   "miles": 5673
+  },
+  {
+   "call": "E75C",
+   "time_utc": "2026-12-06T02:34:28Z",
+   "band": "40m",
+   "mode": "FT8",
+   "country": "Bosnia-Herzegovina",
+   "miles": 5400
+  },
+  {
+   "call": "9A5CW",
+   "time_utc": "2026-12-06T02:50:30Z",
+   "band": "40m",
+   "mode": "FT8",
+   "country": "Croatia",
+   "miles": 5091
+  },
+  {
+   "call": "6W/IK2HKT",
+   "time_utc": "2026-11-08T21:24:00Z",
+   "band": "17m",
+   "mode": "FT8",
+   "country": "Senegal",
+   "miles": 5023
+  },
+  {
+   "call": "F4MAJ",
+   "time_utc": "2026-11-07T04:27:00Z",
+   "band": "40m",
+   "mode": "JS8",
+   "country": "France",
+   "miles": 4786
+  },
+  {
+   "call": "DD7EE",
+   "time_utc": "2026-11-05T17:21:00Z",
+   "band": "17m",
+   "mode": "FT8",
+   "country": "Germany",
+   "miles": 4685
+  },
+  {
+   "call": "OP7B",
+   "time_utc": "2026-11-20T16:37:00Z",
+   "band": "17m",
+   "mode": "FT8",
+   "country": "Belgium",
+   "miles": 4533,
+   "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+  },
+  {
+   "call": "EA8TL",
+   "time_utc": "2026-12-10T19:01:43Z",
+   "band": "20m",
+   "mode": "FT4",
+   "country": "Canary Islands",
+   "miles": 4493,
+   "from_park": "US-4017 Lincoln Saline Wetland State Park"
+  },
+  {
+   "call": "SM2LIY",
+   "time_utc": "2026-12-10T21:15:13Z",
+   "band": "20m",
+   "mode": "FT4",
+   "country": "Sweden",
+   "miles": 4448,
+   "from_park": "US-5649 Pawnee State Recreation Area"
+  },
+  {
+   "call": "EA1IOK",
+   "time_utc": "2026-12-04T17:04:00Z",
+   "band": "12m",
+   "mode": "FT8",
+   "country": "Spain",
+   "miles": 4420,
+   "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+  },
+  {
+   "call": "CT1ILT",
+   "time_utc": "2026-12-04T15:52:58Z",
+   "band": "10m",
+   "mode": "FT8",
+   "country": "Portugal",
+   "miles": 4406,
+   "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+  },
+  {
+   "call": "M6JAY",
+   "time_utc": "2026-12-04T16:54:00Z",
+   "band": "12m",
+   "mode": "FT8",
+   "country": "England",
+   "miles": 4368,
+   "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+  },
+  {
+   "call": "GW0SGL",
+   "time_utc": "2026-12-04T16:55:30Z",
+   "band": "12m",
+   "mode": "FT8",
+   "country": "Wales",
+   "miles": 4258,
+   "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+  },
+  {
+   "call": "MI0AIH",
+   "time_utc": "2026-12-04T16:16:18Z",
+   "band": "12m",
+   "mode": "SSB",
+   "country": "Northern Ireland",
+   "miles": 4016,
+   "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+  },
+  {
+   "call": "WH6HID",
+   "time_utc": "2026-12-06T20:35:43Z",
+   "band": "10m",
+   "mode": "FT8",
+   "country": "Hawaii",
+   "state": "HI",
+   "miles": 3766
+  },
+  {
+   "call": "CU8MD",
+   "time_utc": "2026-12-06T01:20:13Z",
+   "band": "40m",
+   "mode": "FT4",
+   "country": "Azores",
+   "miles": 3408
+  },
+  {
+   "call": "HC2GRC",
+   "time_utc": "2026-12-10T21:21:35Z",
+   "band": "20m",
+   "mode": "FT4",
+   "country": "Ecuador",
+   "miles": 3181,
+   "from_park": "US-5649 Pawnee State Recreation Area"
+  },
+  {
+   "call": "J88IH",
+   "time_utc": "2026-12-09T19:23:45Z",
+   "band": "17m",
+   "mode": "FT8",
+   "country": "Saint Vincent",
+   "miles": 2863
+  },
+  {
+   "call": "TO9W",
+   "time_utc": "2026-12-04T17:01:28Z",
+   "band": "12m",
+   "mode": "FT8",
+   "country": "Saint Martin",
+   "miles": 2522,
+   "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+  },
+  {
+   "call": "VP2V/WE9G",
+   "time_utc": "2026-12-04T17:55:58Z",
+   "band": "15m",
+   "mode": "FT4",
+   "country": "British Virgin Islands",
+   "miles": 2449,
+   "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+  },
+  {
+   "call": "AL7KC",
+   "time_utc": "2026-11-27T22:22:43Z",
+   "band": "17m",
+   "mode": "SSB",
+   "country": "Alaska",
+   "state": "AK",
+   "miles": 2360,
+   "from_park": "US-13609 Anderson Bridge Wildlife Management Area"
+  },
+  {
+   "call": "TI3GB",
+   "time_utc": "2026-12-09T23:05:58Z",
+   "band": "17m",
+   "mode": "FT8",
+   "country": "Costa Rica",
+   "miles": 2307
+  },
+  {
+   "call": "HI8WJI",
+   "time_utc": "2026-12-09T18:54:30Z",
+   "band": "17m",
+   "mode": "FT8",
+   "country": "Dominican Republic",
+   "miles": 2250
+  },
+  {
+   "call": "VE9CF",
+   "time_utc": "2026-11-27T19:30:26Z",
+   "band": "17m",
+   "mode": "SSB",
+   "country": "Canada",
+   "miles": 1790,
+   "from_park": "US-13613 Ballards Marsh Wildlife Management Area"
+  },
+  {
+   "call": "4U1UN",
+   "time_utc": "2026-11-25T15:48:00Z",
+   "band": "20m",
+   "mode": "FT8",
+   "country": "United Nations Headquarters",
+   "miles": 1257
+  }
+ ],
+ "dx_last_30_days": [
+  {
+   "call": "5R8IC",
+   "time_utc": "2026-12-04T15:44:58Z",
+   "band": "10m",
+   "mode": "FT8",
+   "country": "Madagascar",
+   "miles": 9817,
+   "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+  },
+  {
+   "call": "VK2ZLX",
+   "time_utc": "2026-12-06T21:14:13Z",
+   "band": "15m",
+   "mode": "FT8",
+   "country": "Australia",
+   "miles": 8613
+  },
+  {
+   "call": "V51JP",
+   "time_utc": "2026-12-09T19:19:00Z",
+   "band": "17m",
+   "mode": "FT8",
+   "country": "Namibia",
+   "miles": 8461
+  },
+  {
+   "call": "D2UY",
+   "time_utc": "2026-11-21T22:17:00Z",
+   "band": "17m",
+   "mode": "FT8",
+   "country": "Angola",
+   "miles": 8041
+  },
+  {
+   "call": "3D2USU",
+   "time_utc": "2026-12-06T20:28:58Z",
+   "band": "10m",
+   "mode": "FT8",
+   "country": "Fiji",
+   "miles": 6793
+  },
+  {
+   "call": "TT1GD",
+   "time_utc": "2026-12-10T20:20:58Z",
+   "band": "20m",
+   "mode": "FT4",
+   "country": "Chad",
+   "miles": 6765,
+   "from_park": "US-3493 Nine Mile Prairie National Historical Park"
+  },
+  {
+   "call": "JE6AVT",
+   "time_utc": "2026-12-09T22:54:58Z",
+   "band": "17m",
+   "mode": "FT8",
+   "country": "Japan",
+   "miles": 6545
+  },
+  {
+   "call": "SV1BLD",
+   "time_utc": "2026-12-06T02:35:58Z",
+   "band": "40m",
+   "mode": "FT8",
+   "country": "Greece",
+   "miles": 5847
+  },
+  {
+   "call": "LU6YR",
+   "time_utc": "2026-12-06T21:20:13Z",
+   "band": "15m",
+   "mode": "FT8",
+   "country": "Argentina",
+   "miles": 5738
+  },
+  {
+   "call": "CA6SNT",
+   "time_utc": "2026-12-04T15:51:28Z",
+   "band": "10m",
+   "mode": "FT8",
+   "country": "Chile",
+   "miles": 5730,
+   "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+  },
+  {
+   "call": "PP5BA",
+   "time_utc": "2026-12-06T21:17:13Z",
+   "band": "15m",
+   "mode": "FT8",
+   "country": "Brazil",
+   "miles": 5673
+  },
+  {
+   "call": "E75C",
+   "time_utc": "2026-12-06T02:34:28Z",
+   "band": "40m",
+   "mode": "FT8",
+   "country": "Bosnia-Herzegovina",
+   "miles": 5400
+  },
+  {
+   "call": "9A5CW",
+   "time_utc": "2026-12-06T02:50:30Z",
+   "band": "40m",
+   "mode": "FT8",
+   "country": "Croatia",
+   "miles": 5091
+  },
+  {
+   "call": "F1PBZ",
+   "time_utc": "2026-12-10T19:11:13Z",
+   "band": "20m",
+   "mode": "FT4",
+   "country": "France",
+   "miles": 4751,
+   "from_park": "US-4017 Lincoln Saline Wetland State Park"
+  },
+  {
+   "call": "DR800WE",
+   "time_utc": "2026-12-04T16:47:58Z",
+   "band": "12m",
+   "mode": "FT8",
+   "country": "Germany",
+   "miles": 4584,
+   "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+  },
+  {
+   "call": "OP7B",
+   "time_utc": "2026-11-20T16:37:00Z",
+   "band": "17m",
+   "mode": "FT8",
+   "country": "Belgium",
+   "miles": 4533,
+   "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+  },
+  {
+   "call": "EA8TL",
+   "time_utc": "2026-12-10T19:01:43Z",
+   "band": "20m",
+   "mode": "FT4",
+   "country": "Canary Islands",
+   "miles": 4493,
+   "from_park": "US-4017 Lincoln Saline Wetland State Park"
+  },
+  {
+   "call": "SM2LIY",
+   "time_utc": "2026-12-10T21:15:13Z",
+   "band": "20m",
+   "mode": "FT4",
+   "country": "Sweden",
+   "miles": 4448,
+   "from_park": "US-5649 Pawnee State Recreation Area"
+  },
+  {
+   "call": "EA1IOK",
+   "time_utc": "2026-12-04T17:04:00Z",
+   "band": "12m",
+   "mode": "FT8",
+   "country": "Spain",
+   "miles": 4420,
+   "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+  },
+  {
+   "call": "CT1ILT",
+   "time_utc": "2026-12-04T15:52:58Z",
+   "band": "10m",
+   "mode": "FT8",
+   "country": "Portugal",
+   "miles": 4406,
+   "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+  },
+  {
+   "call": "M6JAY",
+   "time_utc": "2026-12-04T16:54:00Z",
+   "band": "12m",
+   "mode": "FT8",
+   "country": "England",
+   "miles": 4368,
+   "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+  },
+  {
+   "call": "GW0SGL",
+   "time_utc": "2026-12-04T16:55:30Z",
+   "band": "12m",
+   "mode": "FT8",
+   "country": "Wales",
+   "miles": 4258,
+   "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+  },
+  {
+   "call": "MI0AIH",
+   "time_utc": "2026-12-04T16:16:18Z",
+   "band": "12m",
+   "mode": "SSB",
+   "country": "Northern Ireland",
+   "miles": 4016,
+   "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+  },
+  {
+   "call": "WH6HID",
+   "time_utc": "2026-12-06T20:35:43Z",
+   "band": "10m",
+   "mode": "FT8",
+   "country": "Hawaii",
+   "state": "HI",
+   "miles": 3766
+  },
+  {
+   "call": "CU8MD",
+   "time_utc": "2026-12-06T01:20:13Z",
+   "band": "40m",
+   "mode": "FT4",
+   "country": "Azores",
+   "miles": 3408
+  },
+  {
+   "call": "HC2GRC",
+   "time_utc": "2026-12-10T21:21:35Z",
+   "band": "20m",
+   "mode": "FT4",
+   "country": "Ecuador",
+   "miles": 3181,
+   "from_park": "US-5649 Pawnee State Recreation Area"
+  },
+  {
+   "call": "J88IH",
+   "time_utc": "2026-12-09T19:23:45Z",
+   "band": "17m",
+   "mode": "FT8",
+   "country": "Saint Vincent",
+   "miles": 2863
+  },
+  {
+   "call": "TO9W",
+   "time_utc": "2026-12-04T17:01:28Z",
+   "band": "12m",
+   "mode": "FT8",
+   "country": "Saint Martin",
+   "miles": 2522,
+   "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+  },
+  {
+   "call": "VP2V/WE9G",
+   "time_utc": "2026-12-04T17:55:58Z",
+   "band": "15m",
+   "mode": "FT4",
+   "country": "British Virgin Islands",
+   "miles": 2449,
+   "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+  },
+  {
+   "call": "AL7KC",
+   "time_utc": "2026-11-27T22:22:43Z",
+   "band": "17m",
+   "mode": "SSB",
+   "country": "Alaska",
+   "state": "AK",
+   "miles": 2360,
+   "from_park": "US-13609 Anderson Bridge Wildlife Management Area"
+  },
+  {
+   "call": "TI3GB",
+   "time_utc": "2026-12-09T23:05:58Z",
+   "band": "17m",
+   "mode": "FT8",
+   "country": "Costa Rica",
+   "miles": 2307
+  },
+  {
+   "call": "HI8WJI",
+   "time_utc": "2026-12-09T18:54:30Z",
+   "band": "17m",
+   "mode": "FT8",
+   "country": "Dominican Republic",
+   "miles": 2250
+  },
+  {
+   "call": "VE9CF",
+   "time_utc": "2026-11-27T19:30:26Z",
+   "band": "17m",
+   "mode": "SSB",
+   "country": "Canada",
+   "miles": 1790,
+   "from_park": "US-13613 Ballards Marsh Wildlife Management Area"
+  },
+  {
+   "call": "4U1UN",
+   "time_utc": "2026-11-25T15:48:00Z",
+   "band": "20m",
+   "mode": "FT8",
+   "country": "United Nations Headquarters",
+   "miles": 1257
+  }
+ ],
+ "outings": [
+  {
+   "date": "2026-12-10",
+   "weekday": "Thursday",
+   "contacts": 88,
+   "countries_outside_us": [
+    "Canada",
+    "Canary Islands",
+    "France",
+    "Dominican Republic",
+    "Chad",
+    "Japan",
+    "Sweden",
+    "Ecuador",
+    "Costa Rica"
+   ],
+   "us_states": 28,
+   "parks": [
+    {
+     "park": "US-4017",
+     "name": "Lincoln Saline Wetland State Park",
+     "contacts": 30,
+     "first_utc": "2026-12-10T18:51:43Z",
+     "last_utc": "2026-12-10T19:13:15Z",
+     "bands": [
+      "20m"
+     ],
+     "modes": [
+      "FT4"
+     ],
+     "dx": [
+      {
+       "call": "F1PBZ",
+       "time_utc": "2026-12-10T19:11:13Z",
+       "band": "20m",
+       "mode": "FT4",
+       "country": "France",
+       "miles": 4751,
+       "from_park": "US-4017 Lincoln Saline Wetland State Park"
+      },
+      {
+       "call": "EA8TL",
+       "time_utc": "2026-12-10T19:01:43Z",
+       "band": "20m",
+       "mode": "FT4",
+       "country": "Canary Islands",
+       "miles": 4493,
+       "from_park": "US-4017 Lincoln Saline Wetland State Park"
+      },
+      {
+       "call": "VA7GEM",
+       "time_utc": "2026-12-10T18:58:30Z",
+       "band": "20m",
+       "mode": "FT4",
+       "country": "Canada",
+       "miles": 1404,
+       "from_park": "US-4017 Lincoln Saline Wetland State Park"
+      }
+     ],
+     "park_to_park": [
+      {
+       "call": "KB2FA",
+       "time_utc": "2026-12-10T19:03:13Z",
+       "band": "20m",
+       "mode": "FT4",
+       "country": "United States",
+       "state": "NJ",
+       "miles": 1153,
+       "from_park": "US-4017 Lincoln Saline Wetland State Park",
+       "their_park": "US-7504"
+      },
+      {
+       "call": "KB2FA",
+       "time_utc": "2026-12-10T19:06:13Z",
+       "band": "20m",
+       "mode": "FT4",
+       "country": "United States",
+       "state": "NJ",
+       "miles": 1153,
+       "from_park": "US-4017 Lincoln Saline Wetland State Park",
+       "their_park": "US-7504"
+      },
+      {
+       "call": "KR4NUW",
+       "time_utc": "2026-12-10T19:09:28Z",
+       "band": "20m",
+       "mode": "FT4",
+       "country": "United States",
+       "state": "SC",
+       "miles": 1102,
+       "from_park": "US-4017 Lincoln Saline Wetland State Park",
+       "their_park": "US-3888"
+      }
+     ]
+    },
+    {
+     "park": "US-3493",
+     "name": "Nine Mile Prairie National Historical Park",
+     "contacts": 29,
+     "first_utc": "2026-12-10T19:53:37Z",
+     "last_utc": "2026-12-10T20:20:58Z",
+     "bands": [
+      "20m"
+     ],
+     "modes": [
+      "FT4"
+     ],
+     "dx": [
+      {
+       "call": "TT1GD",
+       "time_utc": "2026-12-10T20:20:58Z",
+       "band": "20m",
+       "mode": "FT4",
+       "country": "Chad",
+       "miles": 6765,
+       "from_park": "US-3493 Nine Mile Prairie National Historical Park"
+      },
+      {
+       "call": "HI8D",
+       "time_utc": "2026-12-10T20:19:58Z",
+       "band": "20m",
+       "mode": "FT4",
+       "country": "Dominican Republic",
+       "miles": 2250,
+       "from_park": "US-3493 Nine Mile Prairie National Historical Park"
+      },
+      {
+       "call": "VE2GT",
+       "time_utc": "2026-12-10T20:14:22Z",
+       "band": "20m",
+       "mode": "FT4",
+       "country": "Canada",
+       "miles": 1266,
+       "from_park": "US-3493 Nine Mile Prairie National Historical Park"
+      }
+     ],
+     "park_to_park": [
+      {
+       "call": "KB2FA",
+       "time_utc": "2026-12-10T20:01:05Z",
+       "band": "20m",
+       "mode": "FT4",
+       "country": "United States",
+       "state": "NJ",
+       "miles": 1153,
+       "from_park": "US-3493 Nine Mile Prairie National Historical Park",
+       "their_park": "US-7504"
+      }
+     ]
+    },
+    {
+     "park": "US-5649",
+     "name": "Pawnee State Recreation Area",
+     "contacts": 29,
+     "first_utc": "2026-12-10T20:58:30Z",
+     "last_utc": "2026-12-10T22:08:50Z",
+     "bands": [
+      "20m"
+     ],
+     "modes": [
+      "FT4",
+      "SSB"
+     ],
+     "dx": [
+      {
+       "call": "JA9KRO",
+       "time_utc": "2026-12-10T21:11:30Z",
+       "band": "20m",
+       "mode": "FT4",
+       "country": "Japan",
+       "miles": 6111,
+       "from_park": "US-5649 Pawnee State Recreation Area"
+      },
+      {
+       "call": "SM2LIY",
+       "time_utc": "2026-12-10T21:15:13Z",
+       "band": "20m",
+       "mode": "FT4",
+       "country": "Sweden",
+       "miles": 4448,
+       "from_park": "US-5649 Pawnee State Recreation Area"
+      },
+      {
+       "call": "HC2GRC",
+       "time_utc": "2026-12-10T21:21:35Z",
+       "band": "20m",
+       "mode": "FT4",
+       "country": "Ecuador",
+       "miles": 3181,
+       "from_park": "US-5649 Pawnee State Recreation Area"
+      },
+      {
+       "call": "TI3IEY",
+       "time_utc": "2026-12-10T21:51:45Z",
+       "band": "20m",
+       "mode": "SSB",
+       "country": "Costa Rica",
+       "miles": 2267,
+       "from_park": "US-5649 Pawnee State Recreation Area"
+      },
+      {
+       "call": "VE3EZJ",
+       "time_utc": "2026-12-10T22:08:50Z",
+       "band": "20m",
+       "mode": "SSB",
+       "country": "Canada",
+       "miles": 927,
+       "from_park": "US-5649 Pawnee State Recreation Area"
+      }
+     ],
+     "park_to_park": [
+      {
+       "call": "KI4ENY",
+       "time_utc": "2026-12-10T21:30:33Z",
+       "band": "20m",
+       "mode": "SSB",
+       "country": "United States",
+       "state": "TX",
+       "miles": 754,
+       "from_park": "US-5649 Pawnee State Recreation Area",
+       "their_park": "US-3017"
+      },
+      {
+       "call": "KE0DS",
+       "time_utc": "2026-12-10T21:56:11Z",
+       "band": "20m",
+       "mode": "SSB",
+       "country": "United States",
+       "state": "MN",
+       "miles": 514,
+       "from_park": "US-5649 Pawnee State Recreation Area",
+       "their_park": "US-4811"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "date": "2026-12-04",
+   "weekday": "Friday",
+   "contacts": 39,
+   "countries_outside_us": [
+    "Madagascar",
+    "Chile",
+    "Portugal",
+    "France",
+    "Northern Ireland",
+    "Germany",
+    "England",
+    "Wales",
+    "Saint Martin",
+    "Spain",
+    "Canada",
+    "Angola",
+    "Costa Rica",
+    "British Virgin Islands"
+   ],
+   "us_states": 11,
+   "parks": [
+    {
+     "park": "US-13629",
+     "name": "Killdeer Lake Wildlife Management Area",
+     "contacts": 39,
+     "first_utc": "2026-12-04T15:44:58Z",
+     "last_utc": "2026-12-04T18:05:15Z",
+     "bands": [
+      "10m",
+      "12m",
+      "15m"
+     ],
+     "modes": [
+      "FT8",
+      "SSB",
+      "FT4"
+     ],
+     "dx": [
+      {
+       "call": "5R8IC",
+       "time_utc": "2026-12-04T15:44:58Z",
+       "band": "10m",
+       "mode": "FT8",
+       "country": "Madagascar",
+       "miles": 9817,
+       "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+      },
+      {
+       "call": "D2UY",
+       "time_utc": "2026-12-04T17:18:28Z",
+       "band": "12m",
+       "mode": "FT8",
+       "country": "Angola",
+       "miles": 7512,
+       "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+      },
+      {
+       "call": "CA6SNT",
+       "time_utc": "2026-12-04T15:51:28Z",
+       "band": "10m",
+       "mode": "FT8",
+       "country": "Chile",
+       "miles": 5730,
+       "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+      },
+      {
+       "call": "DR800WE",
+       "time_utc": "2026-12-04T16:47:58Z",
+       "band": "12m",
+       "mode": "FT8",
+       "country": "Germany",
+       "miles": 4584,
+       "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+      },
+      {
+       "call": "F4IDN",
+       "time_utc": "2026-12-04T17:07:30Z",
+       "band": "12m",
+       "mode": "FT8",
+       "country": "France",
+       "miles": 4480,
+       "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+      },
+      {
+       "call": "EA1IOK",
+       "time_utc": "2026-12-04T17:04:00Z",
+       "band": "12m",
+       "mode": "FT8",
+       "country": "Spain",
+       "miles": 4420,
+       "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+      },
+      {
+       "call": "CT1ILT",
+       "time_utc": "2026-12-04T15:52:58Z",
+       "band": "10m",
+       "mode": "FT8",
+       "country": "Portugal",
+       "miles": 4406,
+       "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+      },
+      {
+       "call": "M6JAY",
+       "time_utc": "2026-12-04T16:54:00Z",
+       "band": "12m",
+       "mode": "FT8",
+       "country": "England",
+       "miles": 4368,
+       "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+      },
+      {
+       "call": "GW0SGL",
+       "time_utc": "2026-12-04T16:55:30Z",
+       "band": "12m",
+       "mode": "FT8",
+       "country": "Wales",
+       "miles": 4258,
+       "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+      },
+      {
+       "call": "MI0AIH",
+       "time_utc": "2026-12-04T16:16:18Z",
+       "band": "12m",
+       "mode": "SSB",
+       "country": "Northern Ireland",
+       "miles": 4016,
+       "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+      },
+      {
+       "call": "TO9W",
+       "time_utc": "2026-12-04T17:01:28Z",
+       "band": "12m",
+       "mode": "FT8",
+       "country": "Saint Martin",
+       "miles": 2522,
+       "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+      },
+      {
+       "call": "VP2V/WE9G",
+       "time_utc": "2026-12-04T17:55:58Z",
+       "band": "15m",
+       "mode": "FT4",
+       "country": "British Virgin Islands",
+       "miles": 2449,
+       "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+      },
+      {
+       "call": "TI2JJP",
+       "time_utc": "2026-12-04T17:52:12Z",
+       "band": "15m",
+       "mode": "SSB",
+       "country": "Costa Rica",
+       "miles": 2257,
+       "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+      },
+      {
+       "call": "VE3ARF",
+       "time_utc": "2026-12-04T17:09:58Z",
+       "band": "12m",
+       "mode": "FT8",
+       "country": "Canada",
+       "miles": 1160,
+       "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+      }
+     ],
+     "park_to_park": []
+    }
+   ]
+  },
+  {
+   "date": "2026-11-28",
+   "weekday": "Saturday",
+   "contacts": 36,
+   "countries_outside_us": [],
+   "us_states": 20,
+   "parks": [
+    {
+     "park": "US-13608",
+     "name": "American Game Marsh Wildlife Management Area",
+     "contacts": 36,
+     "first_utc": "2026-11-28T16:41:00Z",
+     "last_utc": "2026-11-28T17:14:00Z",
+     "bands": [
+      "17m"
+     ],
+     "modes": [
+      "SSB"
+     ],
+     "dx": [],
+     "park_to_park": [
+      {
+       "call": "KJ5QGS",
+       "time_utc": "2026-11-28T17:02:00Z",
+       "band": "17m",
+       "mode": "SSB",
+       "country": "United States",
+       "state": "MS",
+       "miles": 1007,
+       "from_park": "US-13608 American Game Marsh Wildlife Management Area",
+       "their_park": "US-12208"
+      },
+      {
+       "call": "W3DFP",
+       "time_utc": "2026-11-28T17:03:39Z",
+       "band": "17m",
+       "mode": "SSB",
+       "country": "United States",
+       "state": "WU",
+       "miles": 1279,
+       "from_park": "US-13608 American Game Marsh Wildlife Management Area",
+       "their_park": "US-0632"
+      },
+      {
+       "call": "KB8UFP",
+       "time_utc": "2026-11-28T17:04:00Z",
+       "band": "17m",
+       "mode": "SSB",
+       "country": "United States",
+       "state": "FL",
+       "miles": 1633,
+       "from_park": "US-13608 American Game Marsh Wildlife Management Area",
+       "their_park": "US-0007"
+      },
+      {
+       "call": "NA4BL",
+       "time_utc": "2026-11-28T17:14:00Z",
+       "band": "17m",
+       "mode": "SSB",
+       "country": "United States",
+       "state": "VA",
+       "miles": 1204,
+       "from_park": "US-13608 American Game Marsh Wildlife Management Area",
+       "their_park": "US-9944"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "date": "2026-11-27",
+   "weekday": "Friday",
+   "contacts": 48,
+   "countries_outside_us": [
+    "Canada",
+    "Japan",
+    "Alaska"
+   ],
+   "us_states": 22,
+   "parks": [
+    {
+     "park": "US-13613",
+     "name": "Ballards Marsh Wildlife Management Area",
+     "contacts": 32,
+     "first_utc": "2026-11-27T19:04:19Z",
+     "last_utc": "2026-11-27T19:32:08Z",
+     "bands": [
+      "17m"
+     ],
+     "modes": [
+      "SSB"
+     ],
+     "dx": [
+      {
+       "call": "VE9CF",
+       "time_utc": "2026-11-27T19:30:26Z",
+       "band": "17m",
+       "mode": "SSB",
+       "country": "Canada",
+       "miles": 1790,
+       "from_park": "US-13613 Ballards Marsh Wildlife Management Area"
+      }
+     ],
+     "park_to_park": [
+      {
+       "call": "K4UJD",
+       "time_utc": "2026-11-27T19:07:00Z",
+       "band": "17m",
+       "mode": "SSB",
+       "country": "United States",
+       "state": "TN",
+       "miles": 907,
+       "from_park": "US-13613 Ballards Marsh Wildlife Management Area",
+       "their_park": "US-4525"
+      },
+      {
+       "call": "KD2YLZ",
+       "time_utc": "2026-11-27T19:27:00Z",
+       "band": "17m",
+       "mode": "SSB",
+       "country": "United States",
+       "state": "NY",
+       "miles": 1334,
+       "from_park": "US-13613 Ballards Marsh Wildlife Management Area",
+       "their_park": "US-2001"
+      },
+      {
+       "call": "NA4BL",
+       "time_utc": "2026-11-27T19:29:00Z",
+       "band": "17m",
+       "mode": "SSB",
+       "country": "United States",
+       "state": "VA",
+       "miles": 1204,
+       "from_park": "US-13613 Ballards Marsh Wildlife Management Area",
+       "their_park": "US-4556"
+      }
+     ]
+    },
+    {
+     "park": "US-13609",
+     "name": "Anderson Bridge Wildlife Management Area",
+     "contacts": 16,
+     "first_utc": "2026-11-27T21:21:00Z",
+     "last_utc": "2026-11-27T22:22:43Z",
+     "bands": [
+      "17m"
+     ],
+     "modes": [
+      "SSB"
+     ],
+     "dx": [
+      {
+       "call": "JH1OCC",
+       "time_utc": "2026-11-27T22:17:13Z",
+       "band": "17m",
+       "mode": "SSB",
+       "country": "Japan",
+       "miles": 5766,
+       "from_park": "US-13609 Anderson Bridge Wildlife Management Area"
+      },
+      {
+       "call": "AL7KC",
+       "time_utc": "2026-11-27T22:22:43Z",
+       "band": "17m",
+       "mode": "SSB",
+       "country": "Alaska",
+       "state": "AK",
+       "miles": 2360,
+       "from_park": "US-13609 Anderson Bridge Wildlife Management Area"
+      },
+      {
+       "call": "VA2XT",
+       "time_utc": "2026-11-27T21:57:46Z",
+       "band": "17m",
+       "mode": "SSB",
+       "country": "Canada",
+       "miles": 1493,
+       "from_park": "US-13609 Anderson Bridge Wildlife Management Area"
+      }
+     ],
+     "park_to_park": [
+      {
+       "call": "KB0TTL",
+       "time_utc": "2026-11-27T21:21:00Z",
+       "band": "17m",
+       "mode": "SSB",
+       "country": "United States",
+       "state": "IN",
+       "miles": 823,
+       "from_park": "US-13609 Anderson Bridge Wildlife Management Area",
+       "their_park": "US-5683"
+      },
+      {
+       "call": "KC8YEK",
+       "time_utc": "2026-11-27T22:01:17Z",
+       "band": "17m",
+       "mode": "SSB",
+       "country": "United States",
+       "state": "CA",
+       "miles": 1151,
+       "from_park": "US-13609 Anderson Bridge Wildlife Management Area",
+       "their_park": "US-3448"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "date": "2026-11-25",
+   "weekday": "Wednesday",
+   "contacts": 51,
+   "countries_outside_us": [
+    "Canada",
+    "Brazil"
+   ],
+   "us_states": 17,
+   "parks": [
+    {
+     "park": "US-5652",
+     "name": "Bluestem Lake State Recreation Area",
+     "contacts": 51,
+     "first_utc": "2026-11-25T19:40:00Z",
+     "last_utc": "2026-11-25T21:35:00Z",
+     "bands": [
+      "17m",
+      "20m"
+     ],
+     "modes": [
+      "SSB",
+      "FT8"
+     ],
+     "dx": [
+      {
+       "call": "PW8BR",
+       "time_utc": "2026-11-25T21:18:00Z",
+       "band": "17m",
+       "mode": "FT8",
+       "country": "Brazil",
+       "miles": 4549,
+       "from_park": "US-5652 Bluestem Lake State Recreation Area"
+      },
+      {
+       "call": "VE9GIS",
+       "time_utc": "2026-11-25T20:27:00Z",
+       "band": "20m",
+       "mode": "SSB",
+       "country": "Canada",
+       "miles": 1653,
+       "from_park": "US-5652 Bluestem Lake State Recreation Area"
+      }
+     ],
+     "park_to_park": []
+    }
+   ]
+  },
+  {
+   "date": "2026-11-20",
+   "weekday": "Friday",
+   "contacts": 33,
+   "countries_outside_us": [
+    "Canada",
+    "Belgium"
+   ],
+   "us_states": 16,
+   "parks": [
+    {
+     "park": "US-13629",
+     "name": "Killdeer Lake Wildlife Management Area",
+     "contacts": 33,
+     "first_utc": "2026-11-20T15:11:00Z",
+     "last_utc": "2026-11-20T16:45:00Z",
+     "bands": [
+      "17m"
+     ],
+     "modes": [
+      "SSB",
+      "FT8"
+     ],
+     "dx": [
+      {
+       "call": "OP7B",
+       "time_utc": "2026-11-20T16:37:00Z",
+       "band": "17m",
+       "mode": "FT8",
+       "country": "Belgium",
+       "miles": 4533,
+       "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+      },
+      {
+       "call": "VE3YTN",
+       "time_utc": "2026-11-20T15:25:00Z",
+       "band": "17m",
+       "mode": "SSB",
+       "country": "Canada",
+       "miles": 917,
+       "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
+      }
+     ],
+     "park_to_park": []
+    }
+   ]
+  },
+  {
+   "date": "2026-10-23",
+   "weekday": "Friday",
+   "contacts": 19,
+   "countries_outside_us": [
+    "Canada"
+   ],
+   "us_states": 12,
+   "parks": [
+    {
+     "park": "US-5652",
+     "name": "Bluestem Lake State Recreation Area",
+     "contacts": 19,
+     "first_utc": "2026-10-23T15:10:00Z",
+     "last_utc": "2026-10-23T19:36:00Z",
+     "bands": [
+      "17m",
+      "40m"
+     ],
+     "modes": [
+      "SSB"
+     ],
+     "dx": [
+      {
+       "call": "VA7NX",
+       "time_utc": "2026-10-23T18:15:00Z",
+       "band": "17m",
+       "mode": "SSB",
+       "country": "Canada",
+       "miles": 1389,
+       "from_park": "US-5652 Bluestem Lake State Recreation Area",
+       "their_park": "CA-6383"
+      }
+     ],
+     "park_to_park": [
+      {
+       "call": "VE7UVL",
+       "time_utc": "2026-10-23T18:00:00Z",
+       "band": "17m",
+       "mode": "SSB",
+       "country": "Canada",
+       "miles": 1386,
+       "from_park": "US-5652 Bluestem Lake State Recreation Area",
+       "their_park": "CA-3948"
+      },
+      {
+       "call": "VA7NX",
+       "time_utc": "2026-10-23T18:15:00Z",
+       "band": "17m",
+       "mode": "SSB",
+       "country": "Canada",
+       "miles": 1389,
+       "from_park": "US-5652 Bluestem Lake State Recreation Area",
+       "their_park": "CA-6383"
+      },
+      {
+       "call": "ND7E",
+       "time_utc": "2026-10-23T18:20:00Z",
+       "band": "17m",
+       "mode": "SSB",
+       "country": "United States",
+       "state": "AZ",
+       "miles": 948,
+       "from_park": "US-5652 Bluestem Lake State Recreation Area",
+       "their_park": "US-11971"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
