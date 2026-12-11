@@ -10,6 +10,7 @@
 <style>
   :root { --ink: #111; --mute: #666; --line: #e4e4e4; --accent: #ff4a1c; --green: #14853b; --red: #c8231c; }
   * { box-sizing: border-box; }
+  html, body { overflow-x: hidden; }
   body { margin: 0; font: 17px/1.4 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: #fff;
     padding: max(16px, env(safe-area-inset-top)) 16px 40px; }
   h1 { font: 900 22px/1 "Archivo Black", Impact, system-ui, sans-serif; letter-spacing: -.01em; margin: 4px 0 14px; }
@@ -24,7 +25,7 @@
   .row .name { font-weight: 600; }
   .row .meta { color: var(--mute); font-size: 14px; }
   .never { color: var(--red); } .done { color: var(--green); }
-  .tag { font-size: 12px; font-weight: 700; border-radius: 99px; padding: 3px 8px; white-space: nowrap; }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 7px !important; margin-right: 2px; font-weight: 700; border-radius: 99px; padding: 3px 8px; white-space: nowrap; }
   .tag.setup { background: var(--ink); color: #fff; }
   .row .name.done { color: var(--green); }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
@@ -99,8 +100,7 @@ async function find() {
     const warn = j.warn ? '<div class="msg err">' + esc(j.warn) + '</div>' : "";
     show("results", warn + (j.results.length ? j.results.map(p =>
       '<div class="row" data-ref="' + esc(p.ref) + '"><div class="n"><div class="name' + (p.mine ? " done" : "") + '">' + (p.mine ? "✓ " : "") + esc(p.name) + '</div>' +
-      '<div class="meta">' + esc(p.ref) + ' · ' + esc(p.where) + ' · ' + p.mi + ' mi · ' + status(p) + '</div></div>' +
-      (p.setUp ? '<span class="tag setup">Set up</span>' : '') + '</div>').join("")
+      '<div class="meta">' + (p.setUp ? '<span class="tag setup">Set up</span> ' : '') + esc(p.ref) + ' · ' + esc(p.where) + ' · ' + p.mi + ' mi · ' + status(p) + '</div></div></div>').join("")
       : (/^[a-z0-9]{1,4}-\d{4,5}$/i.test(q) ? '<div class="row" data-ref="' + esc(q.toUpperCase()) + '"><div class="n"><div class="name">' + esc(q.toUpperCase()) + '</div><div class="meta">Not in the regional list — look it up on POTA</div></div></div>' : '<div class="hint">No parks match.</div>')), "list");
   } catch (e) { show("results", '<div class="msg err">' + esc(e.message) + '</div>'); }
 }

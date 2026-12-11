@@ -108,7 +108,7 @@ function search(q) {
     return p.name.toLowerCase().startsWith(words[0]) ? 2 : 3;
   };
   return parks.map(p => [score(p), p]).filter(x => x[0] < 99)
-    .sort((a, b) => a[0] - b[0] || (b[1].locationDesc.includes(HOME.state) - a[1].locationDesc.includes(HOME.state)) || a[1].mi - b[1].mi)
+    .sort((a, b) => Math.min(a[0], 2) - Math.min(b[0], 2) || a[1].mi - b[1].mi) // a typed ref first, then nearest
     .slice(0, 15).map(x => x[1]);
 }
 
