@@ -293,12 +293,23 @@ function readBody(req) {
 }
 const pinOk = req => !cfg.PIN || crypto.timingSafeEqual(Buffer.from(String(req.headers["x-pin"] || "").padEnd(64).slice(0, 64)), Buffer.from(String(cfg.PIN).padEnd(64).slice(0, 64)));
 const PAGE = fs.readFileSync(path.join(__dirname, "page.html"), "utf8");
+// Icons and the app manifest (bookmarks, home screen, installed app).
+const STATIC = {
+  "/manifest.webmanifest": "application/manifest+json", "/icon.svg": "image/svg+xml", "/favicon.ico": "image/png",
+  "/icon-32.png": "image/png", "/icon-180.png": "image/png", "/apple-touch-icon.png": "image/png",
+  "/icon-192.png": "image/png", "/icon-512.png": "image/png"
+};
+const FILES = { "/favicon.ico": "icon-32.png", "/apple-touch-icon.png": "icon-180.png" };
 
 http.createServer(async (req, res) => {
   if (!privateAddr(req.socket.remoteAddress)) return send(res, 403, { error: "private network only" });
   const u = new URL(req.url, "http://x");
   try {
     if (req.method === "GET" && u.pathname === "/") return send(res, 200, PAGE, "text/html; charset=utf-8");
+    if (req.method === "GET" && STATIC[u.pathname]) {
+      res.writeHead(200, { "Content-Type": STATIC[u.pathname], "Cache-Control": "max-age=86400" });
+      return res.end(fs.readFileSync(path.join(__dirname, FILES[u.pathname] || u.pathname.slice(1))));
+    }
     if (!u.pathname.startsWith("/api/")) return send(res, 404, { error: "not found" });
     if (!pinOk(req)) return send(res, 401, { error: "pin" });
     if (req.method === "GET" && u.pathname === "/api/search") {
