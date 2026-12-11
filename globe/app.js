@@ -641,6 +641,7 @@
       '<button data-act="sound">Sounds <span class="val">' + (prefs.sound ? "on" : "off") + "</span></button>" +
       '<button data-act="units">Distance in <span class="val">' + (prefs.units === "km" ? "km" : "miles") + "</span></button>" +
       '<button data-act="home">Spin to where we are</button>' +
+      '<a href="/propagation/">📡 How a signal bounced off the sky <span class="val">Propagation</span></a>' +
       '<button data-act="refresh">Refresh contacts <span class="val">' + esc(asOf()) + "</span></button>" +
       "<hr><div class=\"head\">Live contacts on this device</div>" +
       '<div class="live-list">' + (lq.length ? lq.map(function (q) {

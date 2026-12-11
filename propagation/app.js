@@ -124,9 +124,31 @@
     return ll([a[0] * c + w[0] / wn * s, a[1] * c + w[1] / wn * s, a[2] * c + w[2] / wn * s]);
   }
 
+  // ── sky layers: where the signal bent back says which layer did it. The same colours are used
+  // for the little "force field" at each bend, its ripple and the key in the panel. ──
+  var LAYERS = {
+    D: { name: "D layer", c: "#ff5a4f", h: "60–90 km up", what: "only in daylight · it soaks up signals instead of bending them" },
+    E: { name: "E layer", c: "#7cff6b", h: "90–150 km up", what: "bends signals back down" },
+    F1: { name: "F1 layer", c: "#39c8ff", h: "150–220 km up", what: "only in daylight · bends signals back down" },
+    F2: { name: "F2 layer", c: "#ff6bd8", h: "220–400 km up", what: "the highest · bends signals back day and night" }
+  };
+  function layerOf(e) {
+    if (e.height_km < 150) return "E";
+    if (e.height_km < 220 && e.sunlit) return "F1";
+    return "F2";
+  }
+  var reduceMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  // A colour pushed toward the night-sky background by t (0 = full colour, 1 = background).
+  // Solid, not see-through, so the many short pieces of a path never stack into beads.
+  function dim(hex, t) {
+    var n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    return "rgb(" + Math.round(r + (4 - r) * t) + "," + Math.round(g + (6 - g) * t) + "," + Math.round(b + (12 - b) * t) + ")";
+  }
+
   // ── layers: the path, its pulse, the markers ──
   var stretch = OPEN_STRETCH;
   function alt(hKm) { return hKm / RE * stretch; }
+  var PULSE_MS = 6000, PULSE_LEN = 0.035;
   world
     .pathsData([])
     .pathPoints("pts")
@@ -144,11 +166,20 @@
     .htmlAltitude(function (d) { return alt(d.h) + 0.004; })
     .htmlElement(function (d) { return d.el; })
     .htmlTransitionDuration(0);
+  // Labels on the far side of the globe are hidden (and can't be tapped).
+  if (typeof world.htmlElementVisibilityModifier === "function") {
+    world.htmlElementVisibilityModifier(function (el, on) { el.style.visibility = on ? "visible" : "hidden"; });
+  }
+  // Rings: the two ends pulse all the time; a ripple is added for a moment each time the pulse
+  // hits a sky layer (and removed again), so they sit at that layer's height.
   world
     .ringsData([])
     .ringLat("lat").ringLng("lng")
-    .ringColor(function () { return function (t) { return "rgba(255,74,43," + Math.max(0, 1 - t) * 0.9 + ")"; }; })
-    .ringMaxRadius(3.2).ringPropagationSpeed(2.2).ringRepeatPeriod(1400);
+    .ringAltitude(function (d) { return d.h ? alt(d.h) : 0.0015; })
+    .ringColor(function (d) { var c = d.c || C.end, a = d.a || 0.9; return function (t) { return rgba(c, Math.max(0, 1 - t) * a); }; })
+    .ringMaxRadius(function (d) { return d.r || 3.2; })
+    .ringPropagationSpeed(function (d) { return d.s || 2.2; })
+    .ringRepeatPeriod(function (d) { return d.p || 1400; });
 
   function mk(cls, inner) {
     var d = document.createElement("div");
@@ -171,30 +202,38 @@
     if (f >= 0.01) return "about " + Math.round(f * 100) + "% was left";
     return "only 1 part in " + bigWords(1 / f) + " was left";
   }
+  function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
   function where(place, prefix) { return place ? prefix + esc(place) : ""; }
   function placeName(full) { return String(full || "").replace(/\s*\([A-R]{2}\d{2}[a-x]{0,2}\)\s*$/i, ""); }
+  // "Killdeer Lake US-13629" → "Killdeer Lake": the park number means nothing to a kid.
+  function kidPlace(name) { return String(name || "").replace(/\s+[A-Z0-9]{1,4}-\d{1,6}$/, ""); }
+  function bandWords(b) { return String(b || "").replace("m", " m"); }
   function timeAt(utc, tz) {
     try { return new Date(utc).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: tz }); } catch (e) { return ""; }
   }
-  // The far end's clock from its longitude (sun time, to the hour): no time-zone data needed.
-  function farTime(utc, lng) {
-    var d = new Date(new Date(utc).getTime() + Math.round(lng / 15) * 3600e3);
+  // The far end's clock: its real time zone when the path file has one, otherwise sun time
+  // from its longitude.
+  function farTime(c) {
+    if (c.to.tz) { var t = timeAt(c.utc, c.to.tz); if (t) return t; }
+    var d = new Date(new Date(c.utc).getTime() + Math.round(c.to.lng / 15) * 3600e3);
     return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
   }
+  function sunMark(kind) { return kind === "sunset" ? "☾ sun set" : "☀ sun up"; }
 
   var cur = null, story = [];
   function buildStory(j) {
     var c = j.contact, b = j.best, from = c.from, to = c.to;
-    var list = [{ km: 0, cls: "end", lat: from.lat, lng: from.lng, h: 0, t: "Left K1KFX at " + esc(from.name), s: "aimed " + b.elev_deg + "° above the horizon" }];
+    var list = [{ km: 0, cls: "end", t: "Left K1KFX at " + esc(kidPlace(from.name)), s: "aimed " + b.elev_deg + "° above the horizon" }];
     b.events.forEach(function (e) {
-      var o = { km: e.km, lat: e.lat, lng: e.lng, h: e.height_km };
+      var o = { km: e.km };
       if (e.kind === "bent back") {
-        o.cls = "bend"; o.c = C.bend;
-        o.t = "The sky bent it back down, " + fmt(e.height_km) + " km up";
+        var L = LAYERS[layerOf(e)];
+        o.cls = "bend"; o.c = L.c;
+        o.t = "The " + L.name + " bent it back down, " + fmt(e.height_km) + " km up";
         o.s = [where(e.place, "over "), e.sunlit ? "sun up" : "after dark"].filter(Boolean).join(" · ");
       } else if (e.kind === "touched down") {
         var sea = e.over === "sea";
-        o.cls = "touch"; o.c = sea ? C.sea : C.land; o.h = 0;
+        o.cls = "touch"; o.c = sea ? C.sea : C.land;
         o.t = sea ? "Bounced off the sea" : "Bounced off the ground";
         o.s = e.place ? (sea ? esc(e.place) : "in " + esc(e.place)) : (sea ? "touched sea" : "touched land");
       } else if (e.kind === "skimmed past") {
@@ -210,66 +249,82 @@
       list.push(o);
     });
     (j.sun_changes || []).forEach(function (sc) {
-      var p = gcAt(from, to, sc.km);
-      list.push({ km: sc.km, cls: "sun", lat: p.lat, lng: p.lng, h: 0,
+      list.push({ km: sc.km, cls: sc.kind === "sunset" ? "sun" : "sunup",
         t: sc.kind === "sunset" ? "The sun had set past here" : "The sun was up past here",
         s: sc.kind === "sunset" ? fmt(sc.km) + " km out · in the dark the D layer is gone" : fmt(sc.km) + " km out · in daylight the D layer wakes up" });
     });
     var secs = b.path_km / 299792;
-    list.push({ km: c.ground_km, cls: "end", lat: to.lat, lng: to.lng, h: 0, t: "Arrived at " + esc(c.call) + " in " + esc(placeName(to.name)),
+    list.push({ km: c.ground_km, cls: "end", t: "Arrived at " + esc(c.call) + " in " + esc(placeName(to.name)),
       s: fmt(c.ground_km) + " km away, in about 1/" + Math.round(1 / secs) + " of a second" });
     list.sort(function (a, b) { return a.km - b.km; });
     return list;
   }
+
+  // The contact picker sits above the fold, so it shows even when the story is folded on a tablet.
+  function drawPicker() {
+    var picks = index.length > 1 ? '<label class="lbl" for="pick">Pick a contact, or tap a station on the globe</label><select class="pick" id="pick">' + index.map(function (p) {
+      return '<option value="' + esc(p.file) + '"' + (p.file === curFile ? " selected" : "") + ">" +
+        esc((p.continent ? p.continent + ": " : "") + placeName(p.to) + " · " + p.call + " · " + bandWords(p.band) + (p.mystery ? " · mystery" : "")) + "</option>";
+    }).join("") + "</select>" : "";
+    $("#pickBox").innerHTML = picks;
+    $("#pickBox").hidden = !picks;
+  }
+
+  var CREDIT = '<div class="src">Sky model: <a href="https://github.com/victoriyaforsythe/PyIRI" target="_blank" rel="noopener">PyIRI</a> (U.S. Naval Research Laboratory) · ' +
+    'Land: <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a></div>';
 
   function drawPanel(j) {
     var c = j.contact, b = j.best;
     var color = BAND_COLOR[c.band] || "#ffd23f";
     var day = new Date(c.utc).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
     var utc = new Date(c.utc).toISOString().slice(11, 16);
-    // One example per continent, in the order the index lists them.
-    var picks = index.length > 1 ? '<label class="lbl" for="pick">Pick a contact</label><select class="pick" id="pick">' + index.map(function (p) {
-      return '<option value="' + esc(p.file) + '"' + (p.file === curFile ? " selected" : "") + ">" +
-        esc((p.continent ? p.continent + ": " : "") + placeName(p.to) + " · " + p.call + " · " + p.band.replace("m", " m") + (p.mystery ? " · mystery" : "")) + "</option>";
-    }).join("") + "</select>" : "";
-    // The picker sits above the fold, so it shows even when the story is folded on a tablet.
-    $("#pickBox").innerHTML = picks;
-    $("#pickBox").hidden = !picks;
+    var freq = typeof c.freq_mhz === "number" ? " · " + c.freq_mhz.toFixed(3) + " MHz" : "";
     var head =
       '<div class="sec">' +
       '<div class="call">' + esc(c.call) + "<small>" + esc(placeName(c.to.name)) + "</small></div>" +
       '<div class="facts">' +
-      '<div><span class="band" style="background:' + color + '">' + esc(c.band.replace("m", " m")) + "</span>" + esc(c.mode) + " · " + c.freq_mhz.toFixed(3) + " MHz</div>" +
+      '<div><span class="band" style="background:' + color + '">' + esc(bandWords(c.band)) + "</span>" + esc(c.mode) + freq + "</div>" +
       "<div>" + day + " · " + timeAt(c.utc, "America/Chicago") + " in Nebraska <span style=\"color:var(--dim)\">(" + utc + " UTC)</span></div>" +
-      "<div>" + farTime(c.utc, c.to.lng) + " in " + esc(placeName(c.to.name)) + " · " + fmt(c.ground_km) + " km (" + fmt(c.ground_km * 0.621371) + " miles)</div>" +
+      "<div>" + farTime(c) + " in " + esc(placeName(c.to.name)) + " · " + fmt(c.ground_km) + " km (" + fmt(c.ground_km * 0.621371) + " miles)</div>" +
       "</div>";
-    var credit = '<div class="src">Sky model: <a href="https://github.com/victoriyaforsythe/PyIRI" target="_blank" rel="noopener">NASA PyIRI</a> · ' +
-      'Land: <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a></div>';
     if (j.mystery) {
-      $("#panelBody").innerHTML = head + "</div>" + mysteryHtml(j) + credit;
+      $("#panelBody").innerHTML = head + "</div>" + mysteryHtml(j) + CREDIT;
       $("#panelSummary").textContent = c.call + " · a mystery";
       return;
     }
     var L = b.loss_db;
     var touches = b.events.filter(function (e) { return e.kind === "touched down"; }).length;
     var skims = b.events.filter(nearMiss).length;
+    var allDark = (b.hop_list || []).every(function (h) { return !h.sun_up && !h.sun_down; });
+    // The key: only the layers this path met, lowest first.
+    var met = {};
+    b.events.forEach(function (e) { if (e.kind === "bent back") met[layerOf(e)] = true; });
+    if (L.d_layer >= 0.5) met.D = true;
+    var key = ["D", "E", "F1", "F2"].filter(function (k) { return met[k]; }).map(function (k) {
+      var x = LAYERS[k];
+      return '<li style="--c:' + x.c + '"><b>' + x.name + "</b> " + x.h + "<small>" + x.what + "</small></li>";
+    }).join("");
     var html = head +
       '<div class="big">' +
-      '<div class="tile"><div class="v">' + b.sky_bounces + '</div><div class="k">times the sky bent it back</div></div>' +
-      '<div class="tile"><div class="v">' + touches + '</div><div class="k">times it bounced off the ground' + (skims ? ", and " + skims + " near miss" : "") + "</div></div>" +
+      '<div class="tile"><div class="v">' + b.sky_bounces + '</div><div class="k">' + (b.sky_bounces === 1 ? "time" : "times") + " the sky bent it back</div></div>" +
+      '<div class="tile"><div class="v">' + touches + '</div><div class="k">' + (touches === 1 ? "time" : "times") + " it bounced off the ground" + (skims ? ", and " + plural(skims, "near miss", "near misses") : "") + "</div></div>" +
       "</div></div>" +
+      '<div class="sec"><div class="lbl">The sky layers it met</div><ul class="layers">' + key + "</ul>" +
+      '<div class="hint">' + (reduceMotion ? "Each coloured patch is where a layer bent the signal back." : "Watch the white pulse: each time it hits a layer, the layer ripples.") + "</div></div>" +
       '<div class="sec"><div class="lbl">The trip</div><ol class="story">' + story.map(function (s) {
         return '<li class="' + s.cls + '" style="--c:' + (s.c || "#fff") + '">' + s.t + (s.s ? "<small>" + s.s + "</small>" : "") + "</li>";
       }).join("") + "</ol></div>" +
-      '<div class="sec"><div class="lbl">What it lost on the way</div><div class="loss">' +
+      '<div class="sec"><div class="lbl">What it lost on the way</div>' +
+      '<div class="fade-key"><i style="--c:' + color + '"></i>The line gets thinner and dimmer as the signal gets weaker.</div>' +
+      '<div class="db-note">Radio people count loss in <b>dB</b>. Every 10 dB means ten times weaker.</div><div class="loss">' +
       (L.d_layer < 0.5
-        ? "<div><b>0 dB</b><span>The D layer was gone<small>it was dark the whole way, and the D layer only forms in daylight</small></span></div>"
-        : "<div><b>" + L.d_layer + ' dB</b><span>The D layer ate it<small>a low daytime layer that soaks up signals: ' + leftWords(L.d_layer) + "</small></span></div>") +
+        ? "<div><b>0 dB</b><span>The D layer " + (allDark ? "was gone" : "barely touched it") + "<small>" + (allDark ? "it was dark the whole way, and the D layer only forms in daylight" : "it went up and down through the D layer where the sun was low") + "</small></span></div>"
+        : "<div><b>" + L.d_layer + ' dB</b><span>The D layer ate it<small>' + leftWords(L.d_layer) + "</small></span></div>") +
       "<div><b>" + L.ground + ' dB</b><span>Bouncing off the ground<small>' + leftWords(L.ground) + "</small></span></div>" +
       "<div><b>" + Math.round(L.spreading) + ' dB</b><span>Spreading out<small>over ' + fmt(b.path_km) + " km of travel, " + leftWords(L.spreading) + "</small></span></div>" +
-      "</div></div>" + credit;
+      "</div></div>" + CREDIT;
     $("#panelBody").innerHTML = html;
-    $("#panelSummary").textContent = c.call + " · " + b.sky_bounces + " bends";
+    $("#panelSummary").textContent = c.call + " · " + plural(b.sky_bounces, "bend", "bends");
   }
 
   // ── a contact the model can't explain: show the rays that set off toward it ──
@@ -286,22 +341,50 @@
     var c = j.contact, g = fanGroups(j), place = esc(placeName(c.to.name));
     var degs = function (list) { return list.map(function (r) { return r.elev_deg + "°"; }).join(", "); };
     var lands = g.early.map(function (r) { return r.lands_km; });
-    var sunset = (j.sun_changes || []).filter(function (x) { return x.kind === "sunset"; })[0];
     var items = [];
     if (g.space.length) items.push('<li class="skim" style="--c:#ff7a5c">Some rays punched through the sky and were lost in space<small>aimed at ' + degs(g.space) + "</small></li>");
     if (g.early.length) items.push('<li class="touch" style="--c:' + C.land + '">Some came back down too soon<small>' + fmt(Math.min.apply(null, lands)) + " to " + fmt(Math.max.apply(null, lands)) + " km out, far short of " + place + "</small></li>");
     if (g.glide.length) items.push('<li class="bend" style="--c:' + C.bend + '">Some glided along high up and never came down<small>aimed at ' + degs(g.glide) + "</small></li>");
+    // The "why" is written by hand for each mystery (contacts/<call>.json); this is the fallback.
+    var why = j.why ? esc(j.why) : "The model uses a typical sky for that month. The real sky that day must have been different somewhere along the way. That's the difference between a model and a real contact.";
     return '<div class="sec"><div class="mystery"><b>A mystery!</b>The model couldn\'t find any way for our signal to reach ' + place +
       ". But " + esc(c.call) + " really did hear us.</div></div>" +
       '<div class="sec"><div class="lbl">What the model shows</div><ol class="story">' + items.join("") + "</ol></div>" +
-      '<div class="sec"><div class="lbl">Why?</div><div class="why-text">' +
-      (sunset ? "The sun had set " + fmt(sunset.km) + " km out, so most of the path was in the dark. " : "") +
-      "In the model, the dark winter sky in the far north was too thin to bend " + esc(c.band.replace("m", " m")) + " back down. " +
-      "The real sky that evening must have had more electrons somewhere than the model's typical-month sky. Maybe the northern lights, maybe a dense patch. " +
-      "That's the difference between a model and a measurement.</div></div>";
+      '<div class="sec"><div class="lbl">Why?</div><div class="why-text">' + why + "</div></div>";
   }
+
+  // ── markers: the two ends of this contact, plus every other modeled station to tap ──
+  function endMarks(c) {
+    return [
+      { lat: c.from.lat, lng: c.from.lng, h: 0, el: mk("end", '<div class="tri"></div><div class="t">K1KFX<small>' + esc(kidPlace(c.from.name)) + "</small></div>") },
+      { lat: c.to.lat, lng: c.to.lng, h: 0, el: mk("end", '<div class="tri"></div><div class="t">' + esc(c.call) + "<small>" + esc(placeName(c.to.name)) + "</small></div>") }
+    ];
+  }
+  function stationMarks() {
+    return index.filter(function (p) { return p.file !== curFile && typeof p.lat === "number" && typeof p.lng === "number"; }).map(function (p) {
+      var d = mk("station", '<div class="pin" style="--c:' + (BAND_COLOR[p.band] || "#ffd23f") + '"></div><div class="t">' + esc(p.call) + "<small>" + esc(placeName(p.to)) + "</small></div>");
+      d.setAttribute("role", "button");
+      d.tabIndex = 0;
+      d.setAttribute("aria-label", "Show the path to " + p.call + " in " + placeName(p.to));
+      d.addEventListener("click", function (ev) { ev.stopPropagation(); show(p.file); });
+      d.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); show(p.file); } });
+      return { lat: p.lat, lng: p.lng, h: 0, el: d };
+    });
+  }
+  function endRings(c) {
+    return [{ lat: c.from.lat, lng: c.from.lng }, { lat: c.to.lat, lng: c.to.lng }];
+  }
+  function sunMarks(j) {
+    var c = j.contact;
+    return (j.sun_changes || []).map(function (sc) {
+      var p = gcAt(c.from, c.to, sc.km);
+      return { lat: p.lat, lng: p.lng, h: 0, el: mk("sunset" + (sc.kind === "sunset" ? "" : " up"), '<div class="t">' + sunMark(sc.kind) + "</div>") };
+    });
+  }
+
   function drawMystery(j) {
     var c = j.contact, color = BAND_COLOR[c.band] || "#ffd23f", g = fanGroups(j);
+    anim = null;
     var ground = [];
     for (var km = 0; km <= c.ground_km; km += 100) { var p = gcAt(c.from, c.to, km); ground.push([p.lat, p.lng, 1]); }
     ground.push([c.to.lat, c.to.lng, 1]);
@@ -313,12 +396,10 @@
     (j.fan || []).forEach(function (r) {
       var col = r.escaped ? "rgba(255,122,92,0.9)" : rgba(color, 0.85);
       paths.push({ pts: r.path, color: col, stroke: 2, dl: 1, dg: 0, di: 0, at: 0 });
-      paths.push({ pts: r.path, color: ["rgba(255,255,255,0)", "rgba(255,255,255,0.9)"], stroke: 4, dl: 0.08, dg: 0.92, di: 0, at: 4000 });
+      if (!reduceMotion) paths.push({ pts: r.path, color: ["rgba(255,255,255,0)", "rgba(255,255,255,0.9)"], stroke: 4, dl: 0.08, dg: 0.92, di: 0, at: 4000 });
     });
     world.pathsData(paths);
-    var marks = [];
-    marks.push({ lat: c.from.lat, lng: c.from.lng, h: 0, el: mk("end", '<div class="tri"></div><div class="t">K1KFX<small>' + esc(c.from.name) + "</small></div>") });
-    marks.push({ lat: c.to.lat, lng: c.to.lng, h: 0, el: mk("end", '<div class="tri"></div><div class="t">' + esc(c.call) + "<small>" + esc(placeName(c.to.name)) + "</small></div>") });
+    var marks = endMarks(c);
     function endOf(r) { return r.path[r.path.length - 1]; }
     if (g.space.length) {
       var top = g.space.reduce(function (a, r) { return endOf(r)[2] > endOf(a)[2] ? r : a; });
@@ -334,30 +415,152 @@
       var e3 = endOf(r);
       marks.push({ lat: e3[0], lng: e3[1], h: e3[2], el: mk("bend", '<div class="t">never came down</div><div class="tick"></div>') });
     });
-    (j.sun_changes || []).forEach(function (sc) {
-      var p = gcAt(c.from, c.to, sc.km);
-      marks.push({ lat: p.lat, lng: p.lng, h: 0, el: mk("sunset", '<div class="t">☾ ' + (sc.kind === "sunset" ? "sun set" : "sun up") + "</div>") });
-    });
-    marks.push({ lat: gcAt(c.from, c.to, c.ground_km * 0.62).lat, lng: gcAt(c.from, c.to, c.ground_km * 0.62).lng, h: 0, el: mk("sunset", '<div class="t" style="color:#fff">? no path found ?</div>') });
-    world.htmlElementsData(marks);
-    world.ringsData([{ lat: c.from.lat, lng: c.from.lng }, { lat: c.to.lat, lng: c.to.lng }]);
+    var q = gcAt(c.from, c.to, c.ground_km * 0.62);
+    marks.push({ lat: q.lat, lng: q.lng, h: 0, el: mk("sunset", '<div class="t" style="color:#fff">? no path found ?</div>') });
+    world.htmlElementsData(marks.concat(sunMarks(j), stationMarks()));
+    world.ringsData(endRings(c));
   }
+
+  // ── the signal fading along the path ──
+  // At every point, how many dB the signal has lost since it left: spreading out grows smoothly
+  // with distance (measured from 200 km, so the first stretch doesn't swamp the rest), the D layer
+  // takes its bite where the ray passes through it going up and coming down (on the sunlit
+  // pass, when only one end of the hop is in daylight), and each bounce off the ground takes a
+  // step. The line gets thinner and darker as the signal weakens, reaching its faintest at the
+  // far station (or sooner on a path that loses more than FADE_DB).
+  var FADE_DB = 40;
+  function cumKm(pts) {
+    var out = [0];
+    for (var i = 1; i < pts.length; i++) out.push(out[i - 1] + hav(pts[i - 1], pts[i]));
+    return out;
+  }
+  function lossSteps(b) {
+    var steps = [];
+    (b.hop_list || []).forEach(function (h) {
+      var cut = (h.to_km - h.from_km) * 0.12, d = h.d_layer_db || 0;
+      if (d > 0) {
+        var up = h.sun_up && !h.sun_down ? 1 : (!h.sun_up && h.sun_down ? 0 : 0.5);
+        if (up > 0) steps.push({ km: h.from_km + cut, db: d * up, kind: "D" });
+        if (up < 1) steps.push({ km: h.to_km - cut, db: d * (1 - up), kind: "D" });
+      }
+      if (h.ground_db > 0) steps.push({ km: h.to_km, db: h.ground_db, kind: "ground" });
+    });
+    return steps.sort(function (x, y) { return x.km - y.km; });
+  }
+  function hav(a, b) {
+    var r = Math.PI / 180, la1 = a[0] * r, la2 = b[0] * r, dl = (b[1] - a[1]) * r;
+    var c = Math.sin(la1) * Math.sin(la2) + Math.cos(la1) * Math.cos(la2) * Math.cos(dl);
+    return RE * Math.acos(Math.max(-1, Math.min(1, c)));
+  }
+  function fadeSegments(b, color, cum) {
+    var steps = lossSteps(b), pts = b.path, n = pts.length, si = 0, stepDb = 0;
+    var db = new Array(n), jump = new Array(n);
+    for (var i = 0; i < n; i++) {
+      var before = stepDb;
+      while (si < steps.length && steps[si].km <= cum[i]) { stepDb += steps[si].db; si++; }
+      jump[i] = stepDb - before;
+      db[i] = stepDb + 20 * Math.log10(Math.max(cum[i], 200) / 200);
+    }
+    var scale = Math.max(FADE_DB, db[n - 1]);
+    function look(x) {
+      var t = Math.min(1, x / scale);
+      return { stroke: 6 - 5 * t, color: dim(color, 0.8 * t) };
+    }
+    var segs = [], piece = [pts[0]], pieceDb = db[0];
+    for (var k = 1; k < n; k++) {
+      piece.push(pts[k]);
+      // A new piece every half dB, and always right at a bounce or a D-layer pass, so the steps
+      // land where they happen (the piece before a step is drawn without it).
+      if (db[k] - pieceDb >= 0.5 || jump[k] > 0 || k === n - 1) {
+        var lk = look((pieceDb + db[k] - jump[k]) / 2);
+        segs.push({ pts: piece, color: lk.color, stroke: lk.stroke, dl: 1, dg: 0, di: 0, at: 0 });
+        piece = [pts[k]]; pieceDb = db[k];
+      }
+    }
+    return segs;
+  }
+
+  // ── the ripples: each time the white pulse reaches a bend, that bend's layer ripples (and on a
+  // daytime hop, the D layer ripples red where the signal passes through it). The pulse's place is
+  // read from the globe's own pulse line, so the ripple fires exactly when the pulse arrives. ──
+  var anim = null;
+  function along3d(pts) {
+    var out = [0], prev = null;
+    pts.forEach(function (p, i) {
+      var v = vec(p[0], p[1]), r = 1 + alt(p[2]);
+      v = [v[0] * r, v[1] * r, v[2] * r];
+      if (prev) out.push(out[i - 1] + Math.hypot(v[0] - prev[0], v[1] - prev[1], v[2] - prev[2]));
+      prev = v;
+    });
+    var total = out[out.length - 1] || 1;
+    return out.map(function (x) { return x / total; });
+  }
+  function nearestIdx(cum, km) {
+    var lo = 0, hi = cum.length - 1;
+    while (hi - lo > 1) { var m = (lo + hi) >> 1; if (cum[m] < km) lo = m; else hi = m; }
+    return km - cum[lo] < cum[hi] - km ? lo : hi;
+  }
+  function placeHits() {
+    if (!anim) return;
+    var frac = along3d(anim.pts);
+    anim.hits.forEach(function (h) { h.f = frac[h.i]; });
+  }
+  function pulseHead() {
+    var line = anim.line;
+    if (line && line.material && line.material.dashSize != null) {
+      var m = line.material, a = m.dashSize + m.gapSize, off = (-m.dashOffset) % a;
+      if (off < 0) off += a;
+      return (off / a + PULSE_LEN) % 1;
+    }
+    return ((performance.now() - anim.t0) / PULSE_MS + PULSE_LEN) % 1;
+  }
+  function findPulseLine() {
+    if (!anim) return;
+    var found = null;
+    try {
+      world.scene().traverse(function (o) { if (!found && o.__dashAnimateStep > 0 && o.material && o.material.dashSize != null) found = o; });
+    } catch (e) {}
+    anim.line = found;
+  }
+  function fire(h) {
+    var now = performance.now();
+    var ring = { lat: h.lat, lng: h.lng, h: h.h, c: h.c, r: h.kind === "D" ? 2.2 : 4.5, s: h.kind === "D" ? 3 : 4.5, p: 1e9, a: 0.95, dies: now + 1300 };
+    anim.live = anim.live.filter(function (r) { return r.dies > now; }).concat([ring]);
+    world.ringsData(anim.base.concat(anim.live));
+    if (h.el) { h.el.classList.remove("hit"); void h.el.offsetWidth; h.el.classList.add("hit"); }
+  }
+  function tick() {
+    requestAnimationFrame(tick);
+    if (!anim || reduceMotion || document.hidden) return;
+    var head = pulseHead(), prev = anim.last;
+    anim.last = head;
+    if (prev == null || Math.abs(head - prev) > 0.5 && head > prev) return;
+    anim.hits.forEach(function (h) {
+      if (prev <= head ? (h.f > prev && h.f <= head) : (h.f > prev || h.f <= head)) fire(h);
+    });
+  }
+  requestAnimationFrame(tick);
 
   function drawGlobe(j) {
     if (j.mystery) return drawMystery(j);
     var c = j.contact, b = j.best;
     var color = BAND_COLOR[c.band] || "#ffd23f";
-    world.pathsData([
-      { pts: b.path, color: rgba(color, 0.95), stroke: 3, dl: 1, dg: 0, di: 0, at: 0 },
-      // the pulse: a short bright dash that runs from K1KFX to the far station
-      { pts: b.path, color: ["rgba(255,255,255,0)", "rgba(255,255,255,1)"], stroke: 6, dl: 0.035, dg: 0.965, di: 0, at: 6000 }
-    ]);
-    var marks = [];
-    marks.push({ lat: c.from.lat, lng: c.from.lng, h: 0, el: mk("end", '<div class="tri"></div><div class="t">K1KFX<small>' + esc(c.from.name) + "</small></div>") });
-    marks.push({ lat: c.to.lat, lng: c.to.lng, h: 0, el: mk("end", '<div class="tri"></div><div class="t">' + esc(c.call) + "<small>" + esc(placeName(c.to.name)) + "</small></div>") });
+    var cum = cumKm(b.path);
+    var hits = [], shields = [];
+    var marks = endMarks(c);
     b.events.forEach(function (e) {
       if (e.kind === "bent back") {
-        marks.push({ lat: e.lat, lng: e.lng, h: e.height_km, el: mk("bend", '<div class="t">bent back<small>' + fmt(e.height_km) + " km up</small></div><div class=\"tick\"></div>") });
+        var L = LAYERS[layerOf(e)];
+        var el = mk("bend", '<div class="t" style="color:' + L.c + '">' + L.name + "<small>bent it back · " + fmt(e.height_km) + " km up</small></div><div class=\"tick\" style=\"--c:" + L.c + "\"></div>");
+        marks.push({ lat: e.lat, lng: e.lng, h: e.height_km, el: el });
+        hits.push({ i: nearestIdx(cum, e.km), lat: e.lat, lng: e.lng, h: e.height_km, c: L.c, el: el, kind: "bend" });
+        // The layer itself: a short glowing patch at the height where it bent the signal back.
+        var span = [];
+        for (var d = -300; d <= 300; d += 50) {
+          var p = gcAt(c.from, c.to, Math.max(0, Math.min(c.ground_km, e.km + d)));
+          span.push([p.lat, p.lng, e.height_km]);
+        }
+        shields.push({ pts: span, color: rgba(L.c, 0.55), stroke: 2.5, dl: 1, dg: 0, di: 0, at: 0 });
       } else if (e.kind === "touched down") {
         var sea = e.over === "sea";
         marks.push({ lat: e.lat, lng: e.lng, h: 0, el: mk("touch", '<div class="dot" style="background:' + (sea ? C.sea : C.land) + '"></div><div class="t" style="color:' + (sea ? "#8cc4ff" : "#e0b088") + '">' + (sea ? "touched sea" : "touched land") + "</div>") });
@@ -365,12 +568,22 @@
         marks.push({ lat: e.lat, lng: e.lng, h: e.height_km, el: mk("skim", '<div class="dot" style="background:' + C.skim + '"></div><div class="t" style="color:#ffe27a">' + (nearMiss(e) ? "skimmed past" : "stayed up") + '<small>' + fmt(e.height_km) + " km up</small></div>") });
       }
     });
-    (j.sun_changes || []).forEach(function (sc) {
-      var p = gcAt(c.from, c.to, sc.km);
-      marks.push({ lat: p.lat, lng: p.lng, h: 0, el: mk("sunset", '<div class="t">☾ ' + (sc.kind === "sunset" ? "sun set" : "sun up") + "</div>") });
+    // Daytime D-layer passes ripple red, smaller: the layer that soaks signal up.
+    lossSteps(b).forEach(function (s) {
+      if (s.kind !== "D" || s.db < 0.5) return;
+      var i = nearestIdx(cum, s.km), p = b.path[i];
+      hits.push({ i: i, lat: p[0], lng: p[1], h: p[2], c: LAYERS.D.c, kind: "D" });
     });
-    world.htmlElementsData(marks);
-    world.ringsData([{ lat: c.from.lat, lng: c.from.lng }, { lat: c.to.lat, lng: c.to.lng }]);
+    world.pathsData(shields.concat(fadeSegments(b, color, cum), reduceMotion ? [] : [
+      // the pulse: a short bright dash that runs from K1KFX to the far station
+      { pts: b.path, color: ["rgba(255,255,255,0)", "rgba(255,255,255,0.9)"], stroke: 4, dl: PULSE_LEN, dg: 1 - PULSE_LEN, di: 0, at: PULSE_MS }
+    ]));
+    world.htmlElementsData(marks.concat(sunMarks(j), stationMarks()));
+    var base = endRings(c);
+    world.ringsData(base);
+    anim = { pts: b.path, hits: hits, base: base, live: [], line: null, t0: performance.now(), last: null };
+    placeHits();
+    setTimeout(findPulseLine, 60);
   }
 
   // ── camera: from beside the path (the side nearer south) and a little above, so both ends
@@ -384,8 +597,9 @@
   function wide() { return window.innerWidth > 820; }
   function freeRect() {
     var W = window.innerWidth, H = window.innerHeight, l = 0, t = 60, b = 132;
-    if (wide()) l = $("#panel").getBoundingClientRect().right + 8;
-    else t = 116;
+    var box = $("#panel").getBoundingClientRect();
+    if (wide()) l = box.right + 8;
+    else t = Math.max(116, box.bottom + 8); // the picker (and the folded story) sit on top
     return { x: l, y: t, w: Math.max(120, W - l), h: Math.max(120, H - t - b), W: W, H: H };
   }
   // The path rides on the far side of the globe from the camera's offset (camera south → path on
@@ -426,7 +640,17 @@
     applyView();
     world.pointOfView({ lat: cam.lat, lng: cam.lng, altitude: (0.75 + span / 95) * narrow * (cur.mystery ? 1.2 : 1) }, ms == null ? 1600 : ms);
   }
-  window.addEventListener("resize", function () { world.width(window.innerWidth).height(window.innerHeight); applyView(); });
+  // A resize keeps the view; turning a tablet (portrait ↔ landscape) frames the path again.
+  var portrait = window.innerHeight > window.innerWidth, resizeT = null;
+  window.addEventListener("resize", function () {
+    world.width(window.innerWidth).height(window.innerHeight);
+    applyView();
+    clearTimeout(resizeT);
+    resizeT = setTimeout(function () {
+      var p = window.innerHeight > window.innerWidth;
+      if (p !== portrait) { portrait = p; overview(600); }
+    }, 300);
+  });
 
   // ── the height slider ──
   var stretchIn = $("#stretchIn");
@@ -438,17 +662,21 @@
     if (stretch <= 1) {
       s.textContent = "True scale";
       s.classList.add("true");
-      w.textContent = "This is real size. The sky the signal used is only about 4% of the way to Earth's center, like the peel on an apple.";
+      w.textContent = "This is real size. The sky the signal used is as thin as the peel on an apple.";
     } else {
       s.textContent = "Height stretched " + stretch + " times";
       s.classList.remove("true");
       w.textContent = "Stretched so you can see the hops. Slide all the way left to see true scale.";
     }
+    stretchIn.setAttribute("aria-valuetext", s.textContent);
   }
   function redraw() {
     pending = false;
     world.pathPointAlt(function (p) { return alt(p[2]); });
     world.htmlAltitude(function (d) { return alt(d.h) + 0.004; });
+    world.ringAltitude(function (d) { return d.h ? alt(d.h) : 0.0015; });
+    placeHits();
+    if (anim) { anim.last = null; setTimeout(findPulseLine, 60); }
   }
   stretchIn.addEventListener("input", function () {
     stretch = +stretchIn.value;
@@ -457,42 +685,64 @@
   });
 
   // ── panel and menu ──
-  $("#panelToggle").addEventListener("click", function () { $("#panel").classList.toggle("closed"); });
-  if (wide()) $("#panel").classList.remove("closed");
+  var toggle = $("#panelToggle");
+  function setFold(closed) {
+    $("#panel").classList.toggle("closed", closed);
+    toggle.setAttribute("aria-expanded", String(!closed));
+  }
+  toggle.addEventListener("click", function () { setFold(!$("#panel").classList.contains("closed")); setTimeout(applyView, 0); });
+  setFold(!wide());
   $("#pickBox").addEventListener("change", function (ev) {
     if (ev.target.id === "pick" && ev.target.value !== curFile) show(ev.target.value);
   });
   var menu = $("#menu"), menuBtn = $("#menuBtn");
-  menuBtn.addEventListener("click", function (ev) { ev.stopPropagation(); menu.hidden = !menu.hidden; menuBtn.setAttribute("aria-expanded", String(!menu.hidden)); });
-  document.addEventListener("click", function (ev) { if (!menu.hidden && !menu.contains(ev.target)) { menu.hidden = true; menuBtn.setAttribute("aria-expanded", "false"); } });
+  function setMenu(open) { menu.hidden = !open; menuBtn.setAttribute("aria-expanded", String(open)); }
+  menuBtn.addEventListener("click", function (ev) { ev.stopPropagation(); setMenu(menu.hidden); });
+  document.addEventListener("click", function (ev) { if (!menu.hidden && !menu.contains(ev.target)) setMenu(false); });
+  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && !menu.hidden) { setMenu(false); menuBtn.focus(); } });
 
   // ── data ──
-  var index = [], curFile = null;
+  var index = [], curFile = null, asked = 0;
   function oops(msg) { var e = $("#empty"); e.hidden = false; e.textContent = msg; }
   function show(file) {
+    var me = ++asked;
     return fetch("paths/" + encodeURIComponent(file))
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (j) {
-        cur = j; curFile = file;
+        if (me !== asked) return; // a newer pick is on its way: let it win
+        var was = { cur: cur, file: curFile, story: story };
+        try {
+          cur = j; curFile = file;
+          story = j.mystery ? [] : buildStory(j);
+          drawPicker(); drawPanel(j); drawGlobe(j);
+        } catch (err) {
+          // Put the last good path back, and say the file is the problem (not the connection).
+          cur = was.cur; curFile = was.file; story = was.story;
+          if (cur) { try { drawPanel(cur); drawGlobe(cur); } catch (e2) {} }
+          var bad = new Error("draw"); bad.draw = true; throw bad;
+        }
+        $("#empty").hidden = true;
         sunLL = j.sun; sunU.value = sunVec();
-        story = j.mystery ? [] : buildStory(j);
-        drawPanel(j);
-        drawGlobe(j);
         $("#stretch").hidden = false;
         sayStretch();
         applyView();
         overview();
         try { history.replaceState(null, "", "?c=" + encodeURIComponent(file.replace(/\.json$/, ""))); } catch (e) {}
       })
-      .catch(function () { oops("That path didn't load. Check the connection and try again."); });
+      .catch(function (err) {
+        if (me !== asked) return;
+        drawPicker(); // shows the last good contact again, so the failed one can be picked again
+        oops(err && err.draw ? "That path's file has a problem, so it can't be drawn. Pick another one." : "That path didn't load. Check the connection and try again.");
+      });
   }
   fetch("paths/index.json", { cache: "no-store" })
     .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(function (j) {
-      index = j.paths || [];
-      if (!index.length) return oops("No paths worked out yet.");
+      index = (j.paths || []).filter(function (p) { return p && p.file; });
+      if (!index.length) { $("#panel").hidden = true; return oops("No paths worked out yet."); }
       var want = new URLSearchParams(location.search).get("c");
       var hit = index.filter(function (p) { return want && p.file === want + ".json"; })[0] || index[0];
+      drawPicker();
       applyView();
       return show(hit.file);
     })

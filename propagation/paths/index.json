@@ -8,6 +8,8 @@
    "mode": "FT8",
    "utc": "2026-12-04T15:44:58Z",
    "to": "Madagascar (LH43)",
+   "lat": -16.5,
+   "lng": 49,
    "continent": "Africa",
    "km": 15772,
    "sky_bounces": 5
@@ -19,6 +21,8 @@
    "mode": "FT4",
    "utc": "2026-12-10T20:20:58Z",
    "to": "Chad (JK72)",
+   "lat": 12.5,
+   "lng": 15,
    "continent": "Africa",
    "km": 10855,
    "sky_bounces": 4
@@ -30,6 +34,8 @@
    "mode": "FT4",
    "utc": "2026-12-10T21:11:30Z",
    "to": "Japan (PM86)",
+   "lat": 36.5,
+   "lng": 137,
    "continent": "Asia",
    "km": 9813,
    "sky_bounces": 5
@@ -41,6 +47,8 @@
    "mode": "SSB",
    "utc": "2026-12-10T21:51:45Z",
    "to": "Costa Rica (EJ89bt)",
+   "lat": 9.813,
+   "lng": -83.875,
    "continent": "Central America",
    "km": 3680,
    "sky_bounces": 2
@@ -52,6 +60,8 @@
    "mode": "FT8",
    "utc": "2026-12-06T02:35:58Z",
    "to": "Greece (KM17)",
+   "lat": 37.5,
+   "lng": 23,
    "continent": "Europe",
    "km": 9367,
    "sky_bounces": 3
@@ -63,6 +73,8 @@
    "mode": "FT4",
    "utc": "2026-12-10T21:15:13Z",
    "to": "Sweden (KP04)",
+   "lat": 64.5,
+   "lng": 21,
    "continent": "Europe",
    "km": 7118,
    "sky_bounces": null,
@@ -75,6 +87,8 @@
    "mode": "FT8",
    "utc": "2026-12-06T21:14:13Z",
    "to": "Australia (QF59tl)",
+   "lat": -30.521,
+   "lng": 151.625,
    "continent": "Oceania",
    "km": 13893,
    "sky_bounces": 5
@@ -86,6 +100,8 @@
    "mode": "FT8",
    "utc": "2026-12-06T20:28:58Z",
    "to": "Fiji (RH82)",
+   "lat": -17.5,
+   "lng": 177,
    "continent": "Oceania",
    "km": 10966,
    "sky_bounces": 3
@@ -97,6 +113,8 @@
    "mode": "FT8",
    "utc": "2026-12-04T15:51:28Z",
    "to": "Chile (FF30)",
+   "lat": -39.5,
+   "lng": -73,
    "continent": "South America",
    "km": 9235,
    "sky_bounces": 3
@@ -108,10 +126,12 @@
    "mode": "FT8",
    "utc": "2026-12-06T21:17:13Z",
    "to": "Brazil (GG51)",
+   "lat": -28.5,
+   "lng": -49,
    "continent": "South America",
    "km": 9140,
    "sky_bounces": 4
   }
  ],
- "updated": "2026-12-11T22:03:37.564Z"
+ "updated": "2026-12-11T22:18:15.200Z"
 }

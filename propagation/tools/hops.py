@@ -1,7 +1,7 @@
 """Trace an HF signal through the modeled ionosphere along a great-circle path.
 
 Proof of concept for the K1KFX globe. One contact in, one JSON file out.
-  - Ionosphere: NASA PyIRI (International Reference Ionosphere) for the date, UT and path.
+  - Ionosphere: PyIRI (U.S. Naval Research Laboratory; International Reference Ionosphere) for the date, UT and path.
   - Rays: 2-D ray tracing in a spherical earth (no magnetic field, no collisions),
     refractive index n^2 = 1 - 80.6 Ne / f^2.
   - Losses: free-space spreading, D-layer absorption (George-Bradley / ITU-style formula,
@@ -308,6 +308,8 @@ if __name__ == '__main__':
     c = json.load(open(sys.argv[1]))
     res = run(c)
     s = json.dumps(res, separators=(',', ':')).replace('"from_"', '"from"')
+    import os
+    os.makedirs(os.path.dirname(os.path.abspath(sys.argv[2])), exist_ok=True)
     open(sys.argv[2], 'w').write(s)
     print(len(s), 'bytes')
     for m in res['modes']:

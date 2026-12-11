@@ -1,1 +1,1 @@
-{"call":"PP5BA","name":"Brazil (GG51)","lat":-28.5,"lon":-49,"my_name":"Lincoln, Nebraska","my_lat":40.8136,"my_lon":-96.7026,"band":"15m","mode":"FT8","freq_mhz":21.074,"utc":"2026-12-06T21:17:13Z","when":{"year":2026,"month":12,"day":6,"hour":21,"minute":17},"f107":110}
+{"call":"PP5BA","name":"Brazil (GG51)","lat":-28.5,"lon":-49,"my_name":"Lincoln, Nebraska","my_lat":40.8136,"my_lon":-96.7026,"band":"15m","mode":"FT8","freq_mhz":21.074,"utc":"2026-12-06T21:17:13Z","when":{"year":2026,"month":12,"day":6,"hour":21,"minute":17},"f107":110,"tz":"America/Sao_Paulo"}

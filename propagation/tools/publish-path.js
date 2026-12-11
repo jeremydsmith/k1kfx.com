@@ -134,15 +134,30 @@ function gcKm(a, b) {
   return 6371 * Math.acos(Math.max(-1, Math.min(1, c)));
 }
 
+// Extras kept by hand in contacts/<call>.json: the far station's time zone (so the page shows
+// real local time) and, for a mystery, a hand-written "why".
+function extras(call) {
+  const f = path.join(__dirname, "contacts", call.toLowerCase().replace(/[^a-z0-9]+/g, "_") + ".json");
+  if (!fs.existsSync(f)) return {};
+  const c = JSON.parse(fs.readFileSync(f, "utf8"));
+  return { tz: c.tz, why: c.why };
+}
+function withExtras(contact) {
+  const x = extras(contact.call), out = Object.assign({}, contact);
+  if (x.tz) out.to = Object.assign({}, contact.to, { tz: x.tz });
+  return out;
+}
+
 function slim(h, countries) {
   const iono0 = h.ionosphere || [];
+  h = Object.assign({}, h, { contact: withExtras(h.contact) });
   if (!h.modes || !h.modes.length) {
     return {
       v: 1, model: h.model, contact: h.contact, f107: h.f107, r12: h.r12, sun: h.sun,
       sun_home_deg: iono0.length ? iono0[0].sun_deg : null,
       sun_far_deg: iono0.length ? iono0[iono0.length - 1].sun_deg : null,
       sun_changes: sunChanges(iono0),
-      mystery: true, best: null, fan: fanRays(h),
+      mystery: true, best: null, fan: fanRays(h), why: extras(h.contact.call).why || null,
       min_foF2: iono0.reduce((m, x) => (x.foF2 != null && x.foF2 < m ? x.foF2 : m), 99)
     };
   }
@@ -174,11 +189,28 @@ function slim(h, countries) {
 }
 
 async function main() {
-  const files = process.argv.slice(2);
-  if (!files.length) { console.error("usage: node publish-path.js <hops.json> [...]"); process.exit(2); }
+  const args = process.argv.slice(2);
+  // --remove <file.json> takes a published path off the page (file and index entry).
+  if (args[0] === "--remove") {
+    const idxFile = path.join(OUT, "index.json");
+    const idx = JSON.parse(fs.readFileSync(idxFile, "utf8"));
+    for (const name of args.slice(1)) {
+      idx.paths = idx.paths.filter((p) => p.file !== path.basename(name));
+      const pf = path.join(OUT, path.basename(name));
+      if (fs.existsSync(pf)) fs.unlinkSync(pf);
+      console.log("removed", path.basename(name));
+    }
+    fs.writeFileSync(idxFile, JSON.stringify(idx, null, 1) + "\n");
+    return;
+  }
+  const files = args;
+  if (!files.length) { console.error("usage: node publish-path.js <hops.json> [...]   |   node publish-path.js --remove <file.json> [...]"); process.exit(2); }
   const topo = process.env.COUNTRIES
     ? JSON.parse(fs.readFileSync(process.env.COUNTRIES, "utf8"))
-    : await (await fetch(COUNTRIES_URL)).json();
+    : await fetch(COUNTRIES_URL).then((r) => {
+      if (!r.ok) throw new Error("couldn't fetch country outlines (" + r.status + "); set COUNTRIES=<countries-110m.json> to work offline");
+      return r.json();
+    });
   const countries = decodeCountries(topo);
   fs.mkdirSync(OUT, { recursive: true });
   const idxFile = path.join(OUT, "index.json");
@@ -190,7 +222,7 @@ async function main() {
     fs.writeFileSync(path.join(OUT, name), JSON.stringify(s));
     const entry = {
       file: name, call: s.contact.call, band: s.contact.band, mode: s.contact.mode, utc: s.contact.utc,
-      to: s.contact.to.name, continent: continentAt(s.contact.to.lat, s.contact.to.lng),
+      to: s.contact.to.name, lat: s.contact.to.lat, lng: s.contact.to.lng, continent: continentAt(s.contact.to.lat, s.contact.to.lng),
       km: s.contact.ground_km, sky_bounces: s.best ? s.best.sky_bounces : null
     };
     if (s.mystery) entry.mystery = true;
