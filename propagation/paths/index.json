@@ -1,0 +1,117 @@
+{
+ "v": 1,
+ "paths": [
+  {
+   "file": "5R8IC-20261204T1545Z.json",
+   "call": "5R8IC",
+   "band": "10m",
+   "mode": "FT8",
+   "utc": "2026-12-04T15:44:58Z",
+   "to": "Madagascar (LH43)",
+   "continent": "Africa",
+   "km": 15772,
+   "sky_bounces": 5
+  },
+  {
+   "file": "TT1GD-20261210T2021Z.json",
+   "call": "TT1GD",
+   "band": "20m",
+   "mode": "FT4",
+   "utc": "2026-12-10T20:20:58Z",
+   "to": "Chad (JK72)",
+   "continent": "Africa",
+   "km": 10855,
+   "sky_bounces": 4
+  },
+  {
+   "file": "JA9KRO-20261210T2112Z.json",
+   "call": "JA9KRO",
+   "band": "20m",
+   "mode": "FT4",
+   "utc": "2026-12-10T21:11:30Z",
+   "to": "Japan (PM86)",
+   "continent": "Asia",
+   "km": 9813,
+   "sky_bounces": 5
+  },
+  {
+   "file": "TI3IEY-20261210T2152Z.json",
+   "call": "TI3IEY",
+   "band": "20m",
+   "mode": "SSB",
+   "utc": "2026-12-10T21:51:45Z",
+   "to": "Costa Rica (EJ89bt)",
+   "continent": "Central America",
+   "km": 3680,
+   "sky_bounces": 2
+  },
+  {
+   "file": "SV1BLD-20261206T0236Z.json",
+   "call": "SV1BLD",
+   "band": "40m",
+   "mode": "FT8",
+   "utc": "2026-12-06T02:35:58Z",
+   "to": "Greece (KM17)",
+   "continent": "Europe",
+   "km": 9367,
+   "sky_bounces": 3
+  },
+  {
+   "file": "SM2LIY-20261210T2115Z.json",
+   "call": "SM2LIY",
+   "band": "20m",
+   "mode": "FT4",
+   "utc": "2026-12-10T21:15:13Z",
+   "to": "Sweden (KP04)",
+   "continent": "Europe",
+   "km": 7118,
+   "sky_bounces": null,
+   "mystery": true
+  },
+  {
+   "file": "VK2ZLX-20261206T2114Z.json",
+   "call": "VK2ZLX",
+   "band": "15m",
+   "mode": "FT8",
+   "utc": "2026-12-06T21:14:13Z",
+   "to": "Australia (QF59tl)",
+   "continent": "Oceania",
+   "km": 13893,
+   "sky_bounces": 5
+  },
+  {
+   "file": "3D2USU-20261206T2029Z.json",
+   "call": "3D2USU",
+   "band": "10m",
+   "mode": "FT8",
+   "utc": "2026-12-06T20:28:58Z",
+   "to": "Fiji (RH82)",
+   "continent": "Oceania",
+   "km": 10966,
+   "sky_bounces": 3
+  },
+  {
+   "file": "CA6SNT-20261204T1551Z.json",
+   "call": "CA6SNT",
+   "band": "10m",
+   "mode": "FT8",
+   "utc": "2026-12-04T15:51:28Z",
+   "to": "Chile (FF30)",
+   "continent": "South America",
+   "km": 9235,
+   "sky_bounces": 3
+  },
+  {
+   "file": "PP5BA-20261206T2117Z.json",
+   "call": "PP5BA",
+   "band": "15m",
+   "mode": "FT8",
+   "utc": "2026-12-06T21:17:13Z",
+   "to": "Brazil (GG51)",
+   "continent": "South America",
+   "km": 9140,
+   "sky_bounces": 4
+  }
+ ],
+ "updated": "2026-12-11T22:03:37.564Z"
+}
