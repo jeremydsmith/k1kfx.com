@@ -50,7 +50,7 @@
 <h1>Park <span>setup</span></h1>
 
 <input id="q" type="search" placeholder="Park name or number" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
-<div class="hint">Tap a park to add it. Add as many as you like: each gets its own location. <span class="done">Green</span> = you've activated it. <span class="never">Never activated</span> = nobody has yet.</div>
+<div class="hint">Tap a park to add it. Add as many as you like: each gets its own location. <span class="done">Green</span> = you've activated it.</div>
 <div class="chips" id="chips"></div>
 <button class="go" id="look" hidden>Look up</button>
 <div class="list" id="results"></div>
@@ -81,7 +81,7 @@ async function api(path, body) {
 function show(el, html, cls) { const e = $(el); e.className = cls || ""; e.innerHTML = html; e.hidden = !html; }
 function status(p) {
   if (p.activations == null) return "";
-  return p.activations ? 'Activated ' + p.activations + '×' : '<span class="never">Never activated</span>';
+  return p.activations ? 'Activated ' + p.activations + '×' : '';
 }
 
 $("q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(find, 200); });
@@ -134,7 +134,7 @@ async function preview() {
     if (x.err) return '<div class="card"><div class="big">' + esc(x.ref) + '</div><div class="msg err">' + esc(x.err) + '</div></div>';
     const L = x.p.location, k = x.p.parks[0];
     return '<div class="card"><div class="big">' + esc(L.name) + '</div>' +
-      '<div class="meta">' + [esc(L.grid), esc((L.city || "") + (L.state ? ", " + L.state : "")), L.cq ? "CQ " + esc(L.cq) + " · ITU " + esc(L.itu) : "", status(k)].filter(Boolean).join(" · ") + '</div>' +
+      '<div class="meta">' + [esc((L.city || "") + (L.state ? ", " + L.state : "")), status(k)].filter(Boolean).join(" · ") + '</div>' +
       (x.p.exists ? '<div class="msg warn">Already set up as “' + esc(x.p.exists) + '”.</div>' : '') + '</div>';
   }).join("");
   if (first) html += '<div class="hint">Each copies ' + esc(first.p.location.copiedFrom) + ' · ' + esc(first.p.location.callsign) + ' · ' + esc(first.p.location.power) + ' W</div>';
