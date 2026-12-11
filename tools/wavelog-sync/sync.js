@@ -209,6 +209,11 @@ async function main() {
     if (o.g) q.g = o.g;
     reused++;
   }
+  // A US state code that isn't a real state (a typo like "0R", carried over from an old upload)
+  // is dropped, so the lookup below can find the right one.
+  let badStates = 0;
+  for (const q of fresh) if (q.st && [291, 6, 110].includes(q.d) && !G.stateCentre(q.st, q.d)) { delete q.st; badStates++; }
+  if (badStates) log("dropped", badStates, "state code" + (badStates === 1 ? "" : "s") + " that aren't US states");
   const parks = Object.assign({}, cur.json.parks || {});
   await A.locate(fresh, { parks, qrz: callook, parkLookup: parkGrid });
   fresh.sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : 0);
