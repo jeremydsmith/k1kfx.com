@@ -101,7 +101,7 @@ async function find() {
     const warn = j.warn ? '<div class="msg err">' + esc(j.warn) + '</div>' : "";
     show("results", warn + (j.results.length ? j.results.map(p =>
       '<div class="row" data-ref="' + esc(p.ref) + '"><div class="n"><div class="name' + (p.mine ? " done" : "") + '">' + (p.mine ? "✓ " : "") + esc(p.name) + '</div>' +
-      '<div class="meta">' + (p.setUp ? '<span class="tag setup">Set up</span> ' : '') + esc(p.ref) + ' · ' + esc(p.where) + ' · ' + p.mi + ' mi · ' + status(p) + '</div></div></div>').join("")
+      '<div class="meta">' + (p.setUp ? '<span class="tag setup">Set up</span> ' : '') + [esc(p.ref), esc(p.where), p.mi == null ? "" : p.mi + " mi", status(p)].filter(Boolean).join(" · ") + '</div></div></div>').join("")
       : (/^[a-z0-9]{1,4}-\d{4,5}$/i.test(q) ? '<div class="row" data-ref="' + esc(q.toUpperCase()) + '"><div class="n"><div class="name">' + esc(q.toUpperCase()) + '</div><div class="meta">Not in the regional list — look it up on POTA</div></div></div>' : '<div class="hint">No parks match.</div>')), "list");
   } catch (e) { show("results", '<div class="msg err">' + esc(e.message) + '</div>'); }
 }

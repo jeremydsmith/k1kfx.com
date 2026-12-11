@@ -120,6 +120,17 @@ function search(q) {
     .slice(0, 15).map(x => x[1]);
 }
 
+// Parks outside the regional list, by name, from POTA's own search (only when the list has few matches).
+async function potaSearch(q) {
+  try {
+    const r = await timed("https://api.pota.app/lookup?search=" + encodeURIComponent(q) + "&size=15", {}, 8000);
+    const j = r.ok ? await r.json() : [];
+    return (Array.isArray(j) ? j : []).filter(x => x.type === "park" && REF.test(x.value))
+      .map(x => ({ reference: x.value, name: String(x.display || "").replace(/^\S+\s+/, ""), locationDesc: x.value.split("-")[0], grid: "", mi: null, activations: null }))
+      .sort((a, b) => (b.reference.startsWith("US-") - a.reference.startsWith("US-"))); // US parks first
+  } catch (e) { return []; }
+}
+
 // Nearest town, for the location's city field (OpenStreetMap; one call per new park).
 const townCache = {};
 async function town(p) {
@@ -288,7 +299,13 @@ http.createServer(async (req, res) => {
       let list = [], warn = "";
       try { list = await stations(); } catch (e) { warn = "Couldn't read your Wavelog locations: " + e.message; }
       const setUp = new Set(list.flatMap(refsOf));
-      return send(res, 200, { warn, results: search(u.searchParams.get("q") || "").map(p => ({ ref: p.reference, name: p.name, where: p.locationDesc, grid: p.grid, mi: Math.round(p.mi), activations: p.activations, setUp: setUp.has(p.reference), mine: activated.has(p.reference) })) });
+      const q = (u.searchParams.get("q") || "").trim();
+      let found = search(q);
+      if (found.length < 5 && q.length >= 3 && !REF.test(q.toUpperCase())) {
+        const have = new Set(found.map(p => p.reference));
+        found = found.concat((await potaSearch(q)).filter(p => !have.has(p.reference))).slice(0, 15);
+      }
+      return send(res, 200, { warn, results: found.map(p => ({ ref: p.reference, name: p.name, where: p.locationDesc, grid: p.grid, mi: p.mi == null ? null : Math.round(p.mi), activations: p.activations, setUp: setUp.has(p.reference), mine: activated.has(p.reference) })) });
     }
     if (req.method === "GET" && u.pathname === "/api/recent") return send(res, 200, { recent });
     if (req.method === "POST" && u.pathname === "/api/preview") {
