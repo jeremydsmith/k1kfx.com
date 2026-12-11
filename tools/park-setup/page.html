@@ -50,7 +50,7 @@
 <h1>Park <span>setup</span></h1>
 
 <input id="q" type="search" placeholder="Park name or number" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
-<div class="hint">Tap a park to add it. Add more than one for an N-fer. <span class="done">Green</span> = you've activated it. <span class="never">Never activated</span> = nobody has yet.</div>
+<div class="hint">Tap a park to add it. Add as many as you like: each gets its own location. <span class="done">Green</span> = you've activated it. <span class="never">Never activated</span> = nobody has yet.</div>
 <div class="chips" id="chips"></div>
 <button class="go" id="look" hidden>Look up</button>
 <div class="list" id="results"></div>
@@ -122,35 +122,46 @@ $("chips").addEventListener("click", e => {
   if (picked.length) preview(); else show("preview", "");
 });
 
+// One location per park (no N-fers): preview each, then create them all with one tap.
+let plans = [];
 async function preview() {
   show("preview", '<div class="card">Looking up…</div>');
-  try {
-    const p = await api("/api/preview", { refs: picked });
-    const L = p.location;
-    let html = '<div class="card"><div class="big">' + esc(L.name) + '</div>' +
-      p.parks.map(k => '<div class="meta">' + esc(k.ref) + (status(k) ? ' · ' + status(k) : '') + '</div>').join("") +
-      '<dl><dt>Grid</dt><dd>' + esc(L.grid) + '</dd><dt>Near</dt><dd>' + esc(L.city || "—") + (L.state ? ", " + esc(L.state) : "") + '</dd>' +
-      '<dt>Call</dt><dd>' + esc(L.callsign) + ' · ' + esc(L.power) + ' W</dd>' + (L.cq ? '<dt>Zones</dt><dd>CQ ' + esc(L.cq) + ' · ITU ' + esc(L.itu) + '</dd>' : '') + '<dt>Copies</dt><dd>' + esc(L.copiedFrom) + '</dd></dl></div>';
-    if (p.exists) html += '<div class="msg warn">Already set up as “' + esc(p.exists) + '”. Pick it in qFT8.</div>';
-    else {
-      if (p.partly.length) html += '<div class="msg warn">' + p.partly.map(x => esc(x.ref) + ' already has “' + esc(x.name) + '”.').join("<br>") + ' This makes a new location for the combination.</div>';
-      html += '<button class="go" id="create">Create location</button>';
-    }
-    html += '<button class="plain" id="clear">Start over</button>';
-    show("preview", html);
-    if ($("create")) $("create").onclick = create;
-    $("clear").onclick = reset;
-  } catch (e) { show("preview", '<div class="msg err">' + esc(e.message) + '</div><button class="plain" id="clear">Start over</button>'); $("clear").onclick = reset; }
+  const refs = picked.slice();
+  plans = await Promise.all(refs.map(ref => api("/api/preview", { refs: [ref] }).then(p => ({ ref, p }), e => ({ ref, err: e.message }))));
+  if (refs.join() !== picked.join()) return; // changed while looking up
+  const todo = plans.filter(x => x.p && !x.p.exists), first = plans.find(x => x.p);
+  let html = plans.map(x => {
+    if (x.err) return '<div class="card"><div class="big">' + esc(x.ref) + '</div><div class="msg err">' + esc(x.err) + '</div></div>';
+    const L = x.p.location, k = x.p.parks[0];
+    return '<div class="card"><div class="big">' + esc(L.name) + '</div>' +
+      '<div class="meta">' + [esc(L.grid), esc((L.city || "") + (L.state ? ", " + L.state : "")), L.cq ? "CQ " + esc(L.cq) + " · ITU " + esc(L.itu) : "", status(k)].filter(Boolean).join(" · ") + '</div>' +
+      (x.p.exists ? '<div class="msg warn">Already set up as “' + esc(x.p.exists) + '”.</div>' : '') + '</div>';
+  }).join("");
+  if (first) html += '<div class="hint">Each copies ' + esc(first.p.location.copiedFrom) + ' · ' + esc(first.p.location.callsign) + ' · ' + esc(first.p.location.power) + ' W</div>';
+  html += '<button class="plain" id="more">+ Add another park</button>';
+  if (todo.length) html += '<button class="go" id="create">Create ' + (todo.length === 1 ? "location" : todo.length + " locations") + '</button>';
+  html += '<button class="plain" id="clear">Start over</button>';
+  show("preview", html);
+  $("more").onclick = () => { window.scrollTo(0, 0); $("q").focus(); };
+  if ($("create")) $("create").onclick = create;
+  $("clear").onclick = reset;
 }
 async function create() {
-  const b = $("create"); b.disabled = true; b.textContent = "Creating…";
-  try {
-    const j = await api("/api/create", { refs: picked });
-    show("preview", "");
-    show("msg", j.already ? "Already set up as “" + esc(j.name) + "”. Pick it in qFT8."
-      : "✓ Created “" + esc(j.name) + "” and linked it to your logbook.<br>Now pick it in qFT8.", j.already ? "msg warn" : "msg ok");
-    picked = []; drawChips(); loadRecent();
-  } catch (e) { b.disabled = false; b.textContent = "Create location"; show("msg", esc(e.message), "msg err"); }
+  const b = $("create"); b.disabled = true;
+  const todo = plans.filter(x => x.p && !x.p.exists), done = [];
+  for (let i = 0; i < todo.length; i++) {
+    b.textContent = "Creating " + (i + 1) + " of " + todo.length + "…";
+    try {
+      const j = await api("/api/create", { refs: [todo[i].ref] });
+      done.push({ ok: true, text: (j.already ? "Already set up: " : "✓ ") + j.name });
+    } catch (e) { done.push({ ok: false, text: "✗ " + todo[i].ref + ": " + e.message }); }
+  }
+  const bad = done.filter(d => !d.ok).length;
+  show("preview", "");
+  show("msg", done.map(d => esc(d.text)).join("<br>") + (bad ? "" : "<br>Linked to your logbook. Pick each park in qFT8."), bad ? "msg err" : "msg ok");
+  picked = picked.filter(ref => done.some(d => !d.ok && d.text.includes(ref))); // keep only failures, to retry
+  drawChips(); loadRecent();
+  if (picked.length) preview();
 }
 function reset() { picked = []; drawChips(); show("preview", ""); show("msg", ""); $("q").focus(); }
 async function loadRecent() {
