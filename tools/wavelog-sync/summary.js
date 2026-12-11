@@ -1,4 +1,4 @@
-// logs/summary.json: the log in plain words, for a person or an AI assistant to read
+// log/summary.json: the log in plain words, for a person or an AI assistant to read
 // (the /log page draws the same things in the browser). Built from the public qsos.json only.
 //
 //   node tools/wavelog-sync/summary.js logs/qsos.json   prints it (park names left as refs)

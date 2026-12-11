@@ -7,7 +7,7 @@
 // contacts the globe doesn't. Each commit starts a GitHub Pages build, so fixes and deletions
 // made in Wavelog wait and go out with the next new contact (or now, with FORCE=1).
 // Places already worked out are reused, so only new stations are looked up (callook.info).
-// Each publish also writes logs/summary.json (summary.js): the log in plain words, for an AI
+// Each publish also writes log/summary.json (summary.js): the log in plain words, for an AI
 // assistant to read; both files go out in one commit.
 //
 //   node tools/wavelog-sync/sync.js [path/to/settings.env]
@@ -33,7 +33,7 @@ const ME = "K1KFX";
 const envFile = process.argv[2] || path.join(os.homedir(), ".k1kfx-sync.env");
 const cfg = Object.assign({}, readEnv(envFile), pick(process.env, ["WAVELOG_URL", "WAVELOG_TOKEN", "GITHUB_TOKEN", "GITHUB_REPO", "ALLOW_SHRINK", "FORCE", "DRY_RUN", "LOCAL_QSOS"]));
 const REPO = cfg.GITHUB_REPO || "jeremydsmith/k1kfx.com";
-const QPATH = "logs/qsos.json", SPATH = "logs/summary.json";
+const QPATH = "logs/qsos.json", SPATH = "log/summary.json";
 const FORCE = cfg.FORCE === "1", ALLOW_SHRINK = cfg.ALLOW_SHRINK === "1"; // "0" means off
 
 function readEnv(f) {
