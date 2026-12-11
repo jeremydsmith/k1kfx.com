@@ -64,6 +64,14 @@ function miles(a, b, c, d) {
   return 3958.8 * 2 * Math.asin(Math.sqrt(h));
 }
 const REF = /^[A-Z0-9]{1,4}-\d{4,5}$/;
+// US zones. CQ goes by state; ITU by longitude (zone 6 west of 110°W, 7 to 90°W, 8 east of that).
+const CQ3 = "WA OR CA NV ID UT AZ".split(" "), CQ5 = "ME NH VT MA RI CT NY NJ PA DE MD DC VA WV NC SC GA FL".split(" ");
+function usZones(state, lon) {
+  if (state === "AK") return { cq: "1", itu: lon < -141 ? "1" : "2" };
+  if (state === "HI") return { cq: "31", itu: "61" };
+  if (!state) return null;
+  return { cq: CQ3.includes(state) ? "3" : CQ5.includes(state) ? "5" : "4", itu: lon < -110 ? "6" : lon < -90 ? "7" : "8" };
+}
 const normRef = s => String(s || "").trim().toUpperCase();
 
 // ── Park list (POTA data that pota.k1kfx.com refreshes nightly) ──
@@ -199,16 +207,19 @@ async function plan(refsIn) {
     station_cq: tpl.station_cq || "",
     station_itu: tpl.station_itu || "",
     station_power: cfg.STATION_POWER || "50",
+    qrzrealtime: "-1", // QRZ upload off: logs are reviewed and sent from Wavelog by hand
     station_uuid: crypto.randomUUID(),
     link_active_logbook: "1"
   };
   if (!first.reference.startsWith("US-")) { // outside the US: the template's DXCC doesn't apply
     loc.station_dxcc = first.entityId ? String(first.entityId) : first.reference.startsWith("CA-") ? "1" : "";
   }
-  if (loc.state !== String(tpl.station_state || "").toUpperCase()) loc.station_cq = loc.station_itu = ""; // zones vary by state: leave blank, never wrong
+  const z = first.reference.startsWith("US-") ? usZones(loc.state, first.longitude) : null;
+  if (z) { loc.station_cq = z.cq; loc.station_itu = z.itu; }
+  else if (loc.state !== String(tpl.station_state || "").toUpperCase()) loc.station_cq = loc.station_itu = ""; // unknown: blank, never wrong
   return {
     parks: found.map(p => ({ ref: p.reference, name: p.name, grid: p.grid, where: p.locationDesc, mi: Math.round(p.mi), activations: p.activations })),
-    location: { name, grid: loc.station_gridsquare, city, state: loc.state, callsign: loc.station_callsign, power: loc.station_power, copiedFrom: tpl.station_profile_name },
+    location: { name, grid: loc.station_gridsquare, city, state: loc.state, callsign: loc.station_callsign, power: loc.station_power, cq: loc.station_cq, itu: loc.station_itu, copiedFrom: tpl.station_profile_name },
     exists: same ? same.station_profile_name : null, partly, loc
   };
 }

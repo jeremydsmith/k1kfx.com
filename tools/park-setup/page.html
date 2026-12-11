@@ -128,9 +128,9 @@ async function preview() {
     const p = await api("/api/preview", { refs: picked });
     const L = p.location;
     let html = '<div class="card"><div class="big">' + esc(L.name) + '</div>' +
-      p.parks.map(k => '<div class="meta">' + esc(k.ref) + ' · ' + status(k) + '</div>').join("") +
+      p.parks.map(k => '<div class="meta">' + esc(k.ref) + (status(k) ? ' · ' + status(k) : '') + '</div>').join("") +
       '<dl><dt>Grid</dt><dd>' + esc(L.grid) + '</dd><dt>Near</dt><dd>' + esc(L.city || "—") + (L.state ? ", " + esc(L.state) : "") + '</dd>' +
-      '<dt>Call</dt><dd>' + esc(L.callsign) + ' · ' + esc(L.power) + ' W</dd><dt>Copies</dt><dd>' + esc(L.copiedFrom) + '</dd></dl></div>';
+      '<dt>Call</dt><dd>' + esc(L.callsign) + ' · ' + esc(L.power) + ' W</dd>' + (L.cq ? '<dt>Zones</dt><dd>CQ ' + esc(L.cq) + ' · ITU ' + esc(L.itu) + '</dd>' : '') + '<dt>Copies</dt><dd>' + esc(L.copiedFrom) + '</dd></dl></div>';
     if (p.exists) html += '<div class="msg warn">Already set up as “' + esc(p.exists) + '”. Pick it in qFT8.</div>';
     else {
       if (p.partly.length) html += '<div class="msg warn">' + p.partly.map(x => esc(x.ref) + ' already has “' + esc(x.name) + '”.').join("<br>") + ' This makes a new location for the combination.</div>';
