@@ -56,10 +56,10 @@
   .pick:focus { outline: 2px solid var(--ray); outline-offset: 1px; }
   label.lbl { display: block; }
   .pick-box { margin-bottom: 16px; }
-  .call { font-family: var(--font-display); font-size: 30px; letter-spacing: -0.02em; line-height: 1; }
-  .call small { font-family: var(--font-body); font-size: 17px; color: var(--dim); letter-spacing: 0; margin-left: 6px; }
+  .call { display: flex; align-items: baseline; gap: 7px; white-space: nowrap; font-family: var(--font-display); font-size: clamp(20px, 7vw, 28px); letter-spacing: -0.02em; line-height: 1; }
+  .call small { font-family: var(--font-body); font-size: 14px; color: #c9d1e0; letter-spacing: 0; }
   .facts { margin-top: 8px; display: grid; gap: 2px; font-size: 14px; color: #c9d1e0; }
-  .facts .band { display: inline-block; font-family: var(--font-mono); font-size: 12px; padding: 1px 8px; border-radius: 6px; margin-right: 6px; color: #1a1300; background: var(--ray); font-weight: 600; }
+  .call .band { align-self: center; font-family: var(--font-mono); font-size: 12px; line-height: 1.5; letter-spacing: 0; padding: 1px 8px; border-radius: 6px; color: #1a1300; background: var(--ray); font-weight: 600; }
   .big { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
   .tile { background: rgba(255,255,255,0.035); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 12px 9px; }
   .tile .v { font-family: var(--font-display); font-size: 26px; letter-spacing: -0.02em; line-height: 1.05; }
@@ -71,6 +71,7 @@
   .tile.bounced .n span { font-size: 13px; }
   .tile.bounced .n b { font-size: 19px; font-weight: 600; color: #fff; }
   .facts .speed { color: var(--ray); }
+  @media (max-width: 350px) { .facts { font-size: 12px; } .call { gap: 5px; } .call small { font-size: 12px; } .call .band { font-size: 11px; padding: 1px 6px; } } /* the smallest phones: still no wraps */
   .steps summary { cursor: pointer; list-style: none; font-family: var(--font-mono); font-size: 12.5px; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(255,255,255,0.8); padding: 4px 0; }
   .steps summary::-webkit-details-marker { display: none; }
   .steps summary::after { content: " ▸"; }

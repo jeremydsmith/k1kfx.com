@@ -347,16 +347,15 @@
     var c = j.contact, b = j.best;
     var color = BAND_COLOR[c.band] || "#ffd23f";
     var day = new Date(c.utc).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Chicago" }); // the Nebraska date, now that the UTC time is gone
-    var freq = typeof c.freq_mhz === "number" ? " · " + c.freq_mhz.toFixed(3) + " MHz" : "";
+    var place = esc(theFor(placeName(c.to.name)));
+    // Three short lines: who, when, and how far and fast (a mystery has no angle or time to show).
     var head =
       '<div class="sec">' +
-      '<div class="call">' + esc(c.call) + "<small>" + esc(placeName(c.to.name)) + "</small></div>" +
+      '<div class="call">' + esc(c.call) + '<span class="band" style="background:' + color + '">' + esc(bandWords(c.band)) + "</span><small>" + esc(c.mode) + "</small><small>" + day + "</small></div>" +
       '<div class="facts">' +
-      '<div><span class="band" style="background:' + color + '">' + esc(bandWords(c.band)) + "</span>" + esc(c.mode) + freq + "</div>" +
-      "<div>" + day + " · " + timeAt(c.utc, "America/Chicago") + " in Nebraska</div>" +
-      "<div>" + farTime(c) + " in " + esc(placeName(c.to.name)) + " · " + fmt(c.ground_km) + " km (" + fmt(c.ground_km * 0.621371) + " miles)</div>" +
-      // The two facts the globe can't show: how steeply it left, and how fast it got there.
-      (j.mystery || !j.best ? "" : '<div class="speed">Left at ' + j.best.elev_deg + "° · arrived in 1/" + Math.round(299792 / j.best.path_km) + " of a second</div>") +
+      "<div>" + timeAt(c.utc, "America/Chicago") + " in NE · " + farTime(c) + " in " + place + "</div>" +
+      '<div class="speed">' + (b ? "Left at " + b.elev_deg + "° · " : "") + fmt(c.ground_km * 0.621371) + " miles" +
+      (b ? " · 1/" + Math.round(299792 / b.path_km) + " of a second" : "") + "</div>" +
       "</div>";
     if (j.mystery) {
       $("#panelBody").innerHTML = head + "</div>" + mysteryHtml(j) + CREDIT;
