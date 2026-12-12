@@ -499,7 +499,7 @@
   // pass, when only one end of the hop is in daylight), and each bounce off the ground takes a
   // step. The line keeps its full band colour and only gets thinner as the signal weakens,
   // reaching its thinnest at the far station (or sooner on a path that loses more than FADE_DB).
-  var FADE_DB = 40, STROKE_START = 7, STROKE_END = 2;
+  var FADE_DB = 40, STROKE_START = 7, STROKE_END = 1.4;
   function cumKm(pts) {
     var out = [0];
     for (var i = 1; i < pts.length; i++) out.push(out[i - 1] + hav(pts[i - 1], pts[i]));
