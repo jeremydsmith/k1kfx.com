@@ -224,6 +224,20 @@
     for (var i = 0; i < units.length; i++) if (n >= units[i][0]) return fmt(n / units[i][0]) + " " + units[i][1];
     return fmt(n);
   }
+  // Land soaks up far more of a bounce than the sea does, so they get their own lines.
+  function groundRows(b) {
+    var land = { db: 0, n: 0 }, sea = { db: 0, n: 0 };
+    (b.hop_list || []).forEach(function (h) {
+      var g = h.lands_on === "land" ? land : h.lands_on === "sea" ? sea : null;
+      if (g) { g.db += h.ground_db || 0; g.n++; }
+    });
+    function row(g, what) {
+      var db = Math.round(g.db * 10) / 10;
+      return "<div><b>" + db + " dB</b><span>" + what + (g.n > 1 ? " (" + g.n + " times)" : "") + "<small>" + leftWords(db) + "</small></span></div>";
+    }
+    if (!land.n && !sea.n) return "<div><b>0 dB</b><span>Never touched the ground<small>one hop, straight there</small></span></div>";
+    return (land.n ? row(land, "Bouncing off land") : "") + (sea.n ? row(sea, "Bouncing off the sea") : "");
+  }
   // A loss in dB, said the way a kid can picture it.
   function leftWords(db) {
     var f = Math.pow(10, -db / 10);
@@ -343,7 +357,7 @@
       (L.d_layer < 0.5
         ? "<div><b>0 dB</b><span>The D layer " + (allDark ? "was gone" : "barely touched it") + "<small>" + (allDark ? "it was dark the whole way, and the D layer only forms in daylight" : "it went up and down through the D layer where the sun was low") + "</small></span></div>"
         : "<div><b>" + L.d_layer + ' dB</b><span>The D layer ate it<small>' + leftWords(L.d_layer) + "</small></span></div>") +
-      "<div><b>" + L.ground + ' dB</b><span>Bouncing off the ground<small>' + leftWords(L.ground) + "</small></span></div>" +
+      groundRows(b) +
       "<div><b>" + Math.round(L.spreading) + ' dB</b><span>Spreading out<small>over ' + fmt(b.path_km) + " km of travel, " + leftWords(L.spreading) + "</small></span></div>" +
       "</div><div class=\"db-note\">These stack: each one takes its share of what is left.</div></div>" + CREDIT;
     $("#panelBody").innerHTML = html;
@@ -670,9 +684,21 @@
   // the upper half), so the globe's centre is pushed the other way by a fifth of the free
   // height: that is where the room is needed for the hops standing up off the edge.
   var shift = [0, 1]; // screen direction to push the globe's centre: [right, down]
-  function applyView() {
+  // ms: glide the globe's place on screen along with the camera, instead of snapping it there first
+  // (a snap made a new pick look like a jump, then a turn).
+  var offAnim = 0;
+  function applyView(ms) {
     var R = freeRect(), k = R.h * (R.w / R.h < 0.8 ? 0.08 : 0.2); // tall phone: little push, or the top sits empty
-    world.globeOffset([Math.round(R.x + R.w / 2 - R.W / 2 + shift[0] * k), Math.round(R.y + R.h / 2 - R.H / 2 + shift[1] * k)]);
+    var to = [Math.round(R.x + R.w / 2 - R.W / 2 + shift[0] * k), Math.round(R.y + R.h / 2 - R.H / 2 + shift[1] * k)];
+    var me = ++offAnim, from = world.globeOffset() || [0, 0];
+    if (!ms || reduceMotion) return world.globeOffset(to);
+    var t0 = performance.now();
+    (function step(now) {
+      if (me !== offAnim) return;
+      var t = Math.min(1, (now - t0) / ms), e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      world.globeOffset([from[0] + (to[0] - from[0]) * e, from[1] + (to[1] - from[1]) * e]);
+      if (t < 1) requestAnimationFrame(step);
+    })(t0);
   }
   var D2R = Math.PI / 180;
   // Compass bearing (degrees) of the great circle at point a heading toward b.
@@ -718,8 +744,9 @@
     var along = phone ? Math.hypot(sx * R.w, sy * R.h) / R.h : (sx * R.w + sy * R.h) / R.h;
     // A phone held upright has much less room than this suggests, so it backs off a bit more.
     var narrow = Math.max(1, 1.66 / along);
-    applyView();
-    world.pointOfView({ lat: cam.lat, lng: cam.lng, altitude: (0.75 + span / 95) * narrow * (cur.mystery ? 1.2 : 1) }, ms == null ? 1600 : ms);
+    var dur = ms == null ? 1600 : ms;
+    applyView(dur);
+    world.pointOfView({ lat: cam.lat, lng: cam.lng, altitude: (0.75 + span / 95) * narrow * (cur.mystery ? 1.2 : 1) }, dur);
   }
   // A resize keeps the view; turning a tablet (portrait ↔ landscape) frames the path again.
   var portrait = window.innerHeight > window.innerWidth, resizeT = null;
@@ -779,6 +806,10 @@
   function oops(msg) { var e = $("#empty"); e.hidden = false; e.textContent = msg; }
   // plain: the opener the page picked itself, so the address stays plain /propagation/ (a bookmark
   // or home-screen icon then always opens the tool, not one contact).
+  // Building a new path's 3-D shapes stalls the page for a moment. A camera move started before
+  // that would be half over when the screen next updates (a jump, then a slow finish), so moves
+  // wait until the new path has been drawn.
+  function afterDraw(fn) { requestAnimationFrame(function () { requestAnimationFrame(function () { requestAnimationFrame(fn); }); }); }
   function show(file, plain) {
     var me = ++asked;
     return fetch("paths/" + encodeURIComponent(file))
@@ -800,7 +831,6 @@
         sunLL = j.sun; sunU.value = sunVec();
         $("#stretch").hidden = false;
         sayStretch();
-        applyView();
         // The first view appears in place; the globe used to start at 0°,0° (off Africa) and swing over.
         var hi = index.filter(function (p) { return p.call === "WH6HID" && p.lat != null; })[0];
         lure = plain && hi && hi.file !== file ? { lat: hi.lat, lng: hi.lng } : null;
@@ -808,8 +838,9 @@
           // The opener starts just east of Washington, DC (the Azores in view out east), then turns
           // slowly to frame Costa Rica: a gentle, more 3-D way in.
           world.pointOfView({ lat: 37, lng: -70, altitude: 2.1 }, 0);
-          overview(OPEN_TURN_MS);
-        } else overview(shown ? undefined : 0);
+          afterDraw(function () { if (me === asked) overview(OPEN_TURN_MS); });
+        } else if (!shown) overview(0);
+        else afterDraw(function () { if (me === asked) overview(); });
         shown = true;
         try { history.replaceState(null, "", plain ? location.pathname : "?c=" + encodeURIComponent(file.replace(/\.json$/, ""))); } catch (e) {}
       })
