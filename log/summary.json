@@ -1,8 +1,8 @@
 {
  "about": "Amateur radio log of K1KFX (Jeremy, Lincoln, Nebraska): Parks on the Air outings and contacts from home, HF only. Distances are miles from where K1KFX was. Dates are US Central time; times are UTC. An outing is a day with park contacts. Every contact: https://k1kfx.com/logs/qsos.json (keys: c call, t UTC time, b band, m mode, co country, st US state, p K1KFX's park, pp the other station's park, km distance in km). pota_credit counts a station once per park, band and mode group per UTC day, as POTA does. Pages: https://k1kfx.com/log/ and https://k1kfx.com/globe/",
- "updated": "2026-12-12T21:00:03.234Z",
+ "updated": "2026-12-12T21:10:03.623Z",
  "totals": {
-  "contacts": 521,
+  "contacts": 523,
   "countries": 39,
   "us_states": 45,
   "parks_activated": 9,
@@ -23,7 +23,7 @@
  "latest_outing": {
   "date": "2026-12-12",
   "weekday": "Saturday",
-  "contacts": 12,
+  "contacts": 14,
   "countries_outside_us": [
    "Guadeloupe",
    "Argentina",
@@ -32,7 +32,7 @@
    "Belize",
    "Cuba"
   ],
-  "us_states": 3,
+  "us_states": 5,
   "first_time_countries": [
    "Guadeloupe",
    "Belize",
@@ -43,11 +43,11 @@
    {
     "park": "US-4019",
     "name": "Wild Plum Wildlife Management Area",
-    "contacts": 12,
-    "pota_credit": 12,
+    "contacts": 14,
+    "pota_credit": 14,
     "likely_duplicates": [],
     "first_utc": "2026-12-12T20:25:52Z",
-    "last_utc": "2026-12-12T20:55:13Z",
+    "last_utc": "2026-12-12T21:00:45Z",
     "bands": [
      "15m"
     ],
@@ -1355,7 +1355,7 @@
   {
    "date": "2026-12-12",
    "weekday": "Saturday",
-   "contacts": 12,
+   "contacts": 14,
    "countries_outside_us": [
     "Guadeloupe",
     "Argentina",
@@ -1364,7 +1364,7 @@
     "Belize",
     "Cuba"
    ],
-   "us_states": 3,
+   "us_states": 5,
    "first_time_countries": [
     "Guadeloupe",
     "Belize",
@@ -1375,11 +1375,11 @@
     {
      "park": "US-4019",
      "name": "Wild Plum Wildlife Management Area",
-     "contacts": 12,
-     "pota_credit": 12,
+     "contacts": 14,
+     "pota_credit": 14,
      "likely_duplicates": [],
      "first_utc": "2026-12-12T20:25:52Z",
-     "last_utc": "2026-12-12T20:55:13Z",
+     "last_utc": "2026-12-12T21:00:45Z",
      "bands": [
       "15m"
      ],
