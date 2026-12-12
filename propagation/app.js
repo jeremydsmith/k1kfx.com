@@ -797,7 +797,9 @@
       index = (j.paths || []).filter(function (p) { return p && p.file; });
       if (!index.length) { $("#panel").hidden = true; return oops("No paths worked out yet."); }
       var want = new URLSearchParams(location.search).get("c");
-      var hit = index.filter(function (p) { return want && p.file === want + ".json"; })[0] || index[0];
+      // With no contact in the link, open on Costa Rica: one clean bounce, close to home, before the long ones.
+      var hit = index.filter(function (p) { return want && p.file === want + ".json"; })[0] ||
+        index.filter(function (p) { return p.call === "TI3IEY"; })[0] || index[0];
       drawPicker();
       applyView();
       return show(hit.file);
