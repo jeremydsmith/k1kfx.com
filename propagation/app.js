@@ -127,10 +127,10 @@
   // ── sky layers: where the signal bent back says which layer did it. The same colours are used
   // for the little "force field" at each bend, its ripple and the key in the panel. ──
   var LAYERS = {
-    D: { name: "D layer", c: "#ff5a4f", h: "60–90 km up", what: "only in daylight · it soaks up signals instead of bending them" },
-    E: { name: "E layer", c: "#7cff6b", h: "90–150 km up", what: "bends signals back down" },
-    F1: { name: "F1 layer", c: "#39c8ff", h: "150–220 km up", what: "only in daylight · bends signals back down" },
-    F2: { name: "F2 layer", c: "#ff6bd8", h: "220–400 km up", what: "the highest · bends signals back day and night" }
+    D: { name: "D layer", c: "#ff5a4f", h: "60–90 km", what: "only in daylight · it soaks up signals instead of bending them" },
+    E: { name: "E layer", c: "#7cff6b", h: "90–150 km", what: "bends signals back down" },
+    F1: { name: "F1 layer", c: "#39c8ff", h: "150–220 km", what: "only in daylight · bends signals back down" },
+    F2: { name: "F2 layer", c: "#ff6bd8", h: "220–400 km", what: "bends signals back day and night" }
   };
   function layerOf(e) {
     if (e.height_km < 150) return "E";
@@ -296,15 +296,14 @@
   function drawPanel(j) {
     var c = j.contact, b = j.best;
     var color = BAND_COLOR[c.band] || "#ffd23f";
-    var day = new Date(c.utc).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-    var utc = new Date(c.utc).toISOString().slice(11, 16);
+    var day = new Date(c.utc).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Chicago" }); // the Nebraska date, now that the UTC time is gone
     var freq = typeof c.freq_mhz === "number" ? " · " + c.freq_mhz.toFixed(3) + " MHz" : "";
     var head =
       '<div class="sec">' +
       '<div class="call">' + esc(c.call) + "<small>" + esc(placeName(c.to.name)) + "</small></div>" +
       '<div class="facts">' +
       '<div><span class="band" style="background:' + color + '">' + esc(bandWords(c.band)) + "</span>" + esc(c.mode) + freq + "</div>" +
-      "<div>" + day + " · " + timeAt(c.utc, "America/Chicago") + " in Nebraska <span style=\"color:var(--dim)\">(" + utc + " UTC)</span></div>" +
+      "<div>" + day + " · " + timeAt(c.utc, "America/Chicago") + " in Nebraska</div>" +
       "<div>" + farTime(c) + " in " + esc(placeName(c.to.name)) + " · " + fmt(c.ground_km) + " km (" + fmt(c.ground_km * 0.621371) + " miles)</div>" +
       "</div>";
     if (j.mystery) {
