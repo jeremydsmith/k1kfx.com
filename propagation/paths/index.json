@@ -15,6 +15,19 @@
    "sky_bounces": 5
   },
   {
+   "file": "V51JP-20261209T1919Z.json",
+   "call": "V51JP",
+   "band": "17m",
+   "mode": "FT8",
+   "utc": "2026-12-09T19:19:00Z",
+   "to": "Namibia (JG87nj)",
+   "lat": -22.604,
+   "lng": 17.125,
+   "continent": "Africa",
+   "km": 13593,
+   "sky_bounces": 5
+  },
+  {
    "file": "TT1GD-20261210T2021Z.json",
    "call": "TT1GD",
    "band": "20m",
@@ -159,5 +172,5 @@
    "sky_bounces": 4
   }
  ],
- "updated": "2026-12-12T05:22:54.045Z"
+ "updated": "2026-12-12T05:55:40.697Z"
 }
