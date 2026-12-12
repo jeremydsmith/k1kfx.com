@@ -120,6 +120,19 @@
    "sky_bounces": 3
   },
   {
+   "file": "WH6HID-20261206T2036Z.json",
+   "call": "WH6HID",
+   "band": "10m",
+   "mode": "FT8",
+   "utc": "2026-12-06T20:35:43Z",
+   "to": "Hawaii (BL01xm)",
+   "lat": 21.521,
+   "lng": -158.042,
+   "continent": "Oceania",
+   "km": 6085,
+   "sky_bounces": 2
+  },
+  {
    "file": "CA6SNT-20261204T1551Z.json",
    "call": "CA6SNT",
    "band": "10m",
@@ -146,5 +159,5 @@
    "sky_bounces": 4
   }
  ],
- "updated": "2026-12-12T05:18:54.358Z"
+ "updated": "2026-12-12T05:22:54.045Z"
 }

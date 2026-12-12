@@ -8,7 +8,7 @@
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 
   var RE = 6371;               // Earth's radius, km
-  var MAX_STRETCH = 4;         // the height slider opens here ("Height stretched 4 times") and slides down to true scale
+  var MAX_STRETCH = 3;         // the height slider opens here (3 times) and slides down to true scale
   var OPEN_STRETCH = MAX_STRETCH;
   // Same band colours as the Globe (globe/app.js BAND_COLOR), so a band looks the same in both.
   var BAND_COLOR = {
@@ -35,9 +35,9 @@
     return;
   }
   var world;
-  // No spin-in, and start over Nebraska (not globe.gl's 0°,0° off Africa) while the first path loads.
+  // No spin-in, and start just east of DC (not globe.gl's 0°,0° off Africa) while the first path loads.
   try { world = Globe({ animateIn: false })(el); } catch (e) { world = new Globe(el, { animateIn: false }); }
-  world.pointOfView({ lat: 30, lng: -95, altitude: 2.2 }, 0);
+  world.pointOfView({ lat: 37, lng: -70, altitude: 2.1 }, 0);
   var IMG = "https://cdn.jsdelivr.net/npm/three-globe@2.45.7/example/img/";
   world
     .globeImageUrl(IMG + "earth-night.jpg")
@@ -687,8 +687,9 @@
     var l2 = l1 + Math.atan2(Math.sin(t) * Math.sin(r) * Math.cos(p1), Math.cos(r) - Math.sin(p1) * Math.sin(p2));
     return { lat: p2 / D2R, lng: ((l2 / D2R) + 540) % 360 - 180 };
   }
-  // On the opener the frame also takes in one more station (the Azores), so a first-time viewer
-  // sees there is more out east to tap. Any contact picked after that is framed on its own.
+  var OPEN_TURN_MS = 4200;
+  // On the opener the final frame also takes in Hawaii, so a first-time viewer sees there is more
+  // out west to tap (the turn from DC already shows the Azores). Later picks are framed on their own.
   var lure = null;
   function overview(ms) {
     if (!cur) return;
@@ -698,13 +699,12 @@
     // Of the two sides of the path, look from the one whose direction is nearer due south.
     var b = bearing(mid, c.to);
     if (lure && !cur.mystery) {
-      var pts = [c.from, c.to, lure], sum = [0, 0, 0];
-      // On a narrow phone the Azores count for less, so the path stays nearer the middle.
-      var lw = freeRect().w / freeRect().h < 0.8 ? 0.75 : 1;
-      pts.forEach(function (p, i) { var v = vec(p.lat, p.lng), w = i === 2 ? lw : 1; sum[0] += v[0] * w; sum[1] += v[1] * w; sum[2] += v[2] * w; });
+      // On a narrow phone the extra station counts for less, so the path stays nearer the middle.
+      var lw = R.w / R.h < 0.8 ? 0.75 : 1, sum = [0, 0, 0];
+      [c.from, c.to, lure].forEach(function (p, i) { var v = vec(p.lat, p.lng), w = i === 2 ? lw : 1; sum[0] += v[0] * w; sum[1] += v[1] * w; sum[2] += v[2] * w; });
       mid = ll(sum);
       span = Math.max(span, centralAngle(c.from, lure) * 180 / Math.PI, centralAngle(c.to, lure) * 180 / Math.PI);
-      b = bearing(c.from, lure);
+      b = bearing(lure, c.to);
     }
     var side = [b + 90, b - 90].map(function (x) { return (x % 360 + 360) % 360; });
     var off = Math.abs(side[0] - 180) < Math.abs(side[1] - 180) ? side[0] : side[1];
@@ -718,7 +718,6 @@
     var along = phone ? Math.hypot(sx * R.w, sy * R.h) / R.h : (sx * R.w + sy * R.h) / R.h;
     // A phone held upright has much less room than this suggests, so it backs off a bit more.
     var narrow = Math.max(1, 1.66 / along);
-    if (lure && phone) narrow *= 0.78; // a phone only needs the Azores at the edge, not the whole frame
     applyView();
     world.pointOfView({ lat: cam.lat, lng: cam.lng, altitude: (0.75 + span / 95) * narrow * (cur.mystery ? 1.2 : 1) }, ms == null ? 1600 : ms);
   }
@@ -803,9 +802,14 @@
         sayStretch();
         applyView();
         // The first view appears in place; the globe used to start at 0°,0° (off Africa) and swing over.
-        var az = index.filter(function (p) { return p.call === "CU8MD" && p.lat != null; })[0];
-        lure = plain && az && az.file !== file ? { lat: az.lat, lng: az.lng } : null;
-        overview(shown ? undefined : 0);
+        var hi = index.filter(function (p) { return p.call === "WH6HID" && p.lat != null; })[0];
+        lure = plain && hi && hi.file !== file ? { lat: hi.lat, lng: hi.lng } : null;
+        if (!shown && plain && !reduceMotion) {
+          // The opener starts just east of Washington, DC (the Azores in view out east), then turns
+          // slowly to frame Costa Rica: a gentle, more 3-D way in.
+          world.pointOfView({ lat: 37, lng: -70, altitude: 2.1 }, 0);
+          overview(OPEN_TURN_MS);
+        } else overview(shown ? undefined : 0);
         shown = true;
         try { history.replaceState(null, "", plain ? location.pathname : "?c=" + encodeURIComponent(file.replace(/\.json$/, ""))); } catch (e) {}
       })

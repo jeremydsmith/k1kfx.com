@@ -80,6 +80,7 @@ function placeAt(countries, lat, lng, over) {
 // checked in this order; good enough for naming an example, not for awards.
 function continentAt(lat, lng) {
   if (lat < -10 && (lng > 110 || lng < -150)) return "Oceania";
+  if (lat > 18 && lat < 23 && lng > -161 && lng < -154) return "Oceania"; // Hawaii (Oceania in ham radio)
   if (lat > 7 && lat < 19 && lng > -93 && lng < -77) return "Central America";
   if (lat < 13 && lng > -92 && lng < -30) return "South America";
   if (lat > 36 && lat < 41 && lng > -32 && lng <= -24) return "Europe"; // the Azores (Portugal)
