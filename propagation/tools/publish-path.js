@@ -82,6 +82,7 @@ function continentAt(lat, lng) {
   if (lat < -10 && (lng > 110 || lng < -150)) return "Oceania";
   if (lat > 7 && lat < 19 && lng > -93 && lng < -77) return "Central America";
   if (lat < 13 && lng > -92 && lng < -30) return "South America";
+  if (lat > 36 && lat < 41 && lng > -32 && lng <= -24) return "Europe"; // the Azores (Portugal)
   if (lat > 35 && lng > -25 && lng < 45) return "Europe";
   if (lat > 63 && lng > -25 && lng < 60) return "Europe";
   if (lat <= 37 && lat > -36 && lng > -20 && lng < 52) return "Africa";

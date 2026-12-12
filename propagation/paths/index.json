@@ -81,6 +81,19 @@
    "mystery": true
   },
   {
+   "file": "CU8MD-20261206T0120Z.json",
+   "call": "CU8MD",
+   "band": "40m",
+   "mode": "FT4",
+   "utc": "2026-12-06T01:20:13Z",
+   "to": "Azores (HM49)",
+   "lat": 39.5,
+   "lng": -31,
+   "continent": "Europe",
+   "km": 5449,
+   "sky_bounces": 2
+  },
+  {
    "file": "VK2ZLX-20261206T2114Z.json",
    "call": "VK2ZLX",
    "band": "15m",
@@ -133,5 +146,5 @@
    "sky_bounces": 4
   }
  ],
- "updated": "2026-12-11T23:41:08.772Z"
+ "updated": "2026-12-12T05:18:54.358Z"
 }

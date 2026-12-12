@@ -251,6 +251,8 @@
   function sunMark(kind) { return kind === "sunset" ? "☾ sun set" : "☀ sun up"; }
 
   var cur = null, story = [];
+  // Island groups and a few countries read with "the" in a sentence ("Arrived in the Azores").
+  function theFor(n) { return /^(Azores|Bahamas|Philippines|Netherlands|Canary Islands|Falkland Islands|Solomon Islands|Cook Islands|Marshall Islands|Faroe Islands|Maldives|Seychelles|United States|United Kingdom|Dominican Republic|Czech Republic)$/.test(n) ? "the " + n : n; }
   // The trip, one short line per step (same wording on every path).
   function buildStory(j) {
     var c = j.contact, b = j.best, to = c.to;
@@ -277,7 +279,7 @@
       list.push({ km: sc.km, cls: night ? "sun" : "sunup", t: "Crossed into " + (night ? "night" : "daylight") + (sc.place ? " over " + esc(sc.place) : "") });
     });
     var secs = b.path_km / 299792;
-    list.push({ km: c.ground_km, cls: "end", t: "Arrived in " + esc(placeName(to.name)) + " " + fmt(c.ground_km) + " km away, in 1/" + Math.round(1 / secs) + " of a second" });
+    list.push({ km: c.ground_km, cls: "end", t: "Arrived in " + esc(theFor(placeName(to.name))) + " " + fmt(c.ground_km) + " km away, in 1/" + Math.round(1 / secs) + " of a second" });
     list.sort(function (a, b) { return a.km - b.km; });
     return list;
   }
@@ -685,13 +687,26 @@
     var l2 = l1 + Math.atan2(Math.sin(t) * Math.sin(r) * Math.cos(p1), Math.cos(r) - Math.sin(p1) * Math.sin(p2));
     return { lat: p2 / D2R, lng: ((l2 / D2R) + 540) % 360 - 180 };
   }
+  // On the opener the frame also takes in one more station (the Azores), so a first-time viewer
+  // sees there is more out east to tap. Any contact picked after that is framed on its own.
+  var lure = null;
   function overview(ms) {
     if (!cur) return;
     var c = cur.contact, mid = gcAt(c.from, c.to, c.ground_km / 2);
     var span = centralAngle(c.from, c.to) * 180 / Math.PI;
     var R = freeRect();
     // Of the two sides of the path, look from the one whose direction is nearer due south.
-    var b = bearing(mid, c.to), side = [b + 90, b - 90].map(function (x) { return (x % 360 + 360) % 360; });
+    var b = bearing(mid, c.to);
+    if (lure && !cur.mystery) {
+      var pts = [c.from, c.to, lure], sum = [0, 0, 0];
+      // On a narrow phone the Azores count for less, so the path stays nearer the middle.
+      var lw = freeRect().w / freeRect().h < 0.8 ? 0.75 : 1;
+      pts.forEach(function (p, i) { var v = vec(p.lat, p.lng), w = i === 2 ? lw : 1; sum[0] += v[0] * w; sum[1] += v[1] * w; sum[2] += v[2] * w; });
+      mid = ll(sum);
+      span = Math.max(span, centralAngle(c.from, lure) * 180 / Math.PI, centralAngle(c.to, lure) * 180 / Math.PI);
+      b = bearing(c.from, lure);
+    }
+    var side = [b + 90, b - 90].map(function (x) { return (x % 360 + 360) % 360; });
     var off = Math.abs(side[0] - 180) < Math.abs(side[1] - 180) ? side[0] : side[1];
     var cam = travel(mid, off, 23);
     shift = [Math.sin(off * D2R), -Math.cos(off * D2R)];
@@ -703,6 +718,7 @@
     var along = phone ? Math.hypot(sx * R.w, sy * R.h) / R.h : (sx * R.w + sy * R.h) / R.h;
     // A phone held upright has much less room than this suggests, so it backs off a bit more.
     var narrow = Math.max(1, 1.66 / along);
+    if (lure && phone) narrow *= 0.78; // a phone only needs the Azores at the edge, not the whole frame
     applyView();
     world.pointOfView({ lat: cam.lat, lng: cam.lng, altitude: (0.75 + span / 95) * narrow * (cur.mystery ? 1.2 : 1) }, ms == null ? 1600 : ms);
   }
@@ -787,6 +803,8 @@
         sayStretch();
         applyView();
         // The first view appears in place; the globe used to start at 0°,0° (off Africa) and swing over.
+        var az = index.filter(function (p) { return p.call === "CU8MD" && p.lat != null; })[0];
+        lure = plain && az && az.file !== file ? { lat: az.lat, lng: az.lng } : null;
         overview(shown ? undefined : 0);
         shown = true;
         try { history.replaceState(null, "", plain ? location.pathname : "?c=" + encodeURIComponent(file.replace(/\.json$/, ""))); } catch (e) {}
