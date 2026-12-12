@@ -1,8 +1,8 @@
 {
  "about": "Amateur radio log of K1KFX (Jeremy, Lincoln, Nebraska): Parks on the Air outings and contacts from home, HF only. Distances are miles from where K1KFX was. Dates are US Central time; times are UTC. An outing is a day with park contacts. Every contact: https://k1kfx.com/logs/qsos.json (keys: c call, t UTC time, b band, m mode, co country, st US state, p K1KFX's park, pp the other station's park, km distance in km). pota_credit counts a station once per park, band and mode group per UTC day, as POTA does. Pages: https://k1kfx.com/log/ and https://k1kfx.com/globe/",
- "updated": "2026-12-12T22:50:03.849Z",
+ "updated": "2026-12-12T23:00:03.708Z",
  "totals": {
-  "contacts": 547,
+  "contacts": 549,
   "countries": 39,
   "us_states": 45,
   "parks_activated": 11,
@@ -23,7 +23,7 @@
  "latest_outing": {
   "date": "2026-12-12",
   "weekday": "Saturday",
-  "contacts": 38,
+  "contacts": 40,
   "countries_outside_us": [
    "Guadeloupe",
    "Argentina",
@@ -183,11 +183,11 @@
    {
     "park": "US-5651",
     "name": "Olive Creek Lake State Recreation Area",
-    "contacts": 14,
-    "pota_credit": 14,
+    "contacts": 16,
+    "pota_credit": 16,
     "likely_duplicates": [],
     "first_utc": "2026-12-12T22:37:20Z",
-    "last_utc": "2026-12-12T22:47:07Z",
+    "last_utc": "2026-12-12T22:50:22Z",
     "bands": [
      "20m"
     ],
@@ -1485,7 +1485,7 @@
   {
    "date": "2026-12-12",
    "weekday": "Saturday",
-   "contacts": 38,
+   "contacts": 40,
    "countries_outside_us": [
     "Guadeloupe",
     "Argentina",
@@ -1645,11 +1645,11 @@
     {
      "park": "US-5651",
      "name": "Olive Creek Lake State Recreation Area",
-     "contacts": 14,
-     "pota_credit": 14,
+     "contacts": 16,
+     "pota_credit": 16,
      "likely_duplicates": [],
      "first_utc": "2026-12-12T22:37:20Z",
-     "last_utc": "2026-12-12T22:47:07Z",
+     "last_utc": "2026-12-12T22:50:22Z",
      "bands": [
       "20m"
      ],
