@@ -15,6 +15,10 @@
     "160m": "#8b7bff", "80m": "#5f86ff", "60m": "#2fa3e6", "40m": "#22c7b8", "30m": "#35cf8d", "20m": "#e3b62e",
     "17m": "#e8913a", "15m": "#f0566a", "12m": "#e95aa8", "10m": "#b26bff"
   };
+  // Mode badges: lime, pale and neutral shades, because the bands already use the rest of the wheel.
+  var MODE_COLOR = {
+    FT8: "#c8ea4e", FT4: "#f1f4fa", SSB: "#ffc8b0", FreeDV: "#bdf3e0", JS8: "#9ba8bd", MFSK: "#d8a9b4", CW: "#d3c19c"
+  };
   // A dip between two bends that stays this close to the ground is a near miss ("skimmed past");
   // higher than this it simply stayed up in the sky between bends.
   var NEAR_MISS_KM = 30;
@@ -351,7 +355,8 @@
     // Three short lines: who, when, and how far and fast (a mystery has no angle or time to show).
     var head =
       '<div class="sec">' +
-      '<div class="call">' + esc(c.call) + '<span class="band" style="background:' + color + '">' + esc(bandWords(c.band)) + "</span><small>" + esc(c.mode) + "</small><small>" + day + "</small></div>" +
+      '<div class="call">' + esc(c.call) + '<span class="band" style="background:' + color + '">' + esc(bandWords(c.band)) + "</span>" +
+      '<span class="band" style="background:' + (MODE_COLOR[c.mode] || "#c9d1e0") + '">' + esc(c.mode) + "</span><small>" + day + "</small></div>" +
       '<div class="facts">' +
       "<div>" + timeAt(c.utc, "America/Chicago") + " in NE · " + farTime(c) + " in " + place + "</div>" +
       '<div class="speed">' + (b ? "Left at " + b.elev_deg + "° · " : "") + fmt(c.ground_km * 0.621371) + " miles" +
