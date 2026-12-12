@@ -218,12 +218,6 @@
     return d;
   }
 
-  // ── the story in plain words ──
-  function bigWords(n) {
-    var units = [[1e12, "trillion"], [1e9, "billion"], [1e6, "million"], [1e3, "thousand"]];
-    for (var i = 0; i < units.length; i++) if (n >= units[i][0]) return fmt(n / units[i][0]) + " " + units[i][1];
-    return fmt(n);
-  }
   // One box: how many times it bounced off the sky, the land and the sea.
   function bouncedOff(b) {
     var land = 0, sea = 0;
@@ -232,27 +226,58 @@
     return '<div class="tile bounced"><div class="k">Bounced off</div><div class="row">' +
       n("Sky", b.sky_bounces, "#fff") + n("Land", land, C.land) + n("Sea", sea, C.sea) + "</div></div>";
   }
-  // Land soaks up far more of a bounce than the sea does, so they get their own lines.
-  function groundRows(b) {
+  // What it lost, one row per cause, said as what each one "ate" and how much was left after it
+  // (they stack: each takes its share of what is left). Land soaks up far more than the sea.
+  function lossRows(b, L, allDark, toName) {
     var land = { db: 0, n: 0 }, sea = { db: 0, n: 0 };
     (b.hop_list || []).forEach(function (h) {
       var g = h.lands_on === "land" ? land : h.lands_on === "sea" ? sea : null;
       if (g) { g.db += h.ground_db || 0; g.n++; }
     });
-    function row(g, what) {
-      var db = Math.round(g.db * 10) / 10;
-      return "<div><b>" + db + " dB</b><span>" + what + (g.n > 1 ? " " + g.n + "×" : "") + "<small>" + leftWords(db) + "</small></span></div>";
+    var left = 1, first = true, rows = "";
+    function share(e) {
+      if (e >= 0.97) return "almost all";
+      if (e >= 0.85) return "most";
+      if (e >= 0.72) return "three quarters";
+      if (e >= 0.6) return "two thirds";
+      if (e >= 0.4) return "half";
+      if (e >= 0.29) return "a third";
+      if (e >= 0.2) return "a quarter";
+      return "a bit";
     }
-    if (!land.n && !sea.n) return "<div><b>0 dB</b><span>Never touched the ground<small>one hop, straight there</small></span></div>";
-    return (land.n ? row(land, "Bouncing off land") : "") + (sea.n ? row(sea, "Bouncing off the sea") : "");
+    function leftSay(f) {
+      if (f >= 0.1) return "about " + Math.round(f * 20) * 5 + "% left";
+      if (f >= 0.01) return "about " + Math.round(f * 100) + "% left";
+      return "less than 1% left";
+    }
+    function row(db, what, small) {
+      return "<div><b>" + db + " dB</b><span>" + what + "<small>" + small + "</small></span></div>";
+    }
+    function step(db, label) {
+      db = Math.round(db * 10) / 10;
+      var e = 1 - Math.pow(10, -db / 10);
+      left *= 1 - e;
+      var said = e < 0.1 ? "barely touched it" : first ? "ate " + Math.round(e * 20) * 5 + "%" : "ate " + share(e);
+      if (e >= 0.1) first = false;
+      rows += row(db, label + " " + said, leftSay(left));
+    }
+    if (L.d_layer < 0.5) rows += row(0, "The D layer " + (allDark ? "was gone" : "barely touched it"), allDark ? "dark the whole way, and it only forms in daylight" : "the sun was low where it went through");
+    else step(L.d_layer, "The D layer");
+    if (land.n) step(land.db, land.n > 1 ? "Land bounces " + land.n + "×" : "Land bounce");
+    if (sea.n) step(sea.db, sea.n > 1 ? "Sea bounces " + sea.n + "×" : "Sea bounce");
+    if (!land.n && !sea.n) rows += row(0, "Never touched the ground", "one hop, straight there");
+    rows += row(Math.round(L.spreading), "Spreading out ate the rest", "it thinned out over " + fmt(b.path_km) + " km, like ripples in a pond");
+    // The punchline: turn the trillions back into watts.
+    var total = (L.d_layer || 0) + land.db + sea.db + L.spreading;
+    return rows + "</div>" + '<div class="arrived">If we sent 100 watts, about <b>' + tinyWatts(100 * Math.pow(10, -total / 10)) +
+      " watts</b> reached " + esc(theFor(toName)) + ", and the radio still heard it.</div>";
   }
-  // A loss in dB, said the way a kid can picture it.
-  function leftWords(db) {
-    var f = Math.pow(10, -db / 10);
-    if (f > 0.9) return "almost nothing lost";
-    if (f >= 0.1) return "this alone let about " + (Math.round(f * 20) * 5) + "% through";
-    if (f >= 0.01) return "this alone let about " + Math.round(f * 100) + "% through";
-    return "this alone let only 1 part in " + bigWords(1 / f) + " through";
+  // 1.9e-14 -> "0.00000000000002" (one digit that counts, every zero written out).
+  function tinyWatts(w) {
+    if (w >= 0.1) return w.toFixed(1);
+    var z = Math.ceil(-Math.log10(w)), d = Math.round(w * Math.pow(10, z));
+    if (d >= 10) { z -= 1; d = Math.round(d / 10); }
+    return "0." + new Array(z).join("0") + d;
   }
   function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
   function where(place, prefix) { return place ? prefix + esc(place) : ""; }
@@ -357,12 +382,7 @@
       '<div class="sec"><div class="lbl">What it lost on the way</div>' +
       '<div class="fade-key"><i style="--c:' + color + '"></i>The line gets thinner as the signal gets weaker.</div>' +
       '<div class="db-note">Radio people count loss in <b>dB</b>. Every 10 dB means ten times weaker.</div><div class="loss">' +
-      (L.d_layer < 0.5
-        ? "<div><b>0 dB</b><span>The D layer " + (allDark ? "was gone" : "barely touched it") + "<small>" + (allDark ? "it was dark the whole way, and the D layer only forms in daylight" : "it went up and down through the D layer where the sun was low") + "</small></span></div>"
-        : "<div><b>" + L.d_layer + ' dB</b><span>The D layer ate it<small>' + leftWords(L.d_layer) + "</small></span></div>") +
-      groundRows(b) +
-      "<div><b>" + Math.round(L.spreading) + ' dB</b><span>Spreading out<small>over ' + fmt(b.path_km) + " km of travel, " + leftWords(L.spreading) + "</small></span></div>" +
-      "</div><div class=\"db-note\">These stack: each one takes its share of what is left.</div></div>" + CREDIT;
+      lossRows(b, L, allDark, placeName(c.to.name)) + "</div>" + CREDIT;
     $("#panelBody").innerHTML = html;
     $("#panelSummary").textContent = c.call + " · " + plural(b.sky_bounces, "hop", "hops");
   }
