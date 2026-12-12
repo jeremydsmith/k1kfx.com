@@ -246,27 +246,26 @@
       return "a bit";
     }
     function leftSay(f) {
-      if (f >= 0.1) return "about " + Math.round(f * 20) * 5 + "% left";
-      if (f >= 0.01) return "about " + Math.round(f * 100) + "% left";
-      return "less than 1% left";
+      if (f >= 0.1) return Math.round(f * 20) * 5 + "% left";
+      if (f >= 0.01) return Math.round(f * 100) + "% left";
+      return "under 1%";
     }
-    function row(db, what, small) {
-      return "<div><b>" + db + " dB</b><span>" + what + "<small>" + small + "</small></span></div>";
+    // One line per cause: what was left (the number), then what took it.
+    function row(num, what, small) {
+      return "<div><b>" + num + "</b><span>" + what + (small ? "<small>" + small + "</small>" : "") + "</span></div>";
     }
-    function step(db, label) {
-      db = Math.round(db * 10) / 10;
+    function step(db, who, verb) {
       var e = 1 - Math.pow(10, -db / 10);
       left *= 1 - e;
-      var said = e < 0.1 ? "barely touched it" : first ? "ate " + Math.round(e * 20) * 5 + "%" : "ate " + share(e);
+      var said = e < 0.1 ? "barely touched it" : verb + " " + (first ? Math.round(e * 20) * 5 + "%" : share(e));
       if (e >= 0.1) first = false;
-      rows += row(db, label + " " + said, leftSay(left));
+      rows += row(leftSay(left), who + " " + said);
     }
-    if (L.d_layer < 0.5) rows += row(0, "The D layer " + (allDark ? "was gone" : "barely touched it"), allDark ? "dark the whole way, and it only forms in daylight" : "the sun was low where it went through");
-    else step(L.d_layer, "The D layer");
-    if (land.n) step(land.db, land.n > 1 ? "Land bounces " + land.n + "×" : "Land bounce");
-    if (sea.n) step(sea.db, sea.n > 1 ? "Sea bounces " + sea.n + "×" : "Sea bounce");
-    if (!land.n && !sea.n) rows += row(0, "Never touched the ground", "one hop, straight there");
-    rows += row(Math.round(L.spreading), "Spreading out ate the rest", "it thinned out over " + fmt(b.path_km) + " km, like ripples in a pond");
+    if (L.d_layer < 0.5) rows += row("100% left", allDark ? "No D layer at night" : "The D layer barely touched it");
+    else step(L.d_layer, "The D layer", "soaked up");
+    if (land.n) step(land.db, land.n > 1 ? land.n + " land bounces" : "A land bounce", "took");
+    if (sea.n) step(sea.db, sea.n > 1 ? sea.n + " sea bounces" : "A sea bounce", "took");
+    rows += row("almost 0%", "Spreading out took the rest", "it thinned out over " + fmt(b.path_km) + " km, like ripples in a pond");
     // The punchline: turn the trillions back into watts.
     var total = (L.d_layer || 0) + land.db + sea.db + L.spreading;
     return rows + "</div>" + '<div class="arrived">If we sent 100 watts, about <b>' + tinyWatts(100 * Math.pow(10, -total / 10)) +
@@ -380,8 +379,7 @@
       "</div>" +
 
       '<div class="sec"><div class="lbl">What it lost on the way</div>' +
-      '<div class="fade-key"><i style="--c:' + color + '"></i>The line gets thinner as the signal gets weaker.</div>' +
-      '<div class="db-note">Radio people count loss in <b>dB</b>. Every 10 dB means ten times weaker.</div><div class="loss">' +
+      '<div class="loss">' +
       lossRows(b, L, allDark, placeName(c.to.name)) + "</div>" +
       // Step by step: closed, at the very end, for reading aloud and screen readers (the globe shows it all).
       '<details class="sec steps"><summary>Step by step</summary><ol class="story">' + story.map(function (s) {
