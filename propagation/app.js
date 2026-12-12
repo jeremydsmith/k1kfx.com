@@ -356,6 +356,8 @@
       '<div><span class="band" style="background:' + color + '">' + esc(bandWords(c.band)) + "</span>" + esc(c.mode) + freq + "</div>" +
       "<div>" + day + " · " + timeAt(c.utc, "America/Chicago") + " in Nebraska</div>" +
       "<div>" + farTime(c) + " in " + esc(placeName(c.to.name)) + " · " + fmt(c.ground_km) + " km (" + fmt(c.ground_km * 0.621371) + " miles)</div>" +
+      // The two facts the globe can't show: how steeply it left, and how fast it got there.
+      (j.mystery || !j.best ? "" : '<div class="speed">Left at ' + j.best.elev_deg + "° · arrived in 1/" + Math.round(299792 / j.best.path_km) + " of a second</div>") +
       "</div>";
     if (j.mystery) {
       $("#panelBody").innerHTML = head + "</div>" + mysteryHtml(j) + CREDIT;
@@ -376,13 +378,15 @@
       bouncedOff(b) + "</div>" +
       '<div class="sec"><div class="lbl">The sky layers it met</div><ul class="layers">' + key + "</ul>" +
       "</div>" +
-      '<div class="sec"><div class="lbl">The trip</div><ol class="story">' + story.map(function (s) {
-        return '<li class="' + s.cls + '" style="--c:' + (s.c || "#fff") + '">' + s.t + (s.s ? "<small>" + s.s + "</small>" : "") + "</li>";
-      }).join("") + "</ol></div>" +
+
       '<div class="sec"><div class="lbl">What it lost on the way</div>' +
       '<div class="fade-key"><i style="--c:' + color + '"></i>The line gets thinner as the signal gets weaker.</div>' +
       '<div class="db-note">Radio people count loss in <b>dB</b>. Every 10 dB means ten times weaker.</div><div class="loss">' +
-      lossRows(b, L, allDark, placeName(c.to.name)) + "</div>" + CREDIT;
+      lossRows(b, L, allDark, placeName(c.to.name)) + "</div>" +
+      // Step by step: closed, at the very end, for reading aloud and screen readers (the globe shows it all).
+      '<details class="sec steps"><summary>Step by step</summary><ol class="story">' + story.map(function (s) {
+        return '<li class="' + s.cls + '" style="--c:' + (s.c || "#fff") + '">' + s.t + (s.s ? "<small>" + s.s + "</small>" : "") + "</li>";
+      }).join("") + "</ol></details>" + CREDIT;
     $("#panelBody").innerHTML = html;
     $("#panelSummary").textContent = c.call + " · " + plural(b.sky_bounces, "hop", "hops");
   }
