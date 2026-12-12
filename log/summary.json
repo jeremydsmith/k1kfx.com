@@ -1,9 +1,9 @@
 {
  "about": "Amateur radio log of K1KFX (Jeremy, Lincoln, Nebraska): Parks on the Air outings and contacts from home, HF only. Distances are miles from where K1KFX was. Dates are US Central time; times are UTC. An outing is a day with park contacts. Every contact: https://k1kfx.com/logs/qsos.json (keys: c call, t UTC time, b band, m mode, co country, st US state, p K1KFX's park, pp the other station's park, km distance in km). pota_credit counts a station once per park, band and mode group per UTC day, as POTA does. Pages: https://k1kfx.com/log/ and https://k1kfx.com/globe/",
- "updated": "2026-12-12T20:30:03.401Z",
+ "updated": "2026-12-12T20:40:02.974Z",
  "totals": {
-  "contacts": 510,
-  "countries": 36,
+  "contacts": 516,
+  "countries": 37,
   "us_states": 45,
   "parks_activated": 9,
   "park_outings": 8,
@@ -23,27 +23,73 @@
  "latest_outing": {
   "date": "2026-12-12",
   "weekday": "Saturday",
-  "contacts": 1,
-  "countries_outside_us": [],
-  "us_states": 1,
-  "first_time_countries": [],
+  "contacts": 7,
+  "countries_outside_us": [
+   "Guadeloupe",
+   "Argentina",
+   "Chile",
+   "Brazil"
+  ],
+  "us_states": 3,
+  "first_time_countries": [
+   "Guadeloupe"
+  ],
   "first_time_states": [],
   "parks": [
    {
     "park": "US-4019",
     "name": "Wild Plum Wildlife Management Area",
-    "contacts": 1,
-    "pota_credit": 1,
+    "contacts": 7,
+    "pota_credit": 7,
     "likely_duplicates": [],
     "first_utc": "2026-12-12T20:25:52Z",
-    "last_utc": "2026-12-12T20:25:52Z",
+    "last_utc": "2026-12-12T20:37:43Z",
     "bands": [
      "15m"
     ],
     "modes": [
-     "FT4"
+     "FT4",
+     "FT8"
     ],
-    "dx": [],
+    "dx": [
+     {
+      "call": "LU7DK",
+      "time_utc": "2026-12-12T20:32:43Z",
+      "band": "15m",
+      "mode": "FT8",
+      "country": "Argentina",
+      "miles": 5912,
+      "from_park": "US-4019 Wild Plum Wildlife Management Area"
+     },
+     {
+      "call": "CE3TSK",
+      "time_utc": "2026-12-12T20:36:13Z",
+      "band": "15m",
+      "mode": "FT8",
+      "country": "Chile",
+      "miles": 5375,
+      "from_park": "US-4019 Wild Plum Wildlife Management Area"
+     },
+     {
+      "call": "PU7ASP",
+      "time_utc": "2026-12-12T20:37:43Z",
+      "band": "15m",
+      "mode": "FT8",
+      "country": "Brazil",
+      "miles": 5239,
+      "from_park": "US-4019 Wild Plum Wildlife Management Area"
+     },
+     {
+      "call": "FG4AO",
+      "time_utc": "2026-12-12T20:29:43Z",
+      "band": "15m",
+      "mode": "FT8",
+      "country": "Guadeloupe",
+      "miles": 2712,
+      "from_park": "US-4019 Wild Plum Wildlife Management Area",
+      "first_time_country": true
+     }
+    ],
     "park_to_park": []
    }
   ]
@@ -114,6 +160,15 @@
    "miles": 6545
   },
   {
+   "call": "LU7DK",
+   "time_utc": "2026-12-12T20:32:43Z",
+   "band": "15m",
+   "mode": "FT8",
+   "country": "Argentina",
+   "miles": 5912,
+   "from_park": "US-4019 Wild Plum Wildlife Management Area"
+  },
+  {
    "call": "SV1BLD",
    "time_utc": "2026-12-06T02:35:58Z",
    "band": "40m",
@@ -121,14 +176,6 @@
    "country": "Greece",
    "miles": 5847,
    "first_time_country": true
-  },
-  {
-   "call": "LU6YR",
-   "time_utc": "2026-12-06T21:20:13Z",
-   "band": "15m",
-   "mode": "FT8",
-   "country": "Argentina",
-   "miles": 5738
   },
   {
    "call": "CA6SNT",
@@ -312,6 +359,16 @@
    "first_time_country": true
   },
   {
+   "call": "FG4AO",
+   "time_utc": "2026-12-12T20:29:43Z",
+   "band": "15m",
+   "mode": "FT8",
+   "country": "Guadeloupe",
+   "miles": 2712,
+   "from_park": "US-4019 Wild Plum Wildlife Management Area",
+   "first_time_country": true
+  },
+  {
    "call": "TO9W",
    "time_utc": "2026-12-04T17:01:28Z",
    "band": "12m",
@@ -445,6 +502,15 @@
    "miles": 6545
   },
   {
+   "call": "LU7DK",
+   "time_utc": "2026-12-12T20:32:43Z",
+   "band": "15m",
+   "mode": "FT8",
+   "country": "Argentina",
+   "miles": 5912,
+   "from_park": "US-4019 Wild Plum Wildlife Management Area"
+  },
+  {
    "call": "SV1BLD",
    "time_utc": "2026-12-06T02:35:58Z",
    "band": "40m",
@@ -452,14 +518,6 @@
    "country": "Greece",
    "miles": 5847,
    "first_time_country": true
-  },
-  {
-   "call": "LU6YR",
-   "time_utc": "2026-12-06T21:20:13Z",
-   "band": "15m",
-   "mode": "FT8",
-   "country": "Argentina",
-   "miles": 5738
   },
   {
    "call": "CA6SNT",
@@ -632,6 +690,16 @@
    "mode": "FT8",
    "country": "Saint Vincent",
    "miles": 2863,
+   "first_time_country": true
+  },
+  {
+   "call": "FG4AO",
+   "time_utc": "2026-12-12T20:29:43Z",
+   "band": "15m",
+   "mode": "FT8",
+   "country": "Guadeloupe",
+   "miles": 2712,
+   "from_park": "US-4019 Wild Plum Wildlife Management Area",
    "first_time_country": true
   },
   {
@@ -1164,6 +1232,16 @@
    "miles": 1061,
    "from_park": "US-5649 Pawnee State Recreation Area",
    "first_time_state": true
+  },
+  {
+   "call": "FG4AO",
+   "time_utc": "2026-12-12T20:29:43Z",
+   "band": "15m",
+   "mode": "FT8",
+   "country": "Guadeloupe",
+   "miles": 2712,
+   "from_park": "US-4019 Wild Plum Wildlife Management Area",
+   "first_time_country": true
   }
  ],
  "parks_hunted_from_home_last_30_days": [
@@ -1193,27 +1271,73 @@
   {
    "date": "2026-12-12",
    "weekday": "Saturday",
-   "contacts": 1,
-   "countries_outside_us": [],
-   "us_states": 1,
-   "first_time_countries": [],
+   "contacts": 7,
+   "countries_outside_us": [
+    "Guadeloupe",
+    "Argentina",
+    "Chile",
+    "Brazil"
+   ],
+   "us_states": 3,
+   "first_time_countries": [
+    "Guadeloupe"
+   ],
    "first_time_states": [],
    "parks": [
     {
      "park": "US-4019",
      "name": "Wild Plum Wildlife Management Area",
-     "contacts": 1,
-     "pota_credit": 1,
+     "contacts": 7,
+     "pota_credit": 7,
      "likely_duplicates": [],
      "first_utc": "2026-12-12T20:25:52Z",
-     "last_utc": "2026-12-12T20:25:52Z",
+     "last_utc": "2026-12-12T20:37:43Z",
      "bands": [
       "15m"
      ],
      "modes": [
-      "FT4"
+      "FT4",
+      "FT8"
      ],
-     "dx": [],
+     "dx": [
+      {
+       "call": "LU7DK",
+       "time_utc": "2026-12-12T20:32:43Z",
+       "band": "15m",
+       "mode": "FT8",
+       "country": "Argentina",
+       "miles": 5912,
+       "from_park": "US-4019 Wild Plum Wildlife Management Area"
+      },
+      {
+       "call": "CE3TSK",
+       "time_utc": "2026-12-12T20:36:13Z",
+       "band": "15m",
+       "mode": "FT8",
+       "country": "Chile",
+       "miles": 5375,
+       "from_park": "US-4019 Wild Plum Wildlife Management Area"
+      },
+      {
+       "call": "PU7ASP",
+       "time_utc": "2026-12-12T20:37:43Z",
+       "band": "15m",
+       "mode": "FT8",
+       "country": "Brazil",
+       "miles": 5239,
+       "from_park": "US-4019 Wild Plum Wildlife Management Area"
+      },
+      {
+       "call": "FG4AO",
+       "time_utc": "2026-12-12T20:29:43Z",
+       "band": "15m",
+       "mode": "FT8",
+       "country": "Guadeloupe",
+       "miles": 2712,
+       "from_park": "US-4019 Wild Plum Wildlife Management Area",
+       "first_time_country": true
+      }
+     ],
      "park_to_park": []
     }
    ]
