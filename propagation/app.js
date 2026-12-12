@@ -411,10 +411,19 @@
     (j.fan || []).forEach(function (r) {
       if (r.escaped && !r._cut) { var k = r.path.findIndex(function (p) { return p[2] > 600; }); if (k > 0) r.path = r.path.slice(0, k + 1); r._cut = true; }
     });
-    (j.fan || []).forEach(function (r) {
+    // Every ray carries its pulse at the same speed, so short rays finish first and wait;
+    // the longest ray takes FAN_MS, and they all set off together again once it is done.
+    var FAN_MS = 6000, FAN_PULSE = 0.08, FAN_REST = 0.1;
+    var lens = (j.fan || []).map(function (r) { return len3d(r.path); });
+    var Lmax = Math.max.apply(null, lens.concat([1e-6]));
+    (j.fan || []).forEach(function (r, i) {
       var col = r.escaped ? "rgba(255,122,92,0.9)" : rgba(color, 0.85);
       paths.push({ pts: r.path, color: col, stroke: 2, dl: 1, dg: 0, di: 0, at: 0 });
-      if (!reduceMotion) paths.push({ pts: r.path, color: ["rgba(255,255,255,0)", "rgba(255,255,255,0.9)"], stroke: 4, dl: 0.08, dg: 0.92, di: 0, at: 4000 });
+      if (!reduceMotion) {
+        var Li = Math.max(lens[i], 1e-6), at = FAN_MS * Li / Lmax;
+        var cycle = FAN_MS * (1 + FAN_PULSE + FAN_REST) / at, dl = FAN_PULSE * Lmax / Li;
+        paths.push({ pts: r.path, color: ["rgba(255,255,255,0)", "rgba(255,255,255,0.9)"], stroke: 4, dl: dl, dg: cycle - dl, di: 0, at: at });
+      }
     });
     world.pathsData(paths);
     var marks = endMarks(c);
@@ -503,6 +512,17 @@
   // one beacon flashes there (and only there). The pulse's place is
   // read from the globe's own pulse line, so the ripple fires exactly when the pulse arrives. ──
   var anim = null;
+  // Length of a path as drawn (height stretch included), in Earth radii.
+  function len3d(pts) {
+    var t = 0, prev = null;
+    pts.forEach(function (p) {
+      var v = vec(p[0], p[1]), r = 1 + alt(p[2]);
+      v = [v[0] * r, v[1] * r, v[2] * r];
+      if (prev) t += Math.hypot(v[0] - prev[0], v[1] - prev[1], v[2] - prev[2]);
+      prev = v;
+    });
+    return t;
+  }
   function along3d(pts) {
     var out = [0], prev = null;
     pts.forEach(function (p, i) {
@@ -706,6 +726,7 @@
   }
   function redraw() {
     pending = false;
+    if (cur && cur.mystery && !reduceMotion) drawMystery(cur); // ray lengths change with the stretch; keep one shared speed
     world.pathPointAlt(function (p) { return alt(p[2]); });
     world.htmlAltitude(function (d) { return alt(d.h) + 0.004; });
     world.ringAltitude(function (d) { return d.h ? alt(d.h) : 0.0015; });
