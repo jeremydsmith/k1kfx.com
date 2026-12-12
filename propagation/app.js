@@ -127,7 +127,7 @@
   // ── sky layers: where the signal bent back says which layer did it. The same colours are used
   // for the little "force field" at each bend, its ripple and the key in the panel. ──
   var LAYERS = {
-    D: { name: "D layer", c: "#ff5a4f", h: "60–90 km", what: "only in daylight · it soaks up signals instead of bending them" },
+    D: { name: "D layer", c: "#ff5a4f", h: "60–90 km", what: "daytime only · absorbs signals instead of bending them" },
     E: { name: "E layer", c: "#7cff6b", h: "90–150 km", what: "bends signals back down" },
     F1: { name: "F1 layer", c: "#39c8ff", h: "150–220 km", what: "only in daylight · bends signals back down" },
     F2: { name: "F2 layer", c: "#ff6bd8", h: "220–400 km", what: "bends signals back day and night" }
