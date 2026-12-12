@@ -1,12 +1,12 @@
 {
  "about": "Amateur radio log of K1KFX (Jeremy, Lincoln, Nebraska): Parks on the Air outings and contacts from home, HF only. Distances are miles from where K1KFX was. Dates are US Central time; times are UTC. An outing is a day with park contacts. Every contact: https://k1kfx.com/logs/qsos.json (keys: c call, t UTC time, b band, m mode, co country, st US state, p K1KFX's park, pp the other station's park, km distance in km). pota_credit counts a station once per park, band and mode group per UTC day, as POTA does. Pages: https://k1kfx.com/log/ and https://k1kfx.com/globe/",
- "updated": "2026-12-11T16:48:31.460Z",
+ "updated": "2026-12-12T20:30:03.401Z",
  "totals": {
-  "contacts": 509,
+  "contacts": 510,
   "countries": 36,
   "us_states": 45,
-  "parks_activated": 8,
-  "park_outings": 7,
+  "parks_activated": 9,
+  "park_outings": 8,
   "park_to_park_contacts": 18,
   "parks_hunted_from_home": 2,
   "farthest": {
@@ -21,259 +21,30 @@
   }
  },
  "latest_outing": {
-  "date": "2026-12-10",
-  "weekday": "Thursday",
-  "contacts": 88,
-  "countries_outside_us": [
-   "Canada",
-   "Canary Islands",
-   "France",
-   "Dominican Republic",
-   "Chad",
-   "Japan",
-   "Sweden",
-   "Ecuador",
-   "Costa Rica"
-  ],
-  "us_states": 28,
-  "first_time_countries": [
-   "Canary Islands",
-   "Chad",
-   "Sweden",
-   "Ecuador"
-  ],
-  "first_time_states": [
-   "MT"
-  ],
+  "date": "2026-12-12",
+  "weekday": "Saturday",
+  "contacts": 1,
+  "countries_outside_us": [],
+  "us_states": 1,
+  "first_time_countries": [],
+  "first_time_states": [],
   "parks": [
    {
-    "park": "US-4017",
-    "name": "Lincoln Saline Wetland State Park",
-    "contacts": 30,
-    "pota_credit": 29,
-    "likely_duplicates": [
-     "KB2FA 20m FT4"
-    ],
-    "first_utc": "2026-12-10T18:51:43Z",
-    "last_utc": "2026-12-10T19:13:15Z",
+    "park": "US-4019",
+    "name": "Wild Plum Wildlife Management Area",
+    "contacts": 1,
+    "pota_credit": 1,
+    "likely_duplicates": [],
+    "first_utc": "2026-12-12T20:25:52Z",
+    "last_utc": "2026-12-12T20:25:52Z",
     "bands": [
-     "20m"
+     "15m"
     ],
     "modes": [
      "FT4"
     ],
-    "dx": [
-     {
-      "call": "F1PBZ",
-      "time_utc": "2026-12-10T19:11:13Z",
-      "band": "20m",
-      "mode": "FT4",
-      "country": "France",
-      "miles": 4751,
-      "from_park": "US-4017 Lincoln Saline Wetland State Park"
-     },
-     {
-      "call": "EA8TL",
-      "time_utc": "2026-12-10T19:01:43Z",
-      "band": "20m",
-      "mode": "FT4",
-      "country": "Canary Islands",
-      "miles": 4493,
-      "from_park": "US-4017 Lincoln Saline Wetland State Park",
-      "first_time_country": true
-     },
-     {
-      "call": "VA7GEM",
-      "time_utc": "2026-12-10T18:58:30Z",
-      "band": "20m",
-      "mode": "FT4",
-      "country": "Canada",
-      "miles": 1404,
-      "from_park": "US-4017 Lincoln Saline Wetland State Park"
-     }
-    ],
-    "park_to_park": [
-     {
-      "call": "KB2FA",
-      "time_utc": "2026-12-10T19:03:13Z",
-      "band": "20m",
-      "mode": "FT4",
-      "country": "United States",
-      "state": "NJ",
-      "miles": 1153,
-      "from_park": "US-4017 Lincoln Saline Wetland State Park",
-      "their_park": "US-7504"
-     },
-     {
-      "call": "KB2FA",
-      "time_utc": "2026-12-10T19:06:13Z",
-      "band": "20m",
-      "mode": "FT4",
-      "country": "United States",
-      "state": "NJ",
-      "miles": 1153,
-      "from_park": "US-4017 Lincoln Saline Wetland State Park",
-      "their_park": "US-7504"
-     },
-     {
-      "call": "KR4NUW",
-      "time_utc": "2026-12-10T19:09:28Z",
-      "band": "20m",
-      "mode": "FT4",
-      "country": "United States",
-      "state": "SC",
-      "miles": 1102,
-      "from_park": "US-4017 Lincoln Saline Wetland State Park",
-      "their_park": "US-3888"
-     }
-    ]
-   },
-   {
-    "park": "US-3493",
-    "name": "Nine Mile Prairie National Historical Park",
-    "contacts": 29,
-    "pota_credit": 29,
-    "likely_duplicates": [],
-    "first_utc": "2026-12-10T19:53:37Z",
-    "last_utc": "2026-12-10T20:20:58Z",
-    "bands": [
-     "20m"
-    ],
-    "modes": [
-     "FT4"
-    ],
-    "dx": [
-     {
-      "call": "TT1GD",
-      "time_utc": "2026-12-10T20:20:58Z",
-      "band": "20m",
-      "mode": "FT4",
-      "country": "Chad",
-      "miles": 6765,
-      "from_park": "US-3493 Nine Mile Prairie National Historical Park",
-      "first_time_country": true
-     },
-     {
-      "call": "HI8D",
-      "time_utc": "2026-12-10T20:19:58Z",
-      "band": "20m",
-      "mode": "FT4",
-      "country": "Dominican Republic",
-      "miles": 2250,
-      "from_park": "US-3493 Nine Mile Prairie National Historical Park"
-     },
-     {
-      "call": "VE2GT",
-      "time_utc": "2026-12-10T20:14:22Z",
-      "band": "20m",
-      "mode": "FT4",
-      "country": "Canada",
-      "miles": 1266,
-      "from_park": "US-3493 Nine Mile Prairie National Historical Park"
-     }
-    ],
-    "park_to_park": [
-     {
-      "call": "KB2FA",
-      "time_utc": "2026-12-10T20:01:05Z",
-      "band": "20m",
-      "mode": "FT4",
-      "country": "United States",
-      "state": "NJ",
-      "miles": 1153,
-      "from_park": "US-3493 Nine Mile Prairie National Historical Park",
-      "their_park": "US-7504"
-     }
-    ]
-   },
-   {
-    "park": "US-5649",
-    "name": "Pawnee State Recreation Area",
-    "contacts": 29,
-    "pota_credit": 29,
-    "likely_duplicates": [],
-    "first_utc": "2026-12-10T20:58:30Z",
-    "last_utc": "2026-12-10T22:08:50Z",
-    "bands": [
-     "20m"
-    ],
-    "modes": [
-     "FT4",
-     "SSB"
-    ],
-    "dx": [
-     {
-      "call": "JA9KRO",
-      "time_utc": "2026-12-10T21:11:30Z",
-      "band": "20m",
-      "mode": "FT4",
-      "country": "Japan",
-      "miles": 6111,
-      "from_park": "US-5649 Pawnee State Recreation Area"
-     },
-     {
-      "call": "SM2LIY",
-      "time_utc": "2026-12-10T21:15:13Z",
-      "band": "20m",
-      "mode": "FT4",
-      "country": "Sweden",
-      "miles": 4448,
-      "from_park": "US-5649 Pawnee State Recreation Area",
-      "first_time_country": true
-     },
-     {
-      "call": "HC2GRC",
-      "time_utc": "2026-12-10T21:21:35Z",
-      "band": "20m",
-      "mode": "FT4",
-      "country": "Ecuador",
-      "miles": 3181,
-      "from_park": "US-5649 Pawnee State Recreation Area",
-      "first_time_country": true
-     },
-     {
-      "call": "TI3IEY",
-      "time_utc": "2026-12-10T21:51:45Z",
-      "band": "20m",
-      "mode": "SSB",
-      "country": "Costa Rica",
-      "miles": 2267,
-      "from_park": "US-5649 Pawnee State Recreation Area"
-     },
-     {
-      "call": "VE3EZJ",
-      "time_utc": "2026-12-10T22:08:50Z",
-      "band": "20m",
-      "mode": "SSB",
-      "country": "Canada",
-      "miles": 927,
-      "from_park": "US-5649 Pawnee State Recreation Area"
-     }
-    ],
-    "park_to_park": [
-     {
-      "call": "KI4ENY",
-      "time_utc": "2026-12-10T21:30:33Z",
-      "band": "20m",
-      "mode": "SSB",
-      "country": "United States",
-      "state": "TX",
-      "miles": 754,
-      "from_park": "US-5649 Pawnee State Recreation Area",
-      "their_park": "US-3017"
-     },
-     {
-      "call": "KE0DS",
-      "time_utc": "2026-12-10T21:56:11Z",
-      "band": "20m",
-      "mode": "SSB",
-      "country": "United States",
-      "state": "MN",
-      "miles": 514,
-      "from_park": "US-5649 Pawnee State Recreation Area",
-      "their_park": "US-4811"
-     }
-    ]
+    "dx": [],
+    "park_to_park": []
    }
   ]
  },
@@ -1419,6 +1190,34 @@
   }
  ],
  "outings": [
+  {
+   "date": "2026-12-12",
+   "weekday": "Saturday",
+   "contacts": 1,
+   "countries_outside_us": [],
+   "us_states": 1,
+   "first_time_countries": [],
+   "first_time_states": [],
+   "parks": [
+    {
+     "park": "US-4019",
+     "name": "Wild Plum Wildlife Management Area",
+     "contacts": 1,
+     "pota_credit": 1,
+     "likely_duplicates": [],
+     "first_utc": "2026-12-12T20:25:52Z",
+     "last_utc": "2026-12-12T20:25:52Z",
+     "bands": [
+      "15m"
+     ],
+     "modes": [
+      "FT4"
+     ],
+     "dx": [],
+     "park_to_park": []
+    }
+   ]
+  },
   {
    "date": "2026-12-10",
    "weekday": "Thursday",
