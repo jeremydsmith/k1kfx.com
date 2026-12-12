@@ -224,6 +224,14 @@
     for (var i = 0; i < units.length; i++) if (n >= units[i][0]) return fmt(n / units[i][0]) + " " + units[i][1];
     return fmt(n);
   }
+  // One box: how many times it bounced off the sky, the land and the sea.
+  function bouncedOff(b) {
+    var land = 0, sea = 0;
+    b.events.forEach(function (e) { if (e.kind === "touched down") { if (e.over === "sea") sea++; else land++; } });
+    function n(label, v, c) { return '<div class="n"><span style="color:' + c + '">' + label + "</span><b>" + v + "</b></div>"; }
+    return '<div class="tile bounced"><div class="k">Bounced off</div><div class="row">' +
+      n("Sky", b.sky_bounces, "#fff") + n("Land", land, C.land) + n("Sea", sea, C.sea) + "</div></div>";
+  }
   // Land soaks up far more of a bounce than the sea does, so they get their own lines.
   function groundRows(b) {
     var land = { db: 0, n: 0 }, sea = { db: 0, n: 0 };
@@ -330,8 +338,6 @@
       return;
     }
     var L = b.loss_db;
-    var touches = b.events.filter(function (e) { return e.kind === "touched down"; }).length;
-    var skims = b.events.filter(nearMiss).length;
     var allDark = (b.hop_list || []).every(function (h) { return !h.sun_up && !h.sun_down; });
     // The key: only the layers this path met, lowest first.
     var met = {};
@@ -342,10 +348,7 @@
       return '<li style="--c:' + x.c + '"><b>' + x.name + "</b> " + x.h + "<small>" + x.what + "</small></li>";
     }).join("");
     var html = head +
-      '<div class="big">' +
-      '<div class="tile"><div class="v">' + b.sky_bounces + '</div><div class="k">' + (b.sky_bounces === 1 ? "time" : "times") + " the sky bent it back</div></div>" +
-      '<div class="tile"><div class="v">' + touches + '</div><div class="k">' + (touches === 1 ? "time" : "times") + " it bounced off the ground" + (skims ? ", and " + plural(skims, "near miss", "near misses") : "") + "</div></div>" +
-      "</div></div>" +
+      bouncedOff(b) + "</div>" +
       '<div class="sec"><div class="lbl">The sky layers it met</div><ul class="layers">' + key + "</ul>" +
       "</div>" +
       '<div class="sec"><div class="lbl">The trip</div><ol class="story">' + story.map(function (s) {
