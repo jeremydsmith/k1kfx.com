@@ -1,13 +1,13 @@
 {
  "about": "Amateur radio log of K1KFX (Jeremy, Lincoln, Nebraska): Parks on the Air outings and contacts from home, HF only. Distances are miles from where K1KFX was. Dates are US Central time; times are UTC. An outing is a day with park contacts. Every contact: https://k1kfx.com/logs/qsos.json (keys: c call, t UTC time, b band, m mode, co country, st US state, p K1KFX's park, pp the other station's park, km distance in km). pota_credit counts a station once per park, band and mode group per UTC day, as POTA does. Pages: https://k1kfx.com/log/ and https://k1kfx.com/globe/",
- "updated": "2026-12-12T22:00:03.606Z",
+ "updated": "2026-12-12T22:10:03.139Z",
  "totals": {
-  "contacts": 526,
+  "contacts": 533,
   "countries": 39,
   "us_states": 45,
   "parks_activated": 10,
   "park_outings": 8,
-  "park_to_park_contacts": 18,
+  "park_to_park_contacts": 21,
   "parks_hunted_from_home": 2,
   "farthest": {
    "call": "5R8IC",
@@ -23,7 +23,7 @@
  "latest_outing": {
   "date": "2026-12-12",
   "weekday": "Saturday",
-  "contacts": 17,
+  "contacts": 24,
   "countries_outside_us": [
    "Guadeloupe",
    "Argentina",
@@ -32,7 +32,7 @@
    "Belize",
    "Cuba"
   ],
-  "us_states": 8,
+  "us_states": 12,
   "first_time_countries": [
    "Guadeloupe",
    "Belize",
@@ -43,15 +43,16 @@
    {
     "park": "US-4019",
     "name": "Wild Plum Wildlife Management Area",
-    "contacts": 14,
-    "pota_credit": 14,
+    "contacts": 17,
+    "pota_credit": 17,
     "likely_duplicates": [],
-    "first_utc": "2026-12-12T20:25:52Z",
-    "last_utc": "2026-12-12T21:00:45Z",
+    "first_utc": "2026-12-12T20:19:25Z",
+    "last_utc": "2026-12-12T21:10:20Z",
     "bands": [
      "15m"
     ],
     "modes": [
+     "SSB",
      "FT4",
      "FT8"
     ],
@@ -114,23 +115,67 @@
       "first_time_country": true
      }
     ],
-    "park_to_park": []
+    "park_to_park": [
+     {
+      "call": "KC1UBT",
+      "time_utc": "2026-12-12T20:19:25Z",
+      "band": "15m",
+      "mode": "SSB",
+      "country": "United States",
+      "state": "MA",
+      "miles": 1340,
+      "from_park": "US-4019 Wild Plum Wildlife Management Area",
+      "their_park": "US-11590"
+     },
+     {
+      "call": "AD2LD",
+      "time_utc": "2026-12-12T20:21:05Z",
+      "band": "15m",
+      "mode": "SSB",
+      "country": "United States",
+      "state": "NY",
+      "miles": 1165,
+      "from_park": "US-4019 Wild Plum Wildlife Management Area",
+      "their_park": "US-5012"
+     },
+     {
+      "call": "KJ7RPL",
+      "time_utc": "2026-12-12T21:10:20Z",
+      "band": "15m",
+      "mode": "SSB",
+      "country": "United States",
+      "state": "OR",
+      "miles": 1313,
+      "from_park": "US-4019 Wild Plum Wildlife Management Area",
+      "their_park": "US-2843"
+     }
+    ]
    },
    {
     "park": "US-4022",
     "name": "Merganser Wildlife Management Area",
-    "contacts": 3,
-    "pota_credit": 3,
+    "contacts": 7,
+    "pota_credit": 7,
     "likely_duplicates": [],
     "first_utc": "2026-12-12T21:54:45Z",
-    "last_utc": "2026-12-12T21:58:15Z",
+    "last_utc": "2026-12-12T22:07:13Z",
     "bands": [
      "15m"
     ],
     "modes": [
      "FT8"
     ],
-    "dx": [],
+    "dx": [
+     {
+      "call": "V31MA",
+      "time_utc": "2026-12-12T22:07:13Z",
+      "band": "15m",
+      "mode": "FT8",
+      "country": "Belize",
+      "miles": 1659,
+      "from_park": "US-4022 Merganser Wildlife Management Area"
+     }
+    ],
     "park_to_park": []
    }
   ]
@@ -1372,7 +1417,7 @@
   {
    "date": "2026-12-12",
    "weekday": "Saturday",
-   "contacts": 17,
+   "contacts": 24,
    "countries_outside_us": [
     "Guadeloupe",
     "Argentina",
@@ -1381,7 +1426,7 @@
     "Belize",
     "Cuba"
    ],
-   "us_states": 8,
+   "us_states": 12,
    "first_time_countries": [
     "Guadeloupe",
     "Belize",
@@ -1392,15 +1437,16 @@
     {
      "park": "US-4019",
      "name": "Wild Plum Wildlife Management Area",
-     "contacts": 14,
-     "pota_credit": 14,
+     "contacts": 17,
+     "pota_credit": 17,
      "likely_duplicates": [],
-     "first_utc": "2026-12-12T20:25:52Z",
-     "last_utc": "2026-12-12T21:00:45Z",
+     "first_utc": "2026-12-12T20:19:25Z",
+     "last_utc": "2026-12-12T21:10:20Z",
      "bands": [
       "15m"
      ],
      "modes": [
+      "SSB",
       "FT4",
       "FT8"
      ],
@@ -1463,23 +1509,67 @@
        "first_time_country": true
       }
      ],
-     "park_to_park": []
+     "park_to_park": [
+      {
+       "call": "KC1UBT",
+       "time_utc": "2026-12-12T20:19:25Z",
+       "band": "15m",
+       "mode": "SSB",
+       "country": "United States",
+       "state": "MA",
+       "miles": 1340,
+       "from_park": "US-4019 Wild Plum Wildlife Management Area",
+       "their_park": "US-11590"
+      },
+      {
+       "call": "AD2LD",
+       "time_utc": "2026-12-12T20:21:05Z",
+       "band": "15m",
+       "mode": "SSB",
+       "country": "United States",
+       "state": "NY",
+       "miles": 1165,
+       "from_park": "US-4019 Wild Plum Wildlife Management Area",
+       "their_park": "US-5012"
+      },
+      {
+       "call": "KJ7RPL",
+       "time_utc": "2026-12-12T21:10:20Z",
+       "band": "15m",
+       "mode": "SSB",
+       "country": "United States",
+       "state": "OR",
+       "miles": 1313,
+       "from_park": "US-4019 Wild Plum Wildlife Management Area",
+       "their_park": "US-2843"
+      }
+     ]
     },
     {
      "park": "US-4022",
      "name": "Merganser Wildlife Management Area",
-     "contacts": 3,
-     "pota_credit": 3,
+     "contacts": 7,
+     "pota_credit": 7,
      "likely_duplicates": [],
      "first_utc": "2026-12-12T21:54:45Z",
-     "last_utc": "2026-12-12T21:58:15Z",
+     "last_utc": "2026-12-12T22:07:13Z",
      "bands": [
       "15m"
      ],
      "modes": [
       "FT8"
      ],
-     "dx": [],
+     "dx": [
+      {
+       "call": "V31MA",
+       "time_utc": "2026-12-12T22:07:13Z",
+       "band": "15m",
+       "mode": "FT8",
+       "country": "Belize",
+       "miles": 1659,
+       "from_park": "US-4022 Merganser Wildlife Management Area"
+      }
+     ],
      "park_to_park": []
     }
    ]
