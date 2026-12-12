@@ -46,7 +46,8 @@
   .icon-btn { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 18px; }
 
   /* ── story panel ── */
-  .panel { position: fixed; left: 14px; top: 68px; width: 330px; max-height: calc(100% - 84px); overflow: auto; padding: 16px 16px 14px; z-index: 4; scrollbar-width: thin; }
+  :root { --pw: clamp(360px, 32vw, 420px); } /* side panel width on wide screens */
+  .panel { position: fixed; left: 14px; top: 68px; width: var(--pw); max-height: calc(100% - 84px); overflow: auto; padding: 16px 16px 14px; z-index: 4; scrollbar-width: thin; }
   .panel-toggle { display: none; }
   .lbl { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); margin: 0 0 8px; }
   .sec + .sec { margin-top: 16px; }
@@ -145,7 +146,11 @@
     .pick-box { margin: 0; padding: 12px 14px 0; }
     .panel.closed .panel-body { display: none; }
   }
-  @media (min-width: 821px) { .panel-body { display: block !important; } }
+  @media (min-width: 821px) {
+    .panel-body { display: block !important; }
+    /* The Height box sits centred under the globe, beside the panel rather than across it. */
+    .stretch { left: calc(14px + var(--pw) + (100% - 14px - var(--pw)) / 2); width: min(460px, calc(100% - var(--pw) - 56px)); }
+  }
 </style>
 </head>
 <body>
