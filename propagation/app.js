@@ -241,7 +241,7 @@
     });
     function row(g, what) {
       var db = Math.round(g.db * 10) / 10;
-      return "<div><b>" + db + " dB</b><span>" + what + (g.n > 1 ? " (" + g.n + " times)" : "") + "<small>" + leftWords(db) + "</small></span></div>";
+      return "<div><b>" + db + " dB</b><span>" + what + (g.n > 1 ? " " + g.n + "×" : "") + "<small>" + leftWords(db) + "</small></span></div>";
     }
     if (!land.n && !sea.n) return "<div><b>0 dB</b><span>Never touched the ground<small>one hop, straight there</small></span></div>";
     return (land.n ? row(land, "Bouncing off land") : "") + (sea.n ? row(sea, "Bouncing off the sea") : "");
