@@ -1,8 +1,8 @@
 {
  "about": "Amateur radio log of K1KFX (Jeremy, Lincoln, Nebraska): Parks on the Air outings and contacts from home, HF only. Distances are miles from where K1KFX was. Dates are US Central time; times are UTC. An outing is a day with park contacts. Every contact: https://k1kfx.com/logs/qsos.json (keys: c call, t UTC time, b band, m mode, co country, st US state, p K1KFX's park, pp the other station's park, km distance in km). pota_credit counts a station once per park, band and mode group per UTC day, as POTA does. Pages: https://k1kfx.com/log/ and https://k1kfx.com/globe/",
- "updated": "2026-12-12T22:40:03.105Z",
+ "updated": "2026-12-12T22:50:03.849Z",
  "totals": {
-  "contacts": 536,
+  "contacts": 547,
   "countries": 39,
   "us_states": 45,
   "parks_activated": 11,
@@ -23,7 +23,7 @@
  "latest_outing": {
   "date": "2026-12-12",
   "weekday": "Saturday",
-  "contacts": 27,
+  "contacts": 38,
   "countries_outside_us": [
    "Guadeloupe",
    "Argentina",
@@ -34,7 +34,7 @@
    "Canada",
    "Japan"
   ],
-  "us_states": 12,
+  "us_states": 16,
   "first_time_countries": [
    "Guadeloupe",
    "Belize",
@@ -183,11 +183,11 @@
    {
     "park": "US-5651",
     "name": "Olive Creek Lake State Recreation Area",
-    "contacts": 3,
-    "pota_credit": 3,
+    "contacts": 14,
+    "pota_credit": 14,
     "likely_duplicates": [],
     "first_utc": "2026-12-12T22:37:20Z",
-    "last_utc": "2026-12-12T22:38:20Z",
+    "last_utc": "2026-12-12T22:47:07Z",
     "bands": [
      "20m"
     ],
@@ -196,12 +196,21 @@
     ],
     "dx": [
      {
-      "call": "JA1HOX",
-      "time_utc": "2026-12-12T22:38:20Z",
+      "call": "JA9KRO",
+      "time_utc": "2026-12-12T22:40:37Z",
       "band": "20m",
       "mode": "FT4",
       "country": "Japan",
-      "miles": 6085,
+      "miles": 6111,
+      "from_park": "US-5651 Olive Creek Lake State Recreation Area"
+     },
+     {
+      "call": "LW2EDM",
+      "time_utc": "2026-12-12T22:47:07Z",
+      "band": "20m",
+      "mode": "FT4",
+      "country": "Argentina",
+      "miles": 5865,
       "from_park": "US-5651 Olive Creek Lake State Recreation Area"
      },
      {
@@ -1476,7 +1485,7 @@
   {
    "date": "2026-12-12",
    "weekday": "Saturday",
-   "contacts": 27,
+   "contacts": 38,
    "countries_outside_us": [
     "Guadeloupe",
     "Argentina",
@@ -1487,7 +1496,7 @@
     "Canada",
     "Japan"
    ],
-   "us_states": 12,
+   "us_states": 16,
    "first_time_countries": [
     "Guadeloupe",
     "Belize",
@@ -1636,11 +1645,11 @@
     {
      "park": "US-5651",
      "name": "Olive Creek Lake State Recreation Area",
-     "contacts": 3,
-     "pota_credit": 3,
+     "contacts": 14,
+     "pota_credit": 14,
      "likely_duplicates": [],
      "first_utc": "2026-12-12T22:37:20Z",
-     "last_utc": "2026-12-12T22:38:20Z",
+     "last_utc": "2026-12-12T22:47:07Z",
      "bands": [
       "20m"
      ],
@@ -1649,12 +1658,21 @@
      ],
      "dx": [
       {
-       "call": "JA1HOX",
-       "time_utc": "2026-12-12T22:38:20Z",
+       "call": "JA9KRO",
+       "time_utc": "2026-12-12T22:40:37Z",
        "band": "20m",
        "mode": "FT4",
        "country": "Japan",
-       "miles": 6085,
+       "miles": 6111,
+       "from_park": "US-5651 Olive Creek Lake State Recreation Area"
+      },
+      {
+       "call": "LW2EDM",
+       "time_utc": "2026-12-12T22:47:07Z",
+       "band": "20m",
+       "mode": "FT4",
+       "country": "Argentina",
+       "miles": 5865,
        "from_park": "US-5651 Olive Creek Lake State Recreation Area"
       },
       {
