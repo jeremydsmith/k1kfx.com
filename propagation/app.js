@@ -35,7 +35,9 @@
     return;
   }
   var world;
-  try { world = Globe({ animateIn: true })(el); } catch (e) { world = new Globe(el, { animateIn: true }); }
+  // No spin-in, and start over Nebraska (not globe.gl's 0°,0° off Africa) while the first path loads.
+  try { world = Globe({ animateIn: false })(el); } catch (e) { world = new Globe(el, { animateIn: false }); }
+  world.pointOfView({ lat: 30, lng: -95, altitude: 2.2 }, 0);
   var IMG = "https://cdn.jsdelivr.net/npm/three-globe@2.45.7/example/img/";
   world
     .globeImageUrl(IMG + "earth-night.jpg")
@@ -758,9 +760,11 @@
   document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && !menu.hidden) { setMenu(false); menuBtn.focus(); } });
 
   // ── data ──
-  var index = [], curFile = null, asked = 0;
+  var index = [], curFile = null, asked = 0, shown = false;
   function oops(msg) { var e = $("#empty"); e.hidden = false; e.textContent = msg; }
-  function show(file) {
+  // plain: the opener the page picked itself, so the address stays plain /propagation/ (a bookmark
+  // or home-screen icon then always opens the tool, not one contact).
+  function show(file, plain) {
     var me = ++asked;
     return fetch("paths/" + encodeURIComponent(file))
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
@@ -782,8 +786,10 @@
         $("#stretch").hidden = false;
         sayStretch();
         applyView();
-        overview();
-        try { history.replaceState(null, "", "?c=" + encodeURIComponent(file.replace(/\.json$/, ""))); } catch (e) {}
+        // The first view appears in place; the globe used to start at 0°,0° (off Africa) and swing over.
+        overview(shown ? undefined : 0);
+        shown = true;
+        try { history.replaceState(null, "", plain ? location.pathname : "?c=" + encodeURIComponent(file.replace(/\.json$/, ""))); } catch (e) {}
       })
       .catch(function (err) {
         if (me !== asked) return;
@@ -798,11 +804,11 @@
       if (!index.length) { $("#panel").hidden = true; return oops("No paths worked out yet."); }
       var want = new URLSearchParams(location.search).get("c");
       // With no contact in the link, open on Costa Rica: one clean bounce, close to home, before the long ones.
-      var hit = index.filter(function (p) { return want && p.file === want + ".json"; })[0] ||
-        index.filter(function (p) { return p.call === "TI3IEY"; })[0] || index[0];
+      var asked4 = index.filter(function (p) { return want && p.file === want + ".json"; })[0];
+      var hit = asked4 || index.filter(function (p) { return p.call === "TI3IEY"; })[0] || index[0];
       drawPicker();
       applyView();
-      return show(hit.file);
+      return show(hit.file, !asked4);
     })
     .catch(function () { oops("The list of paths didn't load. Check the connection and try again."); });
 
