@@ -284,7 +284,7 @@
   function drawPicker() {
     var picks = index.length > 1 ? '<select class="pick" id="pick" aria-label="Pick a contact (or tap a station on the globe)">' + index.map(function (p) {
       return '<option value="' + esc(p.file) + '"' + (p.file === curFile ? " selected" : "") + ">" +
-        esc((p.continent ? p.continent + ": " : "") + placeName(p.to) + " · " + p.call + " · " + bandWords(p.band) + (p.mystery ? " · mystery" : "")) + "</option>";
+        esc((p.continent ? p.continent + ": " : "") + placeName(p.to) + (p.mystery ? " · mystery" : "")) + "</option>";
     }).join("") + "</select>" : "";
     $("#pickBox").innerHTML = picks;
     $("#pickBox").hidden = !picks;

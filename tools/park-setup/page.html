@@ -18,6 +18,8 @@
   html, body { overflow-x: hidden; }
   body { margin: 0; font: 17px/1.4 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: #fff;
     padding: max(16px, env(safe-area-inset-top)) 16px 40px; }
+  /* Laptops: a centred column like the phone view, a bit larger, instead of tiny text across the whole screen. */
+  @media (min-width: 760px) { body { max-width: 720px; margin: 0 auto; padding-top: 32px; zoom: 1.25; } }
   h1 { font: 900 22px/1 "Archivo Black", Impact, system-ui, sans-serif; letter-spacing: -.01em; margin: 4px 0 14px; }
   h1 span { color: var(--accent); }
   input { width: 100%; font-size: 20px; padding: 14px 16px; border: 2px solid var(--ink); border-radius: 12px; outline: none; }
