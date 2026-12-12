@@ -226,9 +226,9 @@
   function leftWords(db) {
     var f = Math.pow(10, -db / 10);
     if (f > 0.9) return "almost nothing lost";
-    if (f >= 0.1) return "about " + (Math.round(f * 20) * 5) + "% was left";
-    if (f >= 0.01) return "about " + Math.round(f * 100) + "% was left";
-    return "only 1 part in " + bigWords(1 / f) + " was left";
+    if (f >= 0.1) return "this alone let about " + (Math.round(f * 20) * 5) + "% through";
+    if (f >= 0.01) return "this alone let about " + Math.round(f * 100) + "% through";
+    return "this alone let only 1 part in " + bigWords(1 / f) + " through";
   }
   function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
   function where(place, prefix) { return place ? prefix + esc(place) : ""; }
@@ -341,7 +341,7 @@
         : "<div><b>" + L.d_layer + ' dB</b><span>The D layer ate it<small>' + leftWords(L.d_layer) + "</small></span></div>") +
       "<div><b>" + L.ground + ' dB</b><span>Bouncing off the ground<small>' + leftWords(L.ground) + "</small></span></div>" +
       "<div><b>" + Math.round(L.spreading) + ' dB</b><span>Spreading out<small>over ' + fmt(b.path_km) + " km of travel, " + leftWords(L.spreading) + "</small></span></div>" +
-      "</div></div>" + CREDIT;
+      "</div><div class=\"db-note\">These stack: each one takes its share of what is left.</div></div>" + CREDIT;
     $("#panelBody").innerHTML = html;
     $("#panelSummary").textContent = c.call + " · " + plural(b.sky_bounces, "hop", "hops");
   }
