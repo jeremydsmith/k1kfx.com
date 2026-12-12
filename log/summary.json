@@ -1,13 +1,13 @@
 {
  "about": "Amateur radio log of K1KFX (Jeremy, Lincoln, Nebraska): Parks on the Air outings and contacts from home, HF only. Distances are miles from where K1KFX was. Dates are US Central time; times are UTC. An outing is a day with park contacts. Every contact: https://k1kfx.com/logs/qsos.json (keys: c call, t UTC time, b band, m mode, co country, st US state, p K1KFX's park, pp the other station's park, km distance in km). pota_credit counts a station once per park, band and mode group per UTC day, as POTA does. Pages: https://k1kfx.com/log/ and https://k1kfx.com/globe/",
- "updated": "2026-12-12T22:10:03.139Z",
+ "updated": "2026-12-12T22:40:03.105Z",
  "totals": {
-  "contacts": 533,
+  "contacts": 536,
   "countries": 39,
   "us_states": 45,
-  "parks_activated": 10,
+  "parks_activated": 11,
   "park_outings": 8,
-  "park_to_park_contacts": 21,
+  "park_to_park_contacts": 22,
   "parks_hunted_from_home": 2,
   "farthest": {
    "call": "5R8IC",
@@ -23,14 +23,16 @@
  "latest_outing": {
   "date": "2026-12-12",
   "weekday": "Saturday",
-  "contacts": 24,
+  "contacts": 27,
   "countries_outside_us": [
    "Guadeloupe",
    "Argentina",
    "Chile",
    "Brazil",
    "Belize",
-   "Cuba"
+   "Cuba",
+   "Canada",
+   "Japan"
   ],
   "us_states": 12,
   "first_time_countries": [
@@ -177,6 +179,63 @@
      }
     ],
     "park_to_park": []
+   },
+   {
+    "park": "US-5651",
+    "name": "Olive Creek Lake State Recreation Area",
+    "contacts": 3,
+    "pota_credit": 3,
+    "likely_duplicates": [],
+    "first_utc": "2026-12-12T22:37:20Z",
+    "last_utc": "2026-12-12T22:38:20Z",
+    "bands": [
+     "20m"
+    ],
+    "modes": [
+     "FT4"
+    ],
+    "dx": [
+     {
+      "call": "JA1HOX",
+      "time_utc": "2026-12-12T22:38:20Z",
+      "band": "20m",
+      "mode": "FT4",
+      "country": "Japan",
+      "miles": 6085,
+      "from_park": "US-5651 Olive Creek Lake State Recreation Area"
+     },
+     {
+      "call": "T46W",
+      "time_utc": "2026-12-12T22:37:20Z",
+      "band": "20m",
+      "mode": "FT4",
+      "country": "Cuba",
+      "miles": 1627,
+      "from_park": "US-5651 Olive Creek Lake State Recreation Area",
+      "their_park": "CU-0536"
+     },
+     {
+      "call": "VE6BR",
+      "time_utc": "2026-12-12T22:38:07Z",
+      "band": "20m",
+      "mode": "FT4",
+      "country": "Canada",
+      "miles": 1034,
+      "from_park": "US-5651 Olive Creek Lake State Recreation Area"
+     }
+    ],
+    "park_to_park": [
+     {
+      "call": "T46W",
+      "time_utc": "2026-12-12T22:37:20Z",
+      "band": "20m",
+      "mode": "FT4",
+      "country": "Cuba",
+      "miles": 1627,
+      "from_park": "US-5651 Olive Creek Lake State Recreation Area",
+      "their_park": "CU-0536"
+     }
+    ]
    }
   ]
  },
@@ -523,14 +582,14 @@
    "first_time_country": true
   },
   {
-   "call": "CO2NX",
-   "time_utc": "2026-12-12T20:55:13Z",
-   "band": "15m",
-   "mode": "FT8",
+   "call": "T46W",
+   "time_utc": "2026-12-12T22:37:20Z",
+   "band": "20m",
+   "mode": "FT4",
    "country": "Cuba",
-   "miles": 1429,
-   "from_park": "US-4019 Wild Plum Wildlife Management Area",
-   "first_time_country": true
+   "miles": 1627,
+   "from_park": "US-5651 Olive Creek Lake State Recreation Area",
+   "their_park": "CU-0536"
   },
   {
    "call": "4U1UN",
@@ -877,14 +936,14 @@
    "first_time_country": true
   },
   {
-   "call": "CO2NX",
-   "time_utc": "2026-12-12T20:55:13Z",
-   "band": "15m",
-   "mode": "FT8",
+   "call": "T46W",
+   "time_utc": "2026-12-12T22:37:20Z",
+   "band": "20m",
+   "mode": "FT4",
    "country": "Cuba",
-   "miles": 1429,
-   "from_park": "US-4019 Wild Plum Wildlife Management Area",
-   "first_time_country": true
+   "miles": 1627,
+   "from_park": "US-5651 Olive Creek Lake State Recreation Area",
+   "their_park": "CU-0536"
   },
   {
    "call": "4U1UN",
@@ -1417,14 +1476,16 @@
   {
    "date": "2026-12-12",
    "weekday": "Saturday",
-   "contacts": 24,
+   "contacts": 27,
    "countries_outside_us": [
     "Guadeloupe",
     "Argentina",
     "Chile",
     "Brazil",
     "Belize",
-    "Cuba"
+    "Cuba",
+    "Canada",
+    "Japan"
    ],
    "us_states": 12,
    "first_time_countries": [
@@ -1571,6 +1632,63 @@
       }
      ],
      "park_to_park": []
+    },
+    {
+     "park": "US-5651",
+     "name": "Olive Creek Lake State Recreation Area",
+     "contacts": 3,
+     "pota_credit": 3,
+     "likely_duplicates": [],
+     "first_utc": "2026-12-12T22:37:20Z",
+     "last_utc": "2026-12-12T22:38:20Z",
+     "bands": [
+      "20m"
+     ],
+     "modes": [
+      "FT4"
+     ],
+     "dx": [
+      {
+       "call": "JA1HOX",
+       "time_utc": "2026-12-12T22:38:20Z",
+       "band": "20m",
+       "mode": "FT4",
+       "country": "Japan",
+       "miles": 6085,
+       "from_park": "US-5651 Olive Creek Lake State Recreation Area"
+      },
+      {
+       "call": "T46W",
+       "time_utc": "2026-12-12T22:37:20Z",
+       "band": "20m",
+       "mode": "FT4",
+       "country": "Cuba",
+       "miles": 1627,
+       "from_park": "US-5651 Olive Creek Lake State Recreation Area",
+       "their_park": "CU-0536"
+      },
+      {
+       "call": "VE6BR",
+       "time_utc": "2026-12-12T22:38:07Z",
+       "band": "20m",
+       "mode": "FT4",
+       "country": "Canada",
+       "miles": 1034,
+       "from_park": "US-5651 Olive Creek Lake State Recreation Area"
+      }
+     ],
+     "park_to_park": [
+      {
+       "call": "T46W",
+       "time_utc": "2026-12-12T22:37:20Z",
+       "band": "20m",
+       "mode": "FT4",
+       "country": "Cuba",
+       "miles": 1627,
+       "from_park": "US-5651 Olive Creek Lake State Recreation Area",
+       "their_park": "CU-0536"
+      }
+     ]
     }
    ]
   },
