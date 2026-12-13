@@ -321,6 +321,41 @@ function poloGroups(files) {
   return { groups: [...groups.values()], total, noPark };
 }
 const when = q => (q.qso_date || "").replace(/^(\d{4})(\d\d)(\d\d)$/, "$1-$2-$3") + "T" + (q.time_on || "0000").replace(/^(\d\d)(\d\d).*$/, "$1:$2") + ":00Z";
+// What Wavelog already has at a location. Its own duplicate check also compares band and mode, so a
+// contact corrected in Wavelog (15m to 20m) would come back as new: compare here first, and Wavelog wins.
+async function logged(stationId) {
+  if (cfg.MOCK_WAVELOG) return [];
+  const r = await timed(cfg.WAVELOG_URL.replace(/\/+$/, "") + "/index.php/api/get_contacts_adif", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ key: cfg.WAVELOG_KEY, station_id: String(stationId), fetchfromid: 0, output_format: "json", fields: ["CALL", "QSO_DATE", "TIME_ON", "BAND", "MODE"] }) }, 30000);
+  const t = await r.text();
+  let j = null; try { j = JSON.parse(t); } catch (e) {}
+  if (!r.ok || !j || j.status !== "successful") throw new Error("Couldn't check what's already in Wavelog, so nothing was sent: " + ((j && j.reason) || "answer " + r.status));
+  return (j.qsos || []).map(q => ({ call: cleanCall(q.CALL), date: String(q.QSO_DATE), time: String(q.TIME_ON), band: String(q.BAND || "").toLowerCase(), mode: String(q.MODE || "").toUpperCase() }));
+}
+const cleanCall = c => String(c || "").toUpperCase().replace(/Ø/g, "0").trim();
+// Splits a park's contacts into new ones and ones Wavelog has, noting where Wavelog's copy differs.
+function compare(qs, have) {
+  const min = (d, t) => d + String(t || "").slice(0, 4), byCall = new Map(), used = new Set(), fresh = [], kept = [];
+  have.forEach(h => byCall.set(h.call + "|" + min(h.date, h.time), h));
+  const note = (q, h) => {
+    const a = [], b = [], add = (x, y) => { if (x && y && x !== y) { a.push(y); b.push(x); } };
+    add(cleanCall(q.call), h.call); add((q.band || "").toLowerCase(), h.band); add((q.mode || "").toUpperCase(), h.mode);
+    kept.push(a.length ? h.call + ": keeping Wavelog's " + a.join(" ") + " (PoLo says " + b.join(" ") + ")" : "");
+  };
+  const rest = qs.filter(q => {
+    const h = byCall.get(cleanCall(q.call) + "|" + min(q.qso_date, q.time_on));
+    if (h) { used.add(h); note(q, h); }
+    return !h;
+  });
+  // A call fixed in Wavelog: the same second and mode, and no other contact in this file claims it.
+  // Times on the exact minute may be typed in by hand, so they don't count as the same second.
+  rest.forEach(q => {
+    const t = q.time_on || "", h = /^\d{6}$/.test(t) && !t.endsWith("00") &&
+      have.find(x => !used.has(x) && x.date === q.qso_date && x.time === t && x.mode === (q.mode || "").toUpperCase());
+    if (h) { used.add(h); note(q, h); } else fresh.push(q);
+  });
+  return { fresh, already: kept.length, notes: kept.filter(Boolean) };
+}
 async function poloPreview(files) {
   const { groups, total, noPark } = poloGroups(files), list = await stations();
   const out = [];
@@ -328,7 +363,8 @@ async function poloPreview(files) {
     const loc = locationFor(list, g.refs), p = loc ? null : await park(g.refs[0]).catch(() => null);
     const modes = {}, times = g.qs.map(when).sort();
     g.qs.forEach(q => { const m = (q.submode || q.mode || "?").toUpperCase(); modes[m] = (modes[m] || 0) + 1; });
-    out.push({ refs: g.refs, count: g.qs.length, modes, first: times[0], last: times[times.length - 1],
+    const cmp = compare(g.qs, loc ? await logged(loc.station_id) : []);
+    out.push({ refs: g.refs, count: g.qs.length, fresh: cmp.fresh.length, already: cmp.already, notes: cmp.notes, modes, first: times[0], last: times[times.length - 1],
       name: loc ? loc.station_profile_name : (p ? p.name + " " : "") + g.refs.join(" "), isNew: !loc });
   }
   return { total, noPark, parks: out.sort((a, b) => (a.first < b.first ? -1 : 1)) };
@@ -341,7 +377,7 @@ async function postQsos(stationId, adif, count) {
 }
 async function poloSend(files) {
   const { groups, noPark } = poloGroups(files), out = [];
-  for (const g of groups) { // one park failing doesn't stop the others; sending again is safe (Wavelog skips what it has)
+  for (const g of groups) { // one park failing doesn't stop the others; sending again is safe (see logged)
     const res = { name: g.refs.join(" "), added: 0, already: 0, problems: [] };
     out.push(res);
     try {
@@ -349,13 +385,16 @@ async function poloSend(files) {
       if (!loc) { await create(g.refs); loc = locationFor(await stations(), g.refs); }
       if (!loc) throw new Error("no Wavelog location for this park");
       res.name = loc.station_profile_name;
-      const r = await postQsos(loc.station_id, g.qs.map(toAdif).join(""), g.qs.length);
+      const cmp = compare(g.qs, await logged(loc.station_id)); // checked again: the preview may be old
+      res.already = cmp.already;
+      if (!cmp.fresh.length) continue;
+      const r = await postQsos(loc.station_id, cmp.fresh.map(toAdif).join(""), cmp.fresh.length);
       let b = null; try { b = JSON.parse(r.body); } catch (e) {}
       if (r.status === 403) throw new Error("The Wavelog key is read-only: make one with read and write access");
       if (!b || b.adif_count == null) throw new Error("Wavelog answered " + r.status + ": " + ((b && b.reason) || r.body.slice(0, 150)));
       // Wavelog answers 400 if anything was skipped, but still saves the rest. One message per skipped contact.
       const msgs = (b.messages || []).join("<br>").split(/<br\s*\/?>/i).map(x => x.replace(/<[^>]*>/g, "").trim()).filter(Boolean);
-      res.already = msgs.filter(x => /Duplicate for/i.test(x)).length;
+      res.already += msgs.filter(x => /Duplicate for/i.test(x)).length;
       res.problems = msgs.filter(x => !/Duplicate for/i.test(x));
       res.added = Math.max(0, b.adif_count - msgs.length);
       log("PoLo log:", res.name, "+" + res.added, "already " + res.already, "problems " + res.problems.length);
