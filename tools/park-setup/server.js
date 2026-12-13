@@ -296,13 +296,20 @@ const DROP = /^(app_|my_gridsquare|my_vucc_grids)/;
 const toAdif = q => Object.entries(q).filter(([k, v]) => v && !DROP.test(k)).map(([k, v]) => "<" + k.toUpperCase() + ":" + [...v].length + ">" + v).join("") + "<EOR>";
 
 function poloGroups(files) {
-  const groups = new Map(), seen = new Set();
+  const groups = new Map(), seen = new Map();
   let total = 0, noPark = 0;
   (Array.isArray(files) ? files : []).slice(0, 20).forEach(f => parseAdif(f).forEach(q => {
-    // The same minute, band and mode twice is one contact (PoLo can write one row per park for park-to-park).
+    // The same minute, band and mode twice is one contact. PoLo can write one row per park when the other
+    // station is at several: keep every park, as a list, since POTA credits each.
     const id = [q.call, q.qso_date, (q.time_on || "").slice(0, 4), q.band, q.submode || q.mode, q.my_pota_ref || q.my_sig_info].join("|").toUpperCase();
-    if (seen.has(id)) return;
-    seen.add(id); total++;
+    const theirs = x => (x.pota_ref || (/^pota$/i.test(x.sig || "") ? x.sig_info : "") || "").toUpperCase().split(/[\s,]+/).filter(Boolean);
+    const had = seen.get(id);
+    if (had) {
+      const all = [...new Set(theirs(had).concat(theirs(q)))];
+      if (all.length) had.pota_ref = all.join(",");
+      return;
+    }
+    seen.set(id, q); total++;
     const mine = q.my_pota_ref || (/^pota$/i.test(q.my_sig || "") ? q.my_sig_info : "") || "";
     const refs = [...new Set(mine.toUpperCase().split(/[\s,]+/).map(r => r.split("@")[0]).filter(r => REF.test(r)))].sort();
     if (!refs.length) { noPark++; return; }
