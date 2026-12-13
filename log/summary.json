@@ -1,13 +1,13 @@
 {
  "about": "Amateur radio log of K1KFX (Jeremy, Lincoln, Nebraska): Parks on the Air outings and contacts from home, HF only. Distances are miles from where K1KFX was. Dates are US Central time; times are UTC. An outing is a day with park contacts. Every contact: https://k1kfx.com/logs/qsos.json (keys: c call, t UTC time, b band, m mode, co country, st US state, p K1KFX's park, pp the other station's park, km distance in km). pota_credit counts a station once per park, band and mode group per UTC day, as POTA does. Pages: https://k1kfx.com/log/ and https://k1kfx.com/globe/",
- "updated": "2026-12-12T23:00:03.708Z",
+ "updated": "2026-12-13T01:40:02.810Z",
  "totals": {
-  "contacts": 549,
-  "countries": 39,
-  "us_states": 45,
+  "contacts": 558,
+  "countries": 40,
+  "us_states": 46,
   "parks_activated": 11,
   "park_outings": 8,
-  "park_to_park_contacts": 22,
+  "park_to_park_contacts": 24,
   "parks_hunted_from_home": 2,
   "farthest": {
    "call": "5R8IC",
@@ -23,7 +23,7 @@
  "latest_outing": {
   "date": "2026-12-12",
   "weekday": "Saturday",
-  "contacts": 40,
+  "contacts": 49,
   "countries_outside_us": [
    "Guadeloupe",
    "Argentina",
@@ -32,15 +32,19 @@
    "Belize",
    "Cuba",
    "Canada",
+   "Jamaica",
    "Japan"
   ],
-  "us_states": 16,
+  "us_states": 19,
   "first_time_countries": [
    "Guadeloupe",
    "Belize",
-   "Cuba"
+   "Cuba",
+   "Jamaica"
   ],
-  "first_time_states": [],
+  "first_time_states": [
+   "ME"
+  ],
   "parks": [
    {
     "park": "US-4019",
@@ -156,18 +160,31 @@
    {
     "park": "US-4022",
     "name": "Merganser Wildlife Management Area",
-    "contacts": 7,
-    "pota_credit": 7,
-    "likely_duplicates": [],
-    "first_utc": "2026-12-12T21:54:45Z",
+    "contacts": 15,
+    "pota_credit": 14,
+    "likely_duplicates": [
+     "W7ONO 15m SSB"
+    ],
+    "first_utc": "2026-12-12T21:39:13Z",
     "last_utc": "2026-12-12T22:07:13Z",
     "bands": [
      "15m"
     ],
     "modes": [
+     "SSB",
      "FT8"
     ],
     "dx": [
+     {
+      "call": "DL1SIM/6Y",
+      "time_utc": "2026-12-12T21:46:06Z",
+      "band": "15m",
+      "mode": "SSB",
+      "country": "Jamaica",
+      "miles": 1966,
+      "from_park": "US-4022 Merganser Wildlife Management Area",
+      "first_time_country": true
+     },
      {
       "call": "V31MA",
       "time_utc": "2026-12-12T22:07:13Z",
@@ -176,22 +193,56 @@
       "country": "Belize",
       "miles": 1659,
       "from_park": "US-4022 Merganser Wildlife Management Area"
+     },
+     {
+      "call": "VE6APU",
+      "time_utc": "2026-12-12T21:39:13Z",
+      "band": "15m",
+      "mode": "SSB",
+      "country": "Canada",
+      "miles": 1177,
+      "from_park": "US-4022 Merganser Wildlife Management Area"
      }
     ],
-    "park_to_park": []
+    "park_to_park": [
+     {
+      "call": "W7ONO",
+      "time_utc": "2026-12-12T21:49:31Z",
+      "band": "15m",
+      "mode": "SSB",
+      "country": "United States",
+      "state": "NV",
+      "miles": 1210,
+      "from_park": "US-4022 Merganser Wildlife Management Area",
+      "their_park": "US-4391"
+     },
+     {
+      "call": "W7ONO",
+      "time_utc": "2026-12-12T21:50:16Z",
+      "band": "15m",
+      "mode": "SSB",
+      "country": "United States",
+      "state": "NV",
+      "miles": 1210,
+      "from_park": "US-4022 Merganser Wildlife Management Area",
+      "their_park": "US-4578"
+     }
+    ]
    },
    {
     "park": "US-5651",
     "name": "Olive Creek Lake State Recreation Area",
-    "contacts": 16,
-    "pota_credit": 16,
+    "contacts": 17,
+    "pota_credit": 17,
     "likely_duplicates": [],
-    "first_utc": "2026-12-12T22:37:20Z",
+    "first_utc": "2026-12-12T22:34:19Z",
     "last_utc": "2026-12-12T22:50:22Z",
     "bands": [
+     "15m",
      "20m"
     ],
     "modes": [
+     "SSB",
      "FT4"
     ],
     "dx": [
@@ -572,6 +623,16 @@
    "first_time_country": true
   },
   {
+   "call": "DL1SIM/6Y",
+   "time_utc": "2026-12-12T21:46:06Z",
+   "band": "15m",
+   "mode": "SSB",
+   "country": "Jamaica",
+   "miles": 1966,
+   "from_park": "US-4022 Merganser Wildlife Management Area",
+   "first_time_country": true
+  },
+  {
    "call": "VE9CF",
    "time_utc": "2026-11-27T19:30:26Z",
    "band": "17m",
@@ -923,6 +984,16 @@
    "mode": "FT8",
    "country": "Dominican Republic",
    "miles": 2250,
+   "first_time_country": true
+  },
+  {
+   "call": "DL1SIM/6Y",
+   "time_utc": "2026-12-12T21:46:06Z",
+   "band": "15m",
+   "mode": "SSB",
+   "country": "Jamaica",
+   "miles": 1966,
+   "from_park": "US-4022 Merganser Wildlife Management Area",
    "first_time_country": true
   },
   {
@@ -1456,6 +1527,27 @@
    "miles": 1429,
    "from_park": "US-4019 Wild Plum Wildlife Management Area",
    "first_time_country": true
+  },
+  {
+   "call": "DL1SIM/6Y",
+   "time_utc": "2026-12-12T21:46:06Z",
+   "band": "15m",
+   "mode": "SSB",
+   "country": "Jamaica",
+   "miles": 1966,
+   "from_park": "US-4022 Merganser Wildlife Management Area",
+   "first_time_country": true
+  },
+  {
+   "call": "K1GJY",
+   "time_utc": "2026-12-12T21:47:06Z",
+   "band": "15m",
+   "mode": "SSB",
+   "country": "United States",
+   "state": "ME",
+   "miles": 1373,
+   "from_park": "US-4022 Merganser Wildlife Management Area",
+   "first_time_state": true
   }
  ],
  "parks_hunted_from_home_last_30_days": [
@@ -1485,7 +1577,7 @@
   {
    "date": "2026-12-12",
    "weekday": "Saturday",
-   "contacts": 40,
+   "contacts": 49,
    "countries_outside_us": [
     "Guadeloupe",
     "Argentina",
@@ -1494,15 +1586,19 @@
     "Belize",
     "Cuba",
     "Canada",
+    "Jamaica",
     "Japan"
    ],
-   "us_states": 16,
+   "us_states": 19,
    "first_time_countries": [
     "Guadeloupe",
     "Belize",
-    "Cuba"
+    "Cuba",
+    "Jamaica"
    ],
-   "first_time_states": [],
+   "first_time_states": [
+    "ME"
+   ],
    "parks": [
     {
      "park": "US-4019",
@@ -1618,18 +1714,31 @@
     {
      "park": "US-4022",
      "name": "Merganser Wildlife Management Area",
-     "contacts": 7,
-     "pota_credit": 7,
-     "likely_duplicates": [],
-     "first_utc": "2026-12-12T21:54:45Z",
+     "contacts": 15,
+     "pota_credit": 14,
+     "likely_duplicates": [
+      "W7ONO 15m SSB"
+     ],
+     "first_utc": "2026-12-12T21:39:13Z",
      "last_utc": "2026-12-12T22:07:13Z",
      "bands": [
       "15m"
      ],
      "modes": [
+      "SSB",
       "FT8"
      ],
      "dx": [
+      {
+       "call": "DL1SIM/6Y",
+       "time_utc": "2026-12-12T21:46:06Z",
+       "band": "15m",
+       "mode": "SSB",
+       "country": "Jamaica",
+       "miles": 1966,
+       "from_park": "US-4022 Merganser Wildlife Management Area",
+       "first_time_country": true
+      },
       {
        "call": "V31MA",
        "time_utc": "2026-12-12T22:07:13Z",
@@ -1638,22 +1747,56 @@
        "country": "Belize",
        "miles": 1659,
        "from_park": "US-4022 Merganser Wildlife Management Area"
+      },
+      {
+       "call": "VE6APU",
+       "time_utc": "2026-12-12T21:39:13Z",
+       "band": "15m",
+       "mode": "SSB",
+       "country": "Canada",
+       "miles": 1177,
+       "from_park": "US-4022 Merganser Wildlife Management Area"
       }
      ],
-     "park_to_park": []
+     "park_to_park": [
+      {
+       "call": "W7ONO",
+       "time_utc": "2026-12-12T21:49:31Z",
+       "band": "15m",
+       "mode": "SSB",
+       "country": "United States",
+       "state": "NV",
+       "miles": 1210,
+       "from_park": "US-4022 Merganser Wildlife Management Area",
+       "their_park": "US-4391"
+      },
+      {
+       "call": "W7ONO",
+       "time_utc": "2026-12-12T21:50:16Z",
+       "band": "15m",
+       "mode": "SSB",
+       "country": "United States",
+       "state": "NV",
+       "miles": 1210,
+       "from_park": "US-4022 Merganser Wildlife Management Area",
+       "their_park": "US-4578"
+      }
+     ]
     },
     {
      "park": "US-5651",
      "name": "Olive Creek Lake State Recreation Area",
-     "contacts": 16,
-     "pota_credit": 16,
+     "contacts": 17,
+     "pota_credit": 17,
      "likely_duplicates": [],
-     "first_utc": "2026-12-12T22:37:20Z",
+     "first_utc": "2026-12-12T22:34:19Z",
      "last_utc": "2026-12-12T22:50:22Z",
      "bands": [
+      "15m",
       "20m"
      ],
      "modes": [
+      "SSB",
       "FT4"
      ],
      "dx": [
