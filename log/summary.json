@@ -1,6 +1,6 @@
 {
  "about": "Amateur radio log of K1KFX (Jeremy, Lincoln, Nebraska): Parks on the Air outings and contacts from home, HF only. Distances are miles from where K1KFX was. Dates are US Central time; times are UTC. An outing is a day with park contacts. Every contact: https://k1kfx.com/logs/qsos.json (keys: c call, t UTC time, b band, m mode, co country, st US state, p K1KFX's park, pp the other station's park, km distance in km). pota_credit counts a station once per park, band and mode group per UTC day, as POTA does. Pages: https://k1kfx.com/log/ and https://k1kfx.com/globe/",
- "updated": "2026-12-13T01:40:02.810Z",
+ "updated": "2026-12-13T01:50:03.604Z",
  "totals": {
   "contacts": 558,
   "countries": 40,
@@ -78,7 +78,7 @@
       "band": "15m",
       "mode": "FT8",
       "country": "Chile",
-      "miles": 5381,
+      "miles": 5384,
       "from_park": "US-4019 Wild Plum Wildlife Management Area"
      },
      {
@@ -140,7 +140,7 @@
       "mode": "SSB",
       "country": "United States",
       "state": "NY",
-      "miles": 1165,
+      "miles": 1074,
       "from_park": "US-4019 Wild Plum Wildlife Management Area",
       "their_park": "US-5012"
      },
@@ -238,7 +238,6 @@
     "first_utc": "2026-12-12T22:34:19Z",
     "last_utc": "2026-12-12T22:50:22Z",
     "bands": [
-     "15m",
      "20m"
     ],
     "modes": [
@@ -1632,7 +1631,7 @@
        "band": "15m",
        "mode": "FT8",
        "country": "Chile",
-       "miles": 5381,
+       "miles": 5384,
        "from_park": "US-4019 Wild Plum Wildlife Management Area"
       },
       {
@@ -1694,7 +1693,7 @@
        "mode": "SSB",
        "country": "United States",
        "state": "NY",
-       "miles": 1165,
+       "miles": 1074,
        "from_park": "US-4019 Wild Plum Wildlife Management Area",
        "their_park": "US-5012"
       },
@@ -1792,7 +1791,6 @@
      "first_utc": "2026-12-12T22:34:19Z",
      "last_utc": "2026-12-12T22:50:22Z",
      "bands": [
-      "15m",
       "20m"
      ],
      "modes": [
