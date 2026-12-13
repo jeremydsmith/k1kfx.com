@@ -1,6 +1,6 @@
 /* K1KFX Globe offline helper: keeps the globe, its pictures and the last log
    on the device so live mode still works on a weak hotspot. */
-var CACHE = "k1kfx-globe-v8";
+var CACHE = "k1kfx-globe-v9";
 var SHELL = ["./", "index.html", "app.js", "geo.js", "qrz.js", "/kit/k1kfx.css", "../logs/qsos.json"];
 // The site stylesheet @imports this one; without it a weak signal can hold the page blank.
 var FONT_CSS = "https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap";
@@ -70,7 +70,7 @@ self.addEventListener("fetch", function (e) {
   // Our own pages and the log: try the network, but if it is slow, down or answers with an
   // error, use the saved copy (a fresh one is still stored for next time when it does arrive).
   if (url.origin === location.origin) {
-    var key = url.pathname.endsWith("/qsos.json") ? url.origin + url.pathname : req;
+    var key = url.origin + url.pathname; // one saved copy each, whatever day a shared link asks for
     var net = fetch(req).then(function (res) { put(key, res); return res; });
     e.respondWith(new Promise(function (resolve, reject) {
       var done = false;

@@ -26,9 +26,21 @@
   var PREF_KEY = "k1kfxGlobePrefs", LIVE_KEY = "k1kfxGlobeLive";
   function load(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
   function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
-  var prefs = Object.assign({ bandsOff: [], modesOff: [], usa: true, dx: true, time: "all", units: "mi", sound: true, showLog: true, lastBand: "20m", lastMode: "SSB" }, load(PREF_KEY, {}));
+  var prefs = Object.assign({ bandsOff: [], modesOff: [], usa: true, dx: true, time: "all", sound: true, showLog: true, lastBand: "20m", lastMode: "SSB" }, load(PREF_KEY, {}));
   var live = Object.assign({ on: false, me: null, qsos: [] }, load(LIVE_KEY, {}));
-  function savePrefs() { save(PREF_KEY, prefs); }
+  delete prefs.units; // miles only now; an old "km" choice must not linger
+  // What the next visit starts with. A picked day is never saved (it would look like missing
+  // contacts next time), and opening someone's shared link leaves this device's filters alone.
+  var FILTERS = ["bandsOff", "modesOff", "usa", "dx", "time", "showLog"];
+  var keep = Object.assign({}, prefs), shared = false;
+  function savePrefs() {
+    Object.keys(prefs).forEach(function (k) {
+      if (shared && FILTERS.indexOf(k) >= 0) return;
+      if (k === "time" && prefs.time === "custom") return;
+      keep[k] = prefs[k];
+    });
+    save(PREF_KEY, keep);
+  }
   function saveLive() {
     try { localStorage.setItem(LIVE_KEY, JSON.stringify(live)); }
     catch (e) { toast("This browser won't store live contacts (private mode or full). Download them from the menu before you close it.", 7000); }
@@ -241,7 +253,7 @@
       .then(function (j) {
         if (meta && j && meta.updated === j.updated) return false;
         meta = j; hist = (j.qsos || []).filter(function (q) { return q.la != null && q.q !== "none" && onHF(q); });
-        indexHist();
+        indexHist(); indexCrowd();
         // Thousands of pins: fewer sides each, so phones keep up.
         world.pointResolution(hist.length > 1500 ? 5 : hist.length > 600 ? 7 : 10);
         return true;
@@ -259,12 +271,92 @@
     if (t === "year") return now.getTime() - 365 * 864e5;
     return 0;
   }
+  // ── a picked day, or several, and its link ──
+  // A day means midnight to midnight where it was picked, which crosses two UTC days. The link
+  // carries the dates (and the time zone, unless it is home's), so it opens the same contacts
+  // and the same dates for family in any time zone: /globe/?day=2026-12-12&to=2026-12-13
+  var HOME_TZ = "America/Chicago";
+  var range = null; // { from, to: "YYYY-MM-DD", tz, start, end: ms }
+  function deviceTz() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || HOME_TZ; } catch (e) { return HOME_TZ; } }
+  function realDay(s) { return /^\d{4}-\d{2}-\d{2}$/.test(s || "") && !isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s; }
+  // The date it is in a time zone at a given moment.
+  function dayIn(ms, tz) {
+    var p = {};
+    new Intl.DateTimeFormat("en-US", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(ms).forEach(function (x) { p[x.type] = x.value; });
+    return p.year + "-" + p.month + "-" + p.day;
+  }
+  // The moment a date starts in a time zone (daylight saving included).
+  function dayStart(day, tz) {
+    var utc = Date.parse(day), f = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" });
+    function offset(ms) {
+      var p = {};
+      f.formatToParts(ms).forEach(function (x) { p[x.type] = +x.value; });
+      return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - ms;
+    }
+    var t = utc - offset(utc);
+    return utc - offset(t);
+  }
+  function makeRange(from, to, tz) {
+    if (!realDay(from)) return null;
+    if (!realDay(to)) to = from;
+    if (to < from) { var x = from; from = to; to = x; }
+    try { dayStart(from, tz); } catch (e) { tz = HOME_TZ; } // a time zone this browser doesn't know
+    var after = new Date(Date.parse(to) + 864e5).toISOString().slice(0, 10);
+    return { from: from, to: to, tz: tz, start: dayStart(from, tz), end: dayStart(after, tz) };
+  }
+  function rangeLabel(r) {
+    function d(day, o) { return new Date(day).toLocaleDateString("en-US", Object.assign({ timeZone: "UTC" }, o)); }
+    var y = r.to.slice(0, 4) !== String(new Date().getFullYear()) ? ", " + r.to.slice(0, 4) : "", md = { month: "short", day: "numeric" };
+    if (r.from === r.to) return d(r.from, { weekday: "short", month: "short", day: "numeric" }) + y;
+    if (r.from.slice(0, 7) === r.to.slice(0, 7)) return d(r.from, md) + " – " + +r.to.slice(8) + y;
+    var y1 = r.from.slice(0, 4) !== r.to.slice(0, 4) ? ", " + r.from.slice(0, 4) : "";
+    return d(r.from, md) + y1 + " – " + d(r.to, md) + (y1 && !y ? ", " + r.to.slice(0, 4) : y);
+  }
+  function rangeQuery(r) {
+    return "?day=" + r.from + (r.to !== r.from ? "&to=" + r.to : "") + (r.tz !== HOME_TZ ? "&tz=" + r.tz : "");
+  }
+  // The address bar follows the picked day, so copying it or reloading works too.
+  function setTime(t, r) {
+    prefs.time = t; range = t === "custom" ? r : null;
+    try { history.replaceState(null, "", location.pathname + (range ? rangeQuery(range) : "")); } catch (e) {}
+  }
+  function shareRange() {
+    var url = location.origin + location.pathname + rangeQuery(range);
+    if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+      navigator.share({ title: "K1KFX Globe", text: "K1KFX radio contacts, " + rangeLabel(range), url: url })
+        .catch(function (e) { if (!e || e.name !== "AbortError") copyLink(url); });
+    } else copyLink(url);
+  }
+  function copyLink(url) {
+    function ask() { prompt("Copy this link:", url); }
+    if (!navigator.clipboard) { ask(); return; }
+    navigator.clipboard.writeText(url).then(function () { toast("Link copied. Paste it to share " + rangeLabel(range) + "."); }, ask);
+  }
+  (function openShared() {
+    var p = new URLSearchParams(location.search), r = makeRange(p.get("day"), p.get("to"), p.get("tz") || HOME_TZ);
+    if (!r) return;
+    shared = true; range = r;
+    Object.assign(prefs, { bandsOff: [], modesOff: [], usa: true, dx: true, showLog: true, time: "custom" });
+  })();
+
   // A live contact that has since been uploaded in a log is already in hist: count it once.
   var histByCall = {};
   function callKeys(c) { return [G.baseCall(c)].concat(String(c).split("/")); }
   function indexHist() {
     histByCall = {};
     hist.forEach(function (h) { h._ms = Date.parse(h.t); callKeys(h.c).forEach(function (k) { (histByCall[k] = histByCall[k] || []).push(h); }); });
+  }
+  // How many contacts ended up in the same part of the world (about 10 degrees either way).
+  var crowd = {};
+  function crowdKey(la, lo) { return Math.floor(la / 10) + "," + ((Math.floor(lo / 10) % 36) + 36) % 36; }
+  function indexCrowd() {
+    crowd = {};
+    hist.forEach(function (h) { var k = crowdKey(h.la, h.lo); crowd[k] = (crowd[k] || 0) + 1; });
+  }
+  function neighbours(q) {
+    var n = 0;
+    for (var i = -1; i <= 1; i++) for (var j = -1; j <= 1; j++) n += crowd[crowdKey(q.la + i * 10, q.lo + j * 10)] || 0;
+    return Math.max(1, n);
   }
   function inLog(q) {
     var t = Date.parse(q.t);
@@ -289,8 +381,8 @@
     if (ignore !== "band" && prefs.bandsOff.indexOf(q.b) >= 0) return false;
     if (ignore !== "mode" && prefs.modesOff.indexOf(q.m) >= 0) return false;
     if (lower48(q) ? !prefs.usa : !prefs.dx) return false;
-    if ((q._ms || (q._ms = Date.parse(q.t))) < since(prefs.time)) return false;
-    return true;
+    var ms = q._ms || (q._ms = Date.parse(q.t));
+    return range ? ms >= range.start && ms < range.end : ms >= since(prefs.time);
   }
 
   function chip(label, color, on, count, attrs) {
@@ -328,23 +420,46 @@
     $("#regions").querySelectorAll(".chip").forEach(function (c) { c.classList.remove("zero"); });
     $("#times").innerHTML = TIMES.map(function (t) { return chip(t[1], HOT, prefs.time === t[0], 0, 'data-time="' + t[0] + '"'); }).join("");
     $("#times").querySelectorAll(".chip").forEach(function (c) { c.classList.remove("zero"); });
-    // The toggle says what it will do: "none" while everything shown is on, "all" once anything is off.
-    $('[data-all="bands"]').textContent = anyOff("bandsOff", bandList()) ? "all" : "none";
-    $('[data-all="modes"]').textContent = anyOff("modesOff", modeList()) ? "all" : "none";
+    $("#custom").innerHTML = range
+      ? '<button data-custom="pick" class="on">' + esc(rangeLabel(range)) + '</button><button data-custom="share">share</button>'
+      : '<button data-custom="pick">custom</button>';
     var bl = bandList(), ml = modeList();
     var off = prefs.bandsOff.filter(function (b) { return bl.indexOf(b) >= 0; }).length + prefs.modesOff.filter(function (m) { return ml.indexOf(m) >= 0; }).length + (prefs.usa ? 0 : 1) + (prefs.dx ? 0 : 1);
-    $("#panelSummary").textContent = (TIMES.filter(function (t) { return t[0] === prefs.time; })[0] || [0, ""])[1] + (off ? " · filtered" : "") + " ▾";
+    $("#panelSummary").textContent = (range ? rangeLabel(range) : (TIMES.filter(function (t) { return t[0] === prefs.time; })[0] || [0, ""])[1]) + (off ? " · filtered" : "") + " ▾";
   }
-  function anyOff(key, list) { return list.some(function (x) { return prefs[key].indexOf(x) >= 0; }); }
+  // Only this one; or, when it already is the only one, everything back on.
+  function solo(key, v, all) {
+    var alone = all.every(function (x) { return (prefs[key].indexOf(x) < 0) === (x === v); });
+    prefs[key] = alone ? [] : all.filter(function (x) { return x !== v; });
+  }
+  // Hold a band or mode: only this one. Hold it again: all of them.
+  var hold = null, held = false;
+  function endHold() { if (hold) { clearTimeout(hold.t); hold = null; } }
+  $("#panel").addEventListener("pointerdown", function (e) {
+    endHold(); held = false;
+    var b = e.target.closest("[data-band], [data-mode]");
+    if (!b || e.button) return;
+    var band = b.dataset.band, v = band || b.dataset.mode;
+    hold = { x: e.clientX, y: e.clientY, t: setTimeout(function () {
+      hold = null; held = true; // the finger lifting afterwards is not a tap
+      solo(band ? "bandsOff" : "modesOff", v, band ? bandList() : modeList());
+      try { navigator.vibrate && navigator.vibrate(15); } catch (err) {}
+      savePrefs(); render();
+    }, 450) };
+  });
+  $("#panel").addEventListener("pointermove", function (e) { if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 10) endHold(); });
+  ["pointerup", "pointercancel", "pointerleave"].forEach(function (n) { $("#panel").addEventListener(n, endHold); });
+  $("#panel").addEventListener("contextmenu", function (e) { if (e.target.closest(".chip")) e.preventDefault(); });
   var tapTimes = {};
   $("#panel").addEventListener("click", function (e) {
     var b = e.target.closest("button");
+    if (held && e.detail) { held = false; return; }
     if (!b) return;
-    if (b.dataset.all) {
-      var key = b.dataset.all === "bands" ? "bandsOff" : "modesOff";
-      var shown = b.dataset.all === "bands" ? bandList() : modeList();
-      prefs[key] = anyOff(key, shown) ? [] : shown;
-    } else if (b.dataset.band || b.dataset.mode) {
+    if (b.dataset.custom) {
+      if (b.dataset.custom === "share") shareRange(); else openDays();
+      return;
+    }
+    if (b.dataset.band || b.dataset.mode) {
       var k2 = b.dataset.band ? "bandsOff" : "modesOff", v = b.dataset.band || b.dataset.mode;
       var all = b.dataset.band ? bandList() : modeList();
       var now = Date.now(), dbl = tapTimes[v] && now - tapTimes[v] < 350;
@@ -358,7 +473,7 @@
       prefs[b.dataset.region] = !prefs[b.dataset.region];
       if (!prefs.usa && !prefs.dx) prefs[b.dataset.region === "usa" ? "dx" : "usa"] = true;
     } else if (b.dataset.time) {
-      prefs.time = b.dataset.time;
+      setTime(b.dataset.time);
     } else if (b.id === "panelToggle") {
       $("#panel").classList.toggle("closed");
       return;
@@ -367,12 +482,41 @@
     render();
   });
 
-  // ── stats ──
-  function fmtDist(km) {
-    if (km == null) return "?";
-    return prefs.units === "km" ? Math.round(km).toLocaleString() + " km" : Math.round(km / G.KM_PER_MI).toLocaleString() + " mi";
+  // ── pick a day ──
+  var toTouched = false;
+  function daysPicked() { return makeRange($("#dayFrom").value, $("#dayTo").value, deviceTz()); }
+  function countDays() {
+    var r = daysPicked();
+    var n = r ? pool().filter(function (q) { var t = Date.parse(q.t); return t >= r.start && t < r.end; }).length : 0;
+    $("#daysMsg").textContent = r ? (n ? n + " contact" + (n === 1 ? "" : "s") : "No contacts") + " · " + rangeLabel(r) : "Pick a day.";
   }
-  function distNum(km) { return prefs.units === "km" ? km : km / G.KM_PER_MI; }
+  function openDays() {
+    var tz = deviceTz(), today = dayIn(Date.now(), tz), last = hist[hist.length - 1];
+    var from = range ? range.from : last ? dayIn(Date.parse(last.t), tz) : today;
+    $("#dayFrom").value = from; $("#dayTo").value = range ? range.to : from;
+    $("#dayFrom").max = $("#dayTo").max = today;
+    toTouched = !!range && range.to !== range.from;
+    countDays();
+    $("#daysScrim").hidden = false;
+  }
+  $("#dayFrom").addEventListener("input", function () {
+    // One day unless a later last day was chosen.
+    if (!toTouched || $("#dayTo").value < this.value) $("#dayTo").value = this.value;
+    countDays();
+  });
+  $("#dayTo").addEventListener("input", function () { toTouched = true; countDays(); });
+  $("#daysCancel").addEventListener("click", function () { $("#daysScrim").hidden = true; });
+  $("#daysForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var r = daysPicked();
+    if (!r) return;
+    $("#daysScrim").hidden = true;
+    setTime("custom", r);
+    savePrefs(); render();
+  });
+
+  // ── stats ──
+  function fmtDist(km) { return km == null ? "?" : Math.round(km / G.KM_PER_MI).toLocaleString() + " mi"; }
   function drawStats() {
     var countries = {}, states = {}, parks = {}, bands = {}, far = null;
     shown.forEach(function (q) {
@@ -391,7 +535,7 @@
       tile(Object.keys(states).length, "US states") +
       tile(Object.keys(parks).length, "Parks") +
       tile(busiest ? '<span style="color:' + bandColor(busiest) + '">' + esc(busiest) + "</span>" : "–", "Busiest band") +
-      tile(far ? Math.round(distNum(far.km)).toLocaleString() + "<small>" + prefs.units + "</small>" : "–", "Farthest") +
+      tile(far ? Math.round(far.km / G.KM_PER_MI).toLocaleString() + "<small>mi</small>" : "–", "Farthest") +
       (far ? tile(esc(far.c) + "<small>" + esc(far.co || "") + "</small>", "Farthest contact", true) : "");
     var upd = meta && meta.updated ? new Date(meta.updated) : null;
     $("#foot").innerHTML = (upd ? "Log updated " + upd.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "No log uploaded yet") +
@@ -550,8 +694,11 @@
       var km = q.km != null ? q.km : G.distKm(q.ml, s);
       var e = Math.max(0, Math.min(1, Math.log(km / G.KM_PER_MI / 500) / Math.log(3000 / 500)));
       e = e * e * (3 - 2 * e);
+      // Japan's many lines add up; a lone one to Chad or Australia has to show by itself, so the
+      // fewer neighbours a far contact has, the more its line is lifted.
+      var lone = e / Math.sqrt(neighbours(q));
       a = {
-        still: Object.assign({}, base, { color: rgba(c, q.live ? 0.55 : 0.17 + 0.15 * e), stroke: 0.06 + 0.16 * e, dl: 1, dg: 0, di: 0, at: 0 }),
+        still: Object.assign({}, base, { color: rgba(c, q.live ? 0.55 : 0.17 + 0.18 * e + 0.2 * lone), stroke: 0.06 + 0.18 * e + 0.12 * lone, dl: 1, dg: 0, di: 0, at: 0 }),
         moving: Object.assign({}, base, { color: [rgba(c, 0.15), rgba(c, 0.95)], dl: 0.22, dg: 1.6, di: Math.random() * 1.8, at: speed })
       };
       arcCache.set(q, a);
@@ -573,7 +720,7 @@
       if (i < ANIMATED_MAX) arcs.push(a.moving);
     });
     arcs = arcs.concat(dramaArcs);
-    // Nothing changed (a units toggle, a tab coming back): leave the 3D scene alone.
+    // Nothing changed (a tab coming back): leave the 3D scene alone.
     if (!same(lastPts, pts)) { world.pointsData(pts); lastPts = pts; }
     if (!same(lastArcs, arcs)) { world.arcsData(arcs); lastArcs = arcs; }
     drawRings();
@@ -616,7 +763,7 @@
     card.innerHTML = '<button class="x" aria-label="Close">×</button>' +
       '<div class="call">' + esc(q.c) + "</div>" +
       '<div class="where">' + esc(placeName(q)) + (q.live ? " · live" : "") + "</div>" +
-      '<div class="big">' + esc(fmtDist(q.km)) + " <small>away" + (q.km != null ? " · " + esc(prefs.units === "km" ? Math.round(q.km / G.KM_PER_MI).toLocaleString() + " mi" : Math.round(q.km).toLocaleString() + " km") : "") + "</small></div>" +
+      '<div class="big">' + esc(fmtDist(q.km)) + " <small>away" + (q.km != null ? " · " + Math.round(q.km).toLocaleString() + " km" : "") + "</small></div>" +
       '<div class="rows">' + rows.map(function (r) { return "<span>" + r[0] + "</span><span>" + r[1] + "</span>"; }).join("") + "</div>" +
       (rough ? '<div class="more">' + rough + "</div>" : "") +
       '<a class="qrz" href="https://www.qrz.com/db/' + encodeURIComponent(G.baseCall(q.c)) + '" target="_blank" rel="noopener">Look up on QRZ ↗</a>';
@@ -639,10 +786,9 @@
       '<button data-act="live">Live mode <span class="val">' + (live.on ? "ON" : "off") + "</span></button>" +
       (live.on ? '<button data-act="showlog">Show my logbook too <span class="val">' + (prefs.showLog ? "yes" : "no") + "</span></button>" : "") +
       '<button data-act="sound">Sounds <span class="val">' + (prefs.sound ? "on" : "off") + "</span></button>" +
-      '<button data-act="units">Distance in <span class="val">' + (prefs.units === "km" ? "km" : "miles") + "</span></button>" +
-      '<button data-act="home">Spin to where we are</button>' +
-      '<a href="/propagation/">📡 How a signal bounced off the sky <span class="val">Propagation</span></a>' +
-      '<button data-act="refresh">Refresh contacts <span class="val">' + esc(asOf()) + "</span></button>" +
+      '<button data-act="home">Spin to current location</button><hr>' +
+      '<button data-act="refresh">Refresh contacts</button>' +
+      '<a href="/propagation/">📡 How signals travel</a>' +
       "<hr><div class=\"head\">Live contacts on this device</div>" +
       '<div class="live-list">' + (lq.length ? lq.map(function (q) {
         return '<div class="row"><span class="c">' + esc(q.c) + '</span><span class="d">' + esc(q.b) + " · " + esc(fmtDist(q.km)) + '</span><button data-del="' + esc(q.id) + '" aria-label="Remove ' + esc(q.c) + '">✕</button></div>';
@@ -650,12 +796,6 @@
       (lq.length ? '<button data-act="export">Download live contacts <span class="val">ADIF</span></button>' +
         '<button data-act="clearlive">Clear live contacts <span class="val">' + lq.length + "</span></button>" : "") +
       "";
-  }
-  // When the log was last updated: a time today, otherwise the date too (a stale log shows).
-  function asOf() {
-    if (!meta || !meta.updated) return "";
-    var d = new Date(meta.updated), t = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-    return "as of " + (d.toDateString() === new Date().toDateString() ? t : d.toLocaleDateString([], { month: "short", day: "numeric" }) + " " + t);
   }
   function toggleMenu(open) {
     var m = $("#menu");
@@ -679,7 +819,6 @@
     if (act === "live") setLive(!live.on);
     else if (act === "showlog") { prefs.showLog = !prefs.showLog; savePrefs(); render(); }
     else if (act === "sound") { prefs.sound = !prefs.sound; savePrefs(); if (prefs.sound) ding(); }
-    else if (act === "units") { prefs.units = prefs.units === "km" ? "mi" : "km"; savePrefs(); render(); }
     else if (act === "home") { toggleMenu(false); flyHome(); return; }
     else if (act === "refresh") { toggleMenu(false); refresh(true); return; }
     else if (act === "clearlive") {
@@ -705,8 +844,9 @@
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 3000);
   }
+  // Where we are: the live spot, else where the newest contact was made (whatever day is shown).
   function flyHome() {
-    var p = live.on && live.me ? [live.me.lat, live.me.lon] : (shown[shown.length - 1] || hist[hist.length - 1] || {}).ml;
+    var p = live.on && live.me ? [live.me.lat, live.me.lon] : (hist[hist.length - 1] || {}).ml;
     if (p) world.pointOfView({ lat: p[0] - 4, lng: p[1] + 25, altitude: wholeAlt() }, 1500);
   }
 
@@ -942,6 +1082,7 @@
     if (prefs.bandsOff.indexOf(q.b) >= 0) prefs.bandsOff.splice(prefs.bandsOff.indexOf(q.b), 1);
     if (prefs.modesOff.indexOf(q.m) >= 0) prefs.modesOff.splice(prefs.modesOff.indexOf(q.m), 1);
     if (lower48(q)) prefs.usa = true; else prefs.dx = true;
+    if (!passes(q)) setTime("today");
     savePrefs();
     var at = spot(q);
     var mid = slerpMid(q.ml, at);
@@ -965,9 +1106,9 @@
     }, 1700);
   }
   function showDrama(q, badges) {
-    var d = $("#drama"), dist = distNum(q.km), unit = prefs.units === "km" ? "km" : "miles";
+    var d = $("#drama"), dist = q.km / G.KM_PER_MI;
     $("#dWho").innerHTML = esc(q.c) + "<small>" + esc(placeName(q)) + "</small>";
-    $("#dNum").innerHTML = '<span id="dCount">0</span><small>' + unit + "</small>";
+    $("#dNum").innerHTML = '<span id="dCount">0</span><small>miles</small>';
     var mi = q.km / G.KM_PER_MI, hrs = mi / 65, pct = Math.round(mi / 24901 * 100);
     var line1 = mi >= 2500 ? "That's " + pct + "% of the way around the whole Earth! 🌍"
       : hrs >= 24 ? "That's " + (Math.round(hrs / 24 * 10) / 10) + " days of driving, non-stop! 🚗"
@@ -1075,11 +1216,11 @@
   // Live contacts and filters appear at once, even while the log is still on its way.
   render();
   // LIVE left on from another day: yesterday's park is not where we are now.
-  if (live.on && meStale()) useGps(true);
+  if (live.on && meStale() && !shared) useGps(true);
   Promise.all([loadLog(), Promise.race([landReady, new Promise(function (r) { setTimeout(r, 2500); })])]).then(function () {
     render();
-    if (live.on && live.me) flyHome();
-    else if (hist.length) { var last = hist[hist.length - 1]; if (last.ml) world.pointOfView({ lat: last.ml[0] - 6, lng: last.ml[1] + 32, altitude: wholeAlt() }, 2000); }
+    if (live.on && live.me && !shared) flyHome();
+    else if (hist.length) { var last = (shared && shown[shown.length - 1]) || hist[hist.length - 1]; if (last.ml) world.pointOfView({ lat: last.ml[0] - 6, lng: last.ml[1] + 32, altitude: wholeAlt() }, 2000); }
     if (!hist.length && !live.qsos.length) toast(meta ? "No log uploaded yet. Turn on LIVE to add contacts." : "Couldn't load the log right now. Live mode still works.", 5000);
   });
   // Fetch the log again. "loud" is the menu button: it always says what happened.
