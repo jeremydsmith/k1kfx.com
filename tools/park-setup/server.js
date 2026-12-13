@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Park setup: a tiny private web page on the home server that creates a Wavelog station
-// location for a POTA park (linked to the active logbook), so qFT8 can pick it. No packages.
+// location for a POTA park (linked to the active logbook), so qFT8 can pick it. It also takes a
+// Ham2K PoLo log and files each contact under its park. No packages.
 // Runs on the home server (systemd), reached from the phone over the VPN. Never port-forward it.
 //
 //   node tools/park-setup/server.js [path/to/settings.env]
@@ -171,6 +172,13 @@ const mock = { list: [
 const refsOf = s => [...new Set([s.station_pota, /pota/i.test(s.station_sig || "") ? s.station_sig_info : "", s.station_profile_name]
   .join(" ").toUpperCase().match(/\b[A-Z0-9]{1,4}-\d{4,5}\b/g) || [])];
 
+// The location for exactly these parks: by its POTA field, or (one park) by its name.
+function locationFor(list, refs) {
+  const key = refs.slice().sort().join(",");
+  return list.find(s => String(s.station_pota || "").toUpperCase().split(/[\s,]+/).filter(Boolean).sort().join(",") === key)
+    || (refs.length === 1 ? list.find(s => refsOf(s).length === 1 && refsOf(s)[0] === refs[0]) : null) || null;
+}
+
 // Parks K1KFX has activated: the ones with contacts in the published log (refreshed hourly).
 let activated = new Map(), activatedAt = 0; // park -> set of UTC days with contacts there (POTA counts by UTC day)
 async function loadActivated() {
@@ -205,8 +213,7 @@ async function plan(refsIn) {
   const list = await stations();
   const tpl = template(list);
   if (!tpl) throw new Error("No Wavelog location to copy settings from (set TEMPLATE_STATION_ID)");
-  const key = refs.slice().sort().join(",");
-  const same = list.find(s => String(s.station_pota || "").toUpperCase().split(/[\s,]+/).filter(Boolean).sort().join(",") === key) || (refs.length === 1 ? list.find(s => refsOf(s).length === 1 && refsOf(s)[0] === refs[0]) : null);
+  const same = locationFor(list, refs);
   const partly = found.map(p => ({ ref: p.reference, station: list.find(s => refsOf(s).includes(p.reference)) }))
     .filter(x => x.station).map(x => ({ ref: x.ref, name: x.station.station_profile_name }));
   const first = found[0];
@@ -268,6 +275,91 @@ async function create(refs) {
   return { ok: true, name: made.station_profile_name, id: made.station_id };
 }
 
+// ── PoLo logs: read the ADIF (whatever the file is called) and file each contact under its park ──
+function parseAdif(text) {
+  text = String(text || "");
+  const eoh = /<eoh>/i.exec(text), tag = /<([a-z0-9_]+)(?::(\d+)(?::[^>]*)?)?>/gi, out = [];
+  if (eoh) tag.lastIndex = eoh.index + eoh[0].length;
+  let rec = {}, m;
+  while ((m = tag.exec(text))) {
+    const k = m[1].toLowerCase();
+    if (k === "eor") { if (rec.call) out.push(rec); rec = {}; continue; }
+    if (m[2] == null) continue;
+    rec[k] = text.substr(tag.lastIndex, +m[2]).trim();
+    tag.lastIndex += +m[2];
+  }
+  return out;
+}
+// Not sent: PoLo's own notes, and our grid. The park's location supplies the grid, and Wavelog skips
+// a contact whose MY_GRIDSQUARE differs from it, which happens when the phone's GPS is a grid over.
+const DROP = /^(app_|my_gridsquare|my_vucc_grids)/;
+const toAdif = q => Object.entries(q).filter(([k, v]) => v && !DROP.test(k)).map(([k, v]) => "<" + k.toUpperCase() + ":" + [...v].length + ">" + v).join("") + "<EOR>";
+
+function poloGroups(files) {
+  const groups = new Map(), seen = new Set();
+  let total = 0, noPark = 0;
+  (Array.isArray(files) ? files : []).slice(0, 20).forEach(f => parseAdif(f).forEach(q => {
+    // The same minute, band and mode twice is one contact (PoLo can write one row per park for park-to-park).
+    const id = [q.call, q.qso_date, (q.time_on || "").slice(0, 4), q.band, q.submode || q.mode, q.my_pota_ref || q.my_sig_info].join("|").toUpperCase();
+    if (seen.has(id)) return;
+    seen.add(id); total++;
+    const mine = q.my_pota_ref || (/^pota$/i.test(q.my_sig || "") ? q.my_sig_info : "") || "";
+    const refs = [...new Set(mine.toUpperCase().split(/[\s,]+/).map(r => r.split("@")[0]).filter(r => REF.test(r)))].sort();
+    if (!refs.length) { noPark++; return; }
+    const key = refs.join(",");
+    if (!groups.has(key)) groups.set(key, { refs, qs: [] });
+    groups.get(key).qs.push(q);
+  }));
+  if (!total) throw new Error("No contacts found in that file. In PoLo, export the ADIF.");
+  return { groups: [...groups.values()], total, noPark };
+}
+const when = q => (q.qso_date || "").replace(/^(\d{4})(\d\d)(\d\d)$/, "$1-$2-$3") + "T" + (q.time_on || "0000").replace(/^(\d\d)(\d\d).*$/, "$1:$2") + ":00Z";
+async function poloPreview(files) {
+  const { groups, total, noPark } = poloGroups(files), list = await stations();
+  const out = [];
+  for (const g of groups) {
+    const loc = locationFor(list, g.refs), p = loc ? null : await park(g.refs[0]).catch(() => null);
+    const modes = {}, times = g.qs.map(when).sort();
+    g.qs.forEach(q => { const m = (q.submode || q.mode || "?").toUpperCase(); modes[m] = (modes[m] || 0) + 1; });
+    out.push({ refs: g.refs, count: g.qs.length, modes, first: times[0], last: times[times.length - 1],
+      name: loc ? loc.station_profile_name : (p ? p.name + " " : "") + g.refs.join(" "), isNew: !loc });
+  }
+  return { total, noPark, parks: out.sort((a, b) => (a.first < b.first ? -1 : 1)) };
+}
+async function postQsos(stationId, adif, count) {
+  if (cfg.MOCK_WAVELOG) return { status: 201, body: JSON.stringify({ status: "created", adif_count: count, messages: [""] }) };
+  const r = await timed(cfg.WAVELOG_URL.replace(/\/+$/, "") + "/index.php/api/qso", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ key: cfg.WAVELOG_KEY, station_profile_id: String(stationId), type: "adif", string: adif }) }, 60000);
+  return { status: r.status, body: await r.text() };
+}
+async function poloSend(files) {
+  const { groups, noPark } = poloGroups(files), out = [];
+  for (const g of groups) { // one park failing doesn't stop the others; sending again is safe (Wavelog skips what it has)
+    const res = { name: g.refs.join(" "), added: 0, already: 0, problems: [] };
+    out.push(res);
+    try {
+      let loc = locationFor(await stations(), g.refs);
+      if (!loc) { await create(g.refs); loc = locationFor(await stations(), g.refs); }
+      if (!loc) throw new Error("no Wavelog location for this park");
+      res.name = loc.station_profile_name;
+      const r = await postQsos(loc.station_id, g.qs.map(toAdif).join(""), g.qs.length);
+      let b = null; try { b = JSON.parse(r.body); } catch (e) {}
+      if (r.status === 403) throw new Error("The Wavelog key is read-only: make one with read and write access");
+      if (!b || b.adif_count == null) throw new Error("Wavelog answered " + r.status + ": " + ((b && b.reason) || r.body.slice(0, 150)));
+      // Wavelog answers 400 if anything was skipped, but still saves the rest. One message per skipped contact.
+      const msgs = (b.messages || []).join("<br>").split(/<br\s*\/?>/i).map(x => x.replace(/<[^>]*>/g, "").trim()).filter(Boolean);
+      res.already = msgs.filter(x => /Duplicate for/i.test(x)).length;
+      res.problems = msgs.filter(x => !/Duplicate for/i.test(x));
+      res.added = Math.max(0, b.adif_count - msgs.length);
+      log("PoLo log:", res.name, "+" + res.added, "already " + res.already, "problems " + res.problems.length);
+    } catch (e) {
+      res.error = e.name === "AbortError" ? "Timed out reaching Wavelog. Send it again: nothing gets added twice." : e.message;
+      log("PoLo log:", res.name, "failed:", res.error);
+    }
+  }
+  return { noPark, parks: out };
+}
+
 // ── HTTP ──
 function privateAddr(a) {
   a = String(a || "").replace(/^::ffff:/, "");
@@ -284,10 +376,11 @@ function send(res, code, obj, type) {
   res.writeHead(code, { "Content-Type": type || "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" });
   res.end(body);
 }
-function readBody(req) {
+function readBody(req, max = 1e4) {
   return new Promise((ok, bad) => {
     let s = "";
-    req.on("data", c => { s += c; if (s.length > 1e4) { bad(new Error("too big")); req.destroy(); } });
+    req.setEncoding("utf8");
+    req.on("data", c => { s += c; if (s.length > max) { bad(new Error("too big")); req.destroy(); } });
     req.on("end", () => { try { ok(JSON.parse(s || "{}")); } catch (e) { bad(e); } });
   });
 }
@@ -336,6 +429,11 @@ http.createServer(async (req, res) => {
       if (req.headers["content-type"] !== "application/json") return send(res, 415, { error: "json only" });
       const b = await readBody(req);
       return send(res, 200, await create(b.refs || []));
+    }
+    if (req.method === "POST" && (u.pathname === "/api/polo/preview" || u.pathname === "/api/polo/send")) {
+      if (req.headers["content-type"] !== "application/json") return send(res, 415, { error: "json only" });
+      const b = await readBody(req, 5e6);
+      return send(res, 200, await (u.pathname.endsWith("send") ? poloSend : poloPreview)(b.files));
     }
     send(res, 404, { error: "not found" });
   } catch (e) {

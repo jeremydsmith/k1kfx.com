@@ -12,6 +12,14 @@ from an existing park location) and links it to the active logbook, so qFT8 can 
 - QRZ: with QRZ_API_KEY in the settings, new parks get the key and upload "Enabled" (Wavelog's
   scheduled job, set to run nightly so the day is reviewed first). Without it, QRZ upload is off.
 
+## Send PoLo log
+
+In Ham2K PoLo, export the ADIF and save it on the phone. Here, tap **Send PoLo log** and pick the
+file. The name doesn't matter (`.adi`, or the `.txt` Android may make of it). Each contact goes to the
+Wavelog location of the park written in it (MY_POTA_REF / MY_SIG_INFO), and a missing location is
+created. Our own grid is left out, since Wavelog skips contacts whose grid differs from the location's.
+Wavelog skips contacts it already has, so sending twice is safe. Contacts without a park aren't sent.
+
 ## Install (on the server, once)
 
 1. In Wavelog: Account → API keys → create a key with **read and write** access.

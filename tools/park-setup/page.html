@@ -48,6 +48,8 @@
   .card dt { color: var(--mute); } .card dd { margin: 0; }
   .msg { border-radius: 14px; padding: 16px; margin-top: 14px; font-weight: 600; }
   .ok { background: #e7f6ec; color: #0b5a27; } .warn { background: #fff4d6; color: #6b4a00; } .err { background: #fde8e6; color: #8a1710; }
+  .polo { margin-top: 28px; border-top: 1px solid var(--line); padding-top: 4px; }
+  .polo .meta { color: var(--mute); font-size: 15px; }
   .recent { margin-top: 28px; color: var(--mute); font-size: 14px; }
   .recent div { padding: 4px 0; }
   [hidden] { display: none !important; }
@@ -64,6 +66,12 @@
 
 <div id="preview" hidden></div>
 <div id="msg" hidden></div>
+
+<div class="polo">
+  <button class="plain" id="polo">Send PoLo log</button>
+  <input type="file" id="poloFile" multiple hidden>
+  <div id="poloBox" hidden></div>
+</div>
 <div class="recent" id="recent"></div>
 
 <script>
@@ -179,6 +187,48 @@ async function loadRecent() {
   } catch (e) {}
 }
 loadRecent();
+
+// PoLo log: pick the exported file (.adi, or the .txt Android makes of it), check, send.
+let poloFiles = [];
+const plural = n => n + (n === 1 ? " contact" : " contacts");
+const clock = t => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+$("polo").onclick = () => $("poloFile").click();
+$("poloFile").addEventListener("change", async () => {
+  const files = [...$("poloFile").files];
+  $("poloFile").value = ""; // so the same file can be picked again
+  if (!files.length) return;
+  show("poloBox", '<div class="card">Reading…</div>');
+  try {
+    if (files.reduce((n, f) => n + f.size, 0) > 4e6) throw new Error("That file is too big to be a PoLo log.");
+    poloFiles = await Promise.all(files.map(f => f.text()));
+    const j = await api("/api/polo/preview", { files: poloFiles });
+    const n = j.parks.reduce((a, p) => a + p.count, 0);
+    show("poloBox", j.parks.map(p => '<div class="card"><div class="big">' + esc(p.name) + '</div><div class="meta">' +
+        Object.keys(p.modes).map(m => p.modes[m] + " " + esc(m)).join(", ") + ' · ' +
+        new Date(p.first).toLocaleDateString([], { month: "short", day: "numeric" }) + ', ' + clock(p.first) + (p.last !== p.first ? ' to ' + clock(p.last) : '') + '</div>' +
+        (p.isNew ? '<div class="msg warn">No location yet: it gets created when you send.</div>' : '') + '</div>').join("") +
+      (j.noPark ? '<div class="msg warn">' + plural(j.noPark) + ' without a park: not sent. Import those in Wavelog.</div>' : '') +
+      (n ? '<button class="go" id="poloSend">Send ' + plural(n) + '</button>' : '') + '<button class="plain" id="poloCancel">Cancel</button>');
+    if (n) $("poloSend").onclick = poloSend;
+    $("poloCancel").onclick = () => show("poloBox", "");
+  } catch (e) { show("poloBox", '<div class="msg err">' + esc(e.message) + '</div>'); }
+});
+async function poloSend() {
+  const b = $("poloSend"); b.disabled = true; b.textContent = "Sending…"; $("poloCancel").hidden = true;
+  try {
+    const j = await api("/api/polo/send", { files: poloFiles });
+    show("poloBox", j.parks.map(p => {
+      const bad = p.error || p.problems.length;
+      return '<div class="msg ' + (bad ? "err" : "ok") + '">' + (bad ? "✗ " : "✓ ") + esc(p.name) + '<br>' +
+        (p.error ? esc(p.error) : p.added + " added" + (p.already ? ", " + p.already + " already there" : "") +
+          (p.problems.length ? ", " + p.problems.length + " skipped:<br>" + p.problems.map(esc).join("<br>") : "")) + '</div>';
+    }).join("") + (j.noPark ? '<div class="msg warn">' + plural(j.noPark) + ' without a park: not sent.</div>' : ''));
+    loadRecent();
+  } catch (e) {
+    b.disabled = false; b.textContent = "Try again"; $("poloCancel").hidden = false;
+    b.insertAdjacentHTML("beforebegin", '<div class="msg err">' + esc(e.message) + '. Trying again is safe: nothing gets added twice.</div>');
+  }
+}
 </script>
 </body>
 </html>
