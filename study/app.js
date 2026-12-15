@@ -70,12 +70,83 @@ const LS = {
   del(k) { try { localStorage.removeItem('tcup.' + k); } catch {} },
 };
 let U = null; // current profile
+const Cloud = window.Cloud || { enabled: false };
+let cloudDown = false;   // Firebase couldn't load (offline): behave local-only
+let syncReady = false;   // true once this session has merged the cloud copy
+const useCloud = () => Cloud.enabled && !cloudDown;
 function profiles() { return LS.get('profiles', []); }
-function save() { if (U) LS.set('p.' + U.name, U); }
-function openProfile(name) {
-  U = LS.get('p.' + name, null) || { name, team: null, nick: {}, q: {}, quals: {}, cup: null, cabinet: [], created: Date.now() };
+function blank(name) { const now = Date.now(); return { name, team: null, q: {}, quals: {}, cup: null, cabinet: [], friendlies: [], dropped: [], created: now, epoch: 0 }; }
+function save() {
+  if (!U) return;
+  U.updated = Date.now();
+  LS.set('p.' + U.name, U);
+  if (U.uid && useCloud() && Cloud.user && Cloud.user.uid === U.uid) { if (syncReady) Cloud.push(U, summary()); else trySync(); }
+}
+function openProfile(name, uid) {
+  U = LS.get('p.' + name, null) || blank(name);
+  U.epoch = U.epoch || 0; U.friendlies = U.friendlies || []; U.dropped = U.dropped || [];
+  if (uid) U.uid = uid;
   const list = profiles(); if (!list.includes(name)) { list.push(name); LS.set('profiles', list); }
-  LS.set('last', name); save(); applyTheme();
+  LS.set('last', name); LS.set('p.' + name, U); applyTheme();
+}
+// Combine two copies of one player's progress (this device + cloud) without losing anything earned on either.
+function merge(a, b) {
+  if (!b) return a; if (!a) return b;
+  if ((a.epoch || 0) !== (b.epoch || 0)) return (a.epoch || 0) > (b.epoch || 0) ? a : b; // a reset wins
+  const newer = (a.updated || 0) >= (b.updated || 0) ? a : b;
+  const q = { ...b.q };
+  for (const [id, x] of Object.entries(a.q || {})) {
+    const y = q[id];
+    q[id] = !y ? x : { r: Math.max(x.r, y.r), w: Math.max(x.w, y.w), last: (x.t || 0) >= (y.t || 0) ? x.last : y.last, t: Math.max(x.t || 0, y.t || 0) };
+  }
+  const byDate = (xs, ys) => { const m = new Map(); [...(xs || []), ...(ys || [])].forEach(e => m.set(e.date, e)); return [...m.values()].sort((p, r) => r.date - p.date); };
+  const cabinet = byDate(a.cabinet, b.cabinet);
+  const dropped = [...new Set([...(a.dropped || []), ...(b.dropped || [])])];
+  const gone = new Set([...cabinet.map(e => e.started), ...dropped].filter(Boolean));
+  const cups = [a.cup, b.cup].filter(c => c && !gone.has(c.started))
+    .sort((x, y) => (y.results.filter(Boolean).length - x.results.filter(Boolean).length) || (y.started - x.started));
+  return { ...newer, q, quals: { ...b.quals, ...a.quals }, cabinet, dropped, cup: cups[0] || null,
+    friendlies: byDate(a.friendlies, b.friendlies).slice(0, 30), updated: Math.max(a.updated || 0, b.updated || 0) };
+}
+let syncing = null;
+function trySync() { // pull the cloud copy, merge it in, then push the result
+  if (syncing || !U || !U.uid) return syncing;
+  syncing = Cloud.pull().then(cloud => {
+    const name = U.name, uid = U.uid;
+    U = merge(U, cloud); U.name = name; U.uid = uid;
+    syncReady = true; LS.set('p.' + U.name, U); applyTheme();
+    Cloud.push(U, summary());
+  }).catch(e => console.warn('sync: pull failed', e)).finally(() => { syncing = null; });
+  return syncing;
+}
+async function enterAs(name, uid) { // after sign-in: adopt any local copy with the same name, then sync
+  const list = profiles();
+  const local = list.find(n => Cloud.slug(n) === Cloud.slug(name));
+  if (local && local !== name) {
+    const p = LS.get('p.' + local, null); LS.del('p.' + local);
+    if (p) { p.name = name; LS.set('p.' + name, p); }
+    LS.set('profiles', list.map(n => n === local ? name : n));
+  }
+  openProfile(name, uid);
+  syncReady = false;
+  await trySync();
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && U && U.uid && useCloud()) trySync(); });
+function summary() { // the public scoreboard row
+  const order = ['Champions', 'Runners-up', 'Semi-finals', 'Quarter-finals', 'Round of 16', 'Round of 32', 'Group stage'];
+  const cab = U.cabinet || [], fr = U.friendlies || [];
+  return {
+    name: U.name, team: U.team || null, ovr: teamOvr(), mastered: countM(D.pool.map(q => q.id)),
+    drills: D.drills.filter(d => countM(d.questions) === d.questions.length).length, quals: qualsWon(),
+    ratings: Object.fromEntries(D.players.map(p => [p.id, rating(p.id)])),
+    cup: U.cup ? { stage: STAGES[U.cup.stage].name, pts: U.cup.pts,
+      results: U.cup.results.map((r, i) => r && { s: STAGES[i].short, opp: r.opp, score: r.score, res: r.res, pens: r.pens || null }).filter(Boolean) } : null,
+    cupsWon: cab.filter(e => e.won).length,
+    best: cab.map(e => e.finish).sort((x, y) => order.indexOf(x) - order.indexOf(y))[0] || null,
+    cabinet: cab.slice(0, 10).map(e => ({ finish: e.finish, date: e.date, team: e.team,
+      semi: (e.results[6] || {}).score || null, final: (e.results[7] || {}).score || null, boot: e.boot ? e.boot.name + ' (' + e.boot.n + ')' : null })),
+    lastFriendly: fr[0] ? fr[0].score : null, bestFriendly: fr.length ? Math.max(...fr.map(f => f.score)) : null, friendlies: fr.length,
+  };
 }
 function applyTheme() {
   const t = U && U.team && teamBy(U.team);
@@ -85,7 +156,7 @@ function applyTheme() {
 }
 
 // ---------- progress helpers ----------
-const rec = (id, ok) => { const s = U.q[id] || { r: 0, w: 0 }; ok ? s.r++ : s.w++; s.last = ok ? 1 : 0; U.q[id] = s; };
+const rec = (id, ok) => { const s = U.q[id] || { r: 0, w: 0 }; ok ? s.r++ : s.w++; s.last = ok ? 1 : 0; s.t = Date.now(); U.q[id] = s; };
 const mastered = id => U.q[id] && U.q[id].last === 1;
 const missed = id => U.q[id] && U.q[id].last === 0;
 const countM = ids => ids.filter(mastered).length;
@@ -134,18 +205,50 @@ window.toggleMenu = e => {
   const old = $('.menu'); if (old) { old.remove(); return; }
   const m = document.createElement('div'); m.className = 'menu';
   m.innerHTML = `<button onclick="go('#/home')">Dressing room</button><button onclick="go('#/cabinet')">Trophy cabinet</button>
-    <button onclick="go('#/team')">Change nation</button><button onclick="go('#/who')">Switch player</button>
+    <button onclick="go('#/team')">Change nation</button>${useCloud() ? `<button onclick="go('#/board')">Scoreboard</button><button onclick="signOutNow()">Sign out</button>` : `<button onclick="go('#/who')">Switch player</button>`}
     <button onclick="resetProfile()">Reset my progress</button>`;
   $('.top').appendChild(m);
   setTimeout(() => document.addEventListener('click', () => m.remove(), { once: true }));
 };
 window.resetProfile = () => {
   if (!confirm('Wipe all progress for ' + U.name + '? This cannot be undone.')) return;
-  const { name, team, nick } = U; LS.del('p.' + name); openProfile(name); U.team = team; U.nick = nick; save(); go('#/home'); route();
+  const { name, team, uid } = U; U = { ...blank(name), team, uid, epoch: Date.now() }; syncReady = !!uid; LS.set('p.' + name, U); save(); go('#/home');
 };
 
 // ---------- screens ----------
 function scrWho() {
+  if (!useCloud()) return scrWhoLocal();
+  const list = profiles();
+  view(`<div class="hero"><h1>Technician<br><span>Cup</span></h1><p>Pick a nation. Train your squad.<br>Pass the ham radio exam. Lift the Cup.</p></div>
+    ${list.length ? `<div class="sect">Played on this device</div><div class="profiles">${list.map(n => {
+      const p = LS.get('p.' + n, {}); const t = p.team && teamBy(p.team);
+      return `<button onclick="fillName(${esc(JSON.stringify(n))})"><span class="flag">${t ? flagEmoji(t.flag) : '⚽'}</span><span><b>${esc(n)}</b><br><span class="small muted">${t ? t.name : 'No nation yet'}</span></span></button>`;
+    }).join('')}</div>` : ''}
+    <div class="sect">Sign in</div>
+    <form onsubmit="event.preventDefault();doAuth('in')">
+      <input class="input" id="nm" maxlength="20" placeholder="First name" autocomplete="off" autocapitalize="words">
+      <div style="height:10px"></div>
+      <input class="input" id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="4-digit PIN" autocomplete="off">
+      <p id="err" class="small" style="color:var(--red);min-height:20px;margin:8px 0"></p>
+      <div class="row"><button class="btn primary" id="bin" type="submit">Sign in</button><button class="btn" id="bup" type="button" onclick="doAuth('up')">New player</button></div>
+    </form>
+    <p class="small muted" style="text-align:center;margin-top:24px">Use the same name and PIN on any phone, tablet or laptop to pick up where you left off.<br>Forgot your PIN? Ask Jeremy to reset it.</p>
+    <p class="small muted" style="text-align:center">Questions: 2026–2030 FCC Technician pool (NCVEC, public domain).</p>`);
+}
+window.fillName = n => { $('#nm').value = n; $('#pin').focus(); };
+window.doAuth = async mode => {
+  const name = $('#nm').value.trim(), pin = $('#pin').value.trim(), err = $('#err');
+  if (!Cloud.slug(name)) return err.textContent = 'Type your first name.';
+  if (!/^\d{4}$/.test(pin)) return err.textContent = 'Your PIN is 4 numbers.';
+  if (mode === 'up' && !confirm('Create a new player called "' + name + '" with PIN ' + pin + '? Remember the PIN.')) return;
+  $('#bin').disabled = $('#bup').disabled = true; err.textContent = mode === 'up' ? 'Creating…' : 'Signing in…';
+  const r = mode === 'up' ? await Cloud.signUp(name, pin) : await Cloud.signIn(name, pin);
+  if (!r.ok) { err.textContent = r.msg; $('#bin').disabled = $('#bup').disabled = false; return; }
+  await enterAs(Cloud.user.displayName || name, Cloud.user.uid);
+  go(U.team ? '#/home' : '#/team');
+};
+window.signOutNow = async () => { await Cloud.signOut(); U = null; syncReady = false; LS.del('last'); go('#/who'); };
+function scrWhoLocal() {
   const list = profiles();
   view(`<div class="hero"><h1>Technician<br><span>Cup</span></h1><p>Pick a nation. Train your squad.<br>Pass the ham radio exam. Lift the Cup.</p></div>
     ${list.length ? `<div class="sect">Who's playing?</div><div class="profiles">${list.map(n => {
@@ -154,7 +257,7 @@ function scrWho() {
     }).join('')}</div>` : ''}
     <div class="sect">${list.length ? 'New player' : 'Your name'}</div>
     <form onsubmit="newProfile(event)"><input class="input" id="nm" maxlength="20" placeholder="First name" autocomplete="off"><div style="height:10px"></div><button class="btn primary">Sign</button></form>
-    <p class="small muted" style="text-align:center;margin-top:30px">Questions: 2026–2030 FCC Technician pool (NCVEC, public domain).<br>Progress is saved on this device only.</p>`);
+    <p class="small muted" style="text-align:center;margin-top:30px">Questions: 2026–2030 FCC Technician pool (NCVEC, public domain).<br>Progress is saved on this device only${cloudDown ? ' (offline right now)' : ''}.</p>`);
 }
 window.pickProfile = n => { openProfile(n); go(U.team ? '#/home' : '#/team'); };
 window.newProfile = e => { e.preventDefault(); const n = $('#nm').value.trim(); if (!n) return; openProfile(n); go(U.team ? '#/home' : '#/team'); };
@@ -189,6 +292,7 @@ function scrHome() {
       <button class="btn" ${miss ? '' : 'disabled'} onclick="go('#/pens')">Penalty shots<small>${miss} missed question${miss === 1 ? '' : 's'}</small></button>
       <button class="btn" onclick="go('#/friendly')">Friendly<small>35-question practice exam</small></button>
     </div>
+    ${useCloud() ? `<button class="btn" style="margin-top:10px" onclick="go('#/board')">Scoreboard<small>See how everyone's squad is doing</small></button>` : ''}
     <div class="sect">Training ground</div>
     <button class="btn" onclick="go('#/train')">All drills<small>${D.drills.filter(d => countM(d.questions) === d.questions.length).length}/${D.drills.length} drills mastered</small></button>`);
 }
@@ -503,7 +607,7 @@ function scrCup() {
     ${st.id === 'F' && notReady().length ? `<div class="card"><b>The Final is locked.</b> <span class="muted">Every player must be at ${FINAL_MIN}% to play it. Still training:</span>
       <div class="list" style="margin-top:10px">${notReady().map(p => `<button class="li" onclick="go('#/player/${p.id}')"><span class="grow"><span class="t">${p.pos} · ${esc(pname(p.id))}</span></span><span class="rt ${rclass(rating(p.id))} head">${rating(p.id)}%</span></button>`).join('')}</div></div>` : ''}
     <button class="btn gold" ${st.id === 'F' && notReady().length ? 'disabled' : ''} onclick="playCup()">Play: ${st.name}<small>${st.id === 'F' ? `35 questions · ${PASS} to win` : '10 questions' + (st.scout ? ' · they target your weakest players' : '')}</small></button>
-    <button class="btn" onclick="if(confirm('Abandon this tournament? It goes in the cabinet as unfinished.')){U.cup=null;save();go('#/home')}">Abandon tournament</button>`);
+    <button class="btn" onclick="if(confirm('Abandon this tournament? It will not count.')){U.dropped=[...(U.dropped||[]),U.cup.started];U.cup=null;save();go('#/home')}">Abandon tournament</button>`);
 }
 window.playCup = () => {
   const c = U.cup, st = STAGES[c.stage];
@@ -550,7 +654,7 @@ function awards(c) {
 }
 function endCup(how) {
   const c = U.cup;
-  const entry = { date: Date.now(), team: U.team, finish: how === 'WIN' ? 'Champions' : FINISH[how], won: how === 'WIN', results: c.results, ...awards(c) };
+  const entry = { date: Date.now(), started: c.started, team: U.team, finish: how === 'WIN' ? 'Champions' : FINISH[how], won: how === 'WIN', results: c.results, ...awards(c) };
   U.cabinet.unshift(entry); U.cup = null; save();
   return how === 'WIN' ? 'You won the Cup. Now go win the real one: pass the exam.' : 'Out at the ' + entry.finish.toLowerCase() + '. Your player ratings carry into the next tournament.';
 }
@@ -577,7 +681,7 @@ function scrFriendly() {
   startMatch({ kind: 'final', friendly: true, opp: opp.code, qs: shuffle(examSet(35)), title: 'Friendly · practice exam' });
 }
 function friendlyEnd() {
-  const t = teamBy(U.team);
+  U.friendlies = [{ date: Date.now(), score: S.right }, ...(U.friendlies || [])].slice(0, 30);
   save();
   view(topbar('Friendly', false) + `<div class="ft"><div class="label">PRACTICE EXAM</div><div class="big num">${S.right}/35</div>
     <div class="res ${S.result === 'W' ? 'win' : 'loss'}">${S.result === 'W' ? 'Pass' : 'Not yet'} · need ${PASS}</div></div>
@@ -604,10 +708,50 @@ function ppEnd() {
 }
 window.scrPens = scrPens;
 
+// ---------- scoreboard ----------
+let BOARD = null;
+const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 2 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
+const resWord = r => ({ W: 'W', D: 'D', L: 'L' }[r] || '');
+async function scrBoard(uid) {
+  if (!useCloud() || !Cloud.user) { view(topbar('Scoreboard', true) + '<p class="muted">Sign in to see the scoreboard.</p>'); return; }
+  if (!uid || !BOARD) {
+    view(topbar('Scoreboard', true) + '<p class="loading" style="padding:20vh 0">Loading…</p>');
+    try { if (syncReady) await Cloud.flush(); BOARD = (await Cloud.board()).sort((a, b) => b.ovr - a.ovr || b.mastered - a.mastered); }
+    catch (e) { view(topbar('Scoreboard', true) + '<p class="muted">Could not load the scoreboard. Check your connection.</p>'); return; }
+  }
+  if (uid) return boardDetail(BOARD.find(r => r.uid === uid));
+  view(topbar('Scoreboard', true) + `<p class="small muted">Everyone in the club, ranked by team rating (OVR). Tap a squad for details.</p>
+    <div class="list">${BOARD.map((r, i) => { const t = teamBy(r.team) || { flag: 'UN', name: '—' }; const me = r.uid === Cloud.user.uid;
+      return `<button class="li" style="${me ? 'border-color:var(--accent)' : ''}" onclick="go('#/board/${r.uid}')">
+        <span class="ico head" style="font-size:18px;color:var(--text)">${i + 1}</span>
+        <span class="grow"><span class="t">${flagEmoji(t.flag)} ${esc(r.name)}${me ? ' <span class="tag">you</span>' : ''}</span>
+          <div class="s">${r.mastered}/409 mastered · ${r.drills}/42 drills · qualifiers ${r.quals}/11</div>
+          <div class="s">${r.cup ? '⚽ In the Cup: <b>' + esc(r.cup.stage) + '</b>' : r.best ? 'Best Cup: ' + esc(r.best) : 'Not in the Cup yet'}${r.cupsWon ? ' · 🏆×' + r.cupsWon : ''}${r.lastFriendly != null ? ' · practice exam ' + r.lastFriendly + '/35' : ''}</div>
+          <div class="s">Active ${ago(r.updated)}</div></span>
+        <span class="head" style="font-size:28px;color:var(--gold)">${r.ovr}</span></button>`; }).join('')}</div>`);
+}
+function boardDetail(r) {
+  if (!r) return go('#/board');
+  const t = teamBy(r.team) || { flag: 'UN', name: '—' };
+  view(topbar(r.name, true) + `<div class="card" style="display:flex;align-items:center;gap:14px"><span style="font-size:44px">${flagEmoji(t.flag)}</span>
+      <div style="flex:1"><div class="head" style="font-size:24px">${esc(r.name)}</div><div class="small muted">${t.name} · active ${ago(r.updated)}</div></div>
+      <div style="text-align:center"><div class="head" style="font-size:36px;color:var(--gold);line-height:1">${r.ovr}</div><div class="small muted">OVR</div></div></div>
+    <div class="sect">Squad</div><div class="card"><div class="list">${D.players.map(p => { const v = (r.ratings || {})[p.id] || 0;
+      return `<div><div style="display:flex;justify-content:space-between" class="small"><span>${p.pos} · ${p.name}</span><span class="rt ${rclass(v)} head">${v}%</span></div><div class="mini"><i style="width:${v}%"></i></div></div>`; }).join('')}</div></div>
+    <div class="sect">Training</div><div class="card small">${r.mastered}/409 questions mastered · ${r.drills}/42 drills mastered · ${r.quals}/11 qualifiers won<br>
+      Practice exams: ${r.friendlies || 0} taken${r.lastFriendly != null ? ` · last ${r.lastFriendly}/35 · best ${r.bestFriendly}/35` : ''} (pass = ${PASS})</div>
+    ${r.cup ? `<div class="sect">Current Cup run</div><div class="card"><div class="list">${r.cup.results.map(x => { const o = teamBy(x.opp);
+      return `<div class="small"><b>${x.s}</b> v ${o ? flagEmoji(o.flag) + ' ' + o.name : x.opp} · ${x.score}${x.pens ? ' (pens ' + x.pens + ')' : ''} · ${resWord(x.res)}</div>`; }).join('') || '<div class="small muted">No games played yet.</div>'}
+      <div class="small muted">Next: ${esc(r.cup.stage)}</div></div></div>` : ''}
+    <div class="sect">Trophy cabinet${r.cupsWon ? ' · 🏆×' + r.cupsWon : ''}</div>
+    ${(r.cabinet || []).length ? `<div class="card"><div class="list">${r.cabinet.map(e => `<div class="small"><b style="color:${e.finish === 'Champions' ? 'var(--gold)' : 'var(--text)'}">${esc(e.finish)}</b> · ${new Date(e.date).toLocaleDateString()}
+      ${e.semi ? ' · semi ' + e.semi : ''}${e.final ? ' · final ' + e.final : ''}${e.boot ? ' · 👟 ' + esc(e.boot) : ''}</div>`).join('')}</div></div>` : '<p class="small muted">No finished tournaments yet.</p>'}`);
+}
+
 // ---------- router ----------
 function route() {
   const h = location.hash.slice(2).split('/');
-  if (!U) { const last = LS.get('last', null); if (last && profiles().includes(last)) openProfile(last); }
+  if (!U && !useCloud()) { const last = LS.get('last', null); if (last && profiles().includes(last)) openProfile(last); }
   if (!U || h[0] === 'who') return scrWho();
   if (!U.team || h[0] === 'team') return scrTeam();
   // leaving a live match by back button just drops it
@@ -619,6 +763,7 @@ function route() {
     case 'quals': return scrQuals();
     case 'cup': return scrCup();
     case 'cabinet': return scrCabinet();
+    case 'board': return scrBoard(h[1]);
     case 'friendly': return scrFriendly();
     case 'pens': return scrPens();
     default: return scrHome();
@@ -626,5 +771,17 @@ function route() {
 }
 window.go = go;
 window.addEventListener('hashchange', route);
-loadData().then(route).catch(e => { $('#app').innerHTML = '<p class="loading">Could not load the question data.<br>' + esc(e.message) + '</p>'; });
+async function boot() {
+  await loadData();
+  if (Cloud.enabled) {
+    try { await Cloud.init(); } catch (e) { console.warn('cloud unavailable, running local-only', e); cloudDown = true; }
+    if (!cloudDown && Cloud.user) {
+      const name = Cloud.user.displayName || LS.get('last', 'Player');
+      openProfile(name, Cloud.user.uid); route();       // show local copy at once
+      await enterAs(name, Cloud.user.uid);            // then merge the cloud copy
+    }
+  }
+  route();
+}
+boot().catch(e => { $('#app').innerHTML = '<p class="loading">Could not load the question data.<br>' + esc(e.message) + '</p>'; });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
