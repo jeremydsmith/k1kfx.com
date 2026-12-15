@@ -89,10 +89,13 @@ const rec = (id, ok) => { const s = U.q[id] || { r: 0, w: 0 }; ok ? s.r++ : s.w+
 const mastered = id => U.q[id] && U.q[id].last === 1;
 const missed = id => U.q[id] && U.q[id].last === 0;
 const countM = ids => ids.filter(mastered).length;
-function rating(pid) { const qs = D.playerQs(pid); return 40 + Math.round(59 * countM(qs) / qs.length); }
+function rating(pid) { const qs = D.playerQs(pid); return Math.round(100 * countM(qs) / qs.length); } // % of that section mastered
+const QUAL_MIN = 60, FINAL_MIN = 75;
+const canQual = pid => U.quals[pid] || rating(pid) >= QUAL_MIN;
+const notReady = () => D.players.filter(p => rating(p.id) < FINAL_MIN);
 const teamOvr = () => Math.round(D.players.reduce((s, p) => s + rating(p.id), 0) / D.players.length);
-const rclass = r => r >= 90 ? 'r4' : r >= 75 ? 'r3' : r >= 55 ? 'r2' : 'r1';
-const pname = pid => (U.nick[pid] || '').trim() || D.P[pid].name;
+const rclass = r => r >= 90 ? 'r4' : r >= 75 ? 'r3' : r >= 60 ? 'r2' : 'r1';
+const pname = pid => D.P[pid].name;
 const missedAll = () => D.pool.map(q => q.id).filter(missed);
 const qualsWon = () => D.players.filter(p => U.quals[p.id]).length;
 
@@ -170,20 +173,20 @@ function scrHome() {
     const p = D.players.find(p => p.row === r && p.col === c);
     if (!p) { cells += '<div></div>'; continue; }
     const rt = rating(p.id);
-    cells += `<button class="pc" onclick="go('#/player/${p.id}')">${U.quals[p.id] ? '<span class="q">✓</span>' : ''}
-      ${shirt(p.num, p.id === 'gk' ? '#ff7a2f' : 'var(--kit)', 'var(--accent)')}<span class="nm">${esc(pname(p.id))}</span><span class="rt ${rclass(rt)}">${p.pos} ${rt}</span></button>`;
+    cells += `<button class="pc" onclick="go('#/player/${p.id}')">${U.quals[p.id] ? '<span class="qb" title="Qualifier won">Q</span>' : ''}
+      ${shirt(p.num, p.id === 'gk' ? '#ff7a2f' : 'var(--kit)', 'var(--accent)')}<span class="nm">${esc(pname(p.id))}</span><span class="rt ${rclass(rt)}">${p.pos} ${rt}%</span></button>`;
   }
   const cupBtn = qw < D.players.length
     ? `<button class="btn" disabled>The Cup 🔒<small>Win all 11 qualifiers to enter (${qw}/11)</small></button>`
-    : `<button class="btn gold" onclick="go('#/cup')">${cup ? 'The Cup — ' + STAGES[cup.stage].name : 'Enter the Cup'}<small>${cup ? 'Tournament in progress' : 'Group stage → knockouts → the Final (a full practice exam)'}</small></button>`;
+    : `<button class="btn gold" onclick="go('#/cup')">${cup ? 'The Cup — ' + STAGES[cup.stage].name : 'Enter the Cup'}<small>${cup ? 'Tournament in progress' : `Groups → knockouts → the Final (needs every player at ${FINAL_MIN}%)`}</small></button>`;
   view(topbar('Dressing room') + `
     <div class="pitch">${cells}</div>
-    <p class="small muted" style="margin:8px 2px 0">Each player is one section of the exam. Rating goes up as you master its questions. Tap a player to train them.</p>
+    <p class="small muted" style="margin:8px 2px 0">Each player is one section of the exam; the % is how much of it you've mastered. At ${QUAL_MIN}% a player can play their qualifier. <span class="qb inline">Q</span> = qualifier won.</p>
     <div class="sect">Matchday</div>
-    <button class="btn primary" onclick="go('#/quals')">Qualifiers<small>${qw}/11 won · one match per player</small></button>
+    <button class="btn primary" onclick="go('#/quals')">Qualifiers<small>${qw}/11 won · ${D.players.filter(p => canQual(p.id)).length}/11 unlocked</small></button>
     ${cupBtn}
     <div class="row" style="margin-top:10px">
-      <button class="btn" ${miss ? '' : 'disabled'} onclick="go('#/pens')">Penalties<small>${miss} missed question${miss === 1 ? '' : 's'}</small></button>
+      <button class="btn" ${miss ? '' : 'disabled'} onclick="go('#/pens')">Penalty shots<small>${miss} missed question${miss === 1 ? '' : 's'}</small></button>
       <button class="btn" onclick="go('#/friendly')">Friendly<small>35-question practice exam</small></button>
     </div>
     <div class="sect">Training ground</div>
@@ -210,20 +213,18 @@ function scrPlayer(pid) {
       ${shirt(p.num, pid === 'gk' ? '#ff7a2f' : 'var(--kit)', 'var(--accent)')}
       <div style="flex:1"><div class="head" style="font-size:22px">${esc(pname(pid))}</div>
       <div class="small muted">${p.pos} · Exam section ${p.sub} · ${countM(qs)}/${qs.length} mastered</div></div>
-      <div class="rt ${rclass(rt)} head" style="font-size:34px">${rt}</div>
+      <div class="rt ${rclass(rt)} head" style="font-size:30px">${rt}%</div>
     </div>
-    <form class="row" onsubmit="nickSave(event,'${pid}')"><input class="input" id="nick" maxlength="16" placeholder="Rename player (e.g. a real star)" value="${esc(U.nick[pid] || '')}"><button class="btn" style="flex:0 0 90px">Save</button></form>
     <div class="sect">Drills</div><div class="list">${drillList(pid)}</div>
     <div class="sect">Qualifier</div>
-    ${U.quals[pid] ? `<p class="small muted">✓ Qualifier won. You can replay it any time.</p>` : `<p class="small muted">10 questions from ${esc(pname(pid))}'s section. Win it to count toward the Cup.</p>`}
-    <button class="btn primary" onclick="startQualifier('${pid}')">Play qualifier</button>`);
+    ${U.quals[pid] ? `<p class="small muted">Qualifier won. You can replay it any time.</p>` : canQual(pid) ? `<p class="small muted">10 questions from ${esc(pname(pid))}'s section. Win it to count toward the Cup.</p>` : `<p class="small muted">Train ${esc(pname(pid))} to ${QUAL_MIN}% to unlock the qualifier (now ${rt}%).</p>`}
+    <button class="btn primary" ${canQual(pid) ? '' : 'disabled'} onclick="startQualifier('${pid}')">${canQual(pid) ? 'Play qualifier' : 'Qualifier locked 🔒'}</button>`);
 }
-window.nickSave = (e, pid) => { e.preventDefault(); U.nick[pid] = $('#nick').value.trim(); save(); route(); };
 
 function scrQuals() {
-  view(topbar('Qualifiers', true) + `<p class="small muted">One qualifier per player, 10 questions each. Win all 11 to reach the Cup. A draw goes to penalties.</p>
-    <div class="list">${D.players.map(p => `<button class="li ${U.quals[p.id] ? 'done' : ''}" onclick="startQualifier('${p.id}')">
-      <span class="ico">${U.quals[p.id] ? '✓' : '◆'}</span><span class="grow"><span class="t">${p.pos} · ${esc(pname(p.id))}</span><div class="s">${p.sub} · rating ${rating(p.id)}</div></span><span class="s">${U.quals[p.id] ? 'Won' : 'Play ›'}</span></button>`).join('')}</div>`);
+  view(topbar('Qualifiers', true) + `<p class="small muted">One qualifier per player, 10 questions each. A player's qualifier unlocks at ${QUAL_MIN}% mastered. Win all 11 to reach the Cup. A draw goes to penalties.</p>
+    <div class="list">${D.players.map(p => `<button class="li ${U.quals[p.id] ? 'done' : canQual(p.id) ? '' : 'locked'}" onclick="${canQual(p.id) ? `startQualifier('${p.id}')` : `go('#/player/${p.id}')`}">
+      <span class="ico">${U.quals[p.id] ? '✓' : canQual(p.id) ? '◆' : '🔒'}</span><span class="grow"><span class="t">${p.pos} · ${esc(pname(p.id))}</span><div class="s">${p.sub} · ${rating(p.id)}% mastered</div></span><span class="s">${U.quals[p.id] ? 'Won' : canQual(p.id) ? 'Play ›' : 'Train to ' + QUAL_MIN + '% ›'}</span></button>`).join('')}</div>`);
 }
 
 // ---------- drills ----------
@@ -332,6 +333,7 @@ function opponent(strong) {
   return pick(pool.filter(t => !used.includes(t.code))) || pick(pool);
 }
 window.startQualifier = pid => {
+  if (!canQual(pid)) return go('#/player/' + pid);
   const qs = shuffle(D.playerQs(pid)).slice(0, 10);
   const opp = opponent(false);
   startMatch({ kind: 'qual', pid, opp: opp.code, qs, title: 'Qualifier · ' + pname(pid), pens: 3, ko: true });
@@ -344,7 +346,7 @@ function startMatch(o) {
 function preMatch() {
   const t = teamBy(U.team), o = teamBy(S.opp);
   let scout = '';
-  if (S.scouted) scout = `<div class="card small"><b>Scouting report:</b> ${o.name} will attack your weakest players: ${S.scouted.map(p => esc(pname(p)) + ' (' + rating(p) + ')').join(', ')}.</div>`;
+  if (S.scouted) scout = `<div class="card small"><b>Scouting report:</b> ${o.name} will attack your weakest players: ${S.scouted.map(p => esc(pname(p)) + ' (' + rating(p) + '%)').join(', ')}.</div>`;
   view(`<div class="ft" style="padding-top:8vh"><div class="label">${esc(S.title).toUpperCase()}</div>
     <div style="font-size:54px;margin:16px 0">${flagEmoji(t.flag)} <span class="head" style="font-size:22px;vertical-align:middle;color:var(--muted)">vs</span> ${flagEmoji(o.flag)}</div>
     <div class="res">${t.name} v ${o.name}</div>
@@ -498,11 +500,14 @@ function scrCup() {
         ${r ? `<div class="s">${flagEmoji(opp.flag)} ${opp.name} · ${r.score}${r.pens ? ' (pens ' + r.pens + ')' : ''} · ${{ W: 'Won', D: 'Drew', L: 'Lost' }[r.res]}</div>` : ''}</span></div>`;
     }).join('')}</div>
     ${c.stage <= 2 ? `<p class="small muted" style="margin:10px 0 0">Group points: <b>${c.pts}</b>. Win 3, draw 1. You need 4 to get out of the group.</p>` : ''}</div>
-    <button class="btn gold" onclick="playCup()">Play: ${st.name}<small>${st.id === 'F' ? `35 questions · ${PASS} to win` : '10 questions' + (st.scout ? ' · they target your weakest players' : '')}</small></button>
+    ${st.id === 'F' && notReady().length ? `<div class="card"><b>The Final is locked.</b> <span class="muted">Every player must be at ${FINAL_MIN}% to play it. Still training:</span>
+      <div class="list" style="margin-top:10px">${notReady().map(p => `<button class="li" onclick="go('#/player/${p.id}')"><span class="grow"><span class="t">${p.pos} · ${esc(pname(p.id))}</span></span><span class="rt ${rclass(rating(p.id))} head">${rating(p.id)}%</span></button>`).join('')}</div></div>` : ''}
+    <button class="btn gold" ${st.id === 'F' && notReady().length ? 'disabled' : ''} onclick="playCup()">Play: ${st.name}<small>${st.id === 'F' ? `35 questions · ${PASS} to win` : '10 questions' + (st.scout ? ' · they target your weakest players' : '')}</small></button>
     <button class="btn" onclick="if(confirm('Abandon this tournament? It goes in the cabinet as unfinished.')){U.cup=null;save();go('#/home')}">Abandon tournament</button>`);
 }
 window.playCup = () => {
   const c = U.cup, st = STAGES[c.stage];
+  if (st.id === 'F' && notReady().length) return scrCup();
   const opp = opponent(c.stage >= 4);
   if (st.id === 'F') {
     const qs = shuffle(examSet(35));
@@ -586,13 +591,13 @@ function scrPens() {
   ppKick();
 }
 function ppKick() {
-  view(topbar('Penalty practice', true) + `<div class="card" style="text-align:center"><div class="head" style="letter-spacing:.2em">Penalty practice</div>
+  view(topbar('Penalty shots', true) + `<div class="card" style="text-align:center"><div class="head" style="letter-spacing:.2em">Penalty shots</div>
     <div class="pens">${penDots(S.res, S.qs.length)}</div><p class="small muted" style="margin:6px 0 0">Questions you got wrong last time. Score one and it comes off the list.</p></div><div id="qbox"></div>`);
   askQ($('#qbox'), S.qs[S.i], 'pen', ok => { S.res.push(ok ? 1 : 0); return { next: () => { S.i++; S.i < S.qs.length ? ppKick() : ppEnd(); } }; });
 }
 function ppEnd() {
   const g = S.res.filter(Boolean).length, left = missedAll().length;
-  view(topbar('Penalty practice', true) + `<div class="ft"><div class="label">SHOOTOUT OVER</div><div class="big num">${g}/${S.qs.length}</div>
+  view(topbar('Penalty shots', true) + `<div class="ft"><div class="label">SHOOTOUT OVER</div><div class="big num">${g}/${S.qs.length}</div>
     <div class="pens">${penDots(S.res, S.qs.length)}</div><p class="muted">${left} question${left === 1 ? '' : 's'} still on the penalty list.</p></div>
     ${left ? `<button class="btn primary" onclick="scrPens()">Take five more</button>` : ''}
     <button class="btn" onclick="go('#/home')">Dressing room</button>`);

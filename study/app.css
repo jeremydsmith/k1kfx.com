@@ -85,7 +85,9 @@ h1, h2, h3, .head { font-family: var(--head); text-transform: uppercase; letter-
 .pc .nm { font-size: 11px; font-weight: 700; margin-top: 2px; max-width: 76px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px #000; }
 .pc .rt { font-family: var(--head); font-size: 13px; padding: 0 6px; border-radius: 4px; background: #000a; margin-top: 2px; }
 .rt.r1 { color: var(--red); } .rt.r2 { color: #f0a050; } .rt.r3 { color: var(--gold); } .rt.r4 { color: var(--green); }
-.pc .q { position: absolute; top: -4px; right: 4px; font-size: 12px; color: var(--gold); text-shadow: 0 0 4px #000; }
+.qb { display: inline-block; background: var(--gold); color: #111; font: 700 11px/1 var(--head); padding: 3px 6px; border-radius: 9px; box-shadow: 0 0 0 2px #0b1410; }
+.pc .qb { position: absolute; top: -6px; right: calc(50% - 38px); z-index: 2; }
+.qb.inline { box-shadow: none; padding: 2px 5px; vertical-align: 1px; }
 
 /* lists */
 .list { display: flex; flex-direction: column; gap: 8px; }
@@ -181,3 +183,6 @@ h1, h2, h3, .head { font-family: var(--head); text-transform: uppercase; letter-
   .shirt { width: 64px; height: 58px; }
   .pc .nm { font-size: 12px; max-width: 100px; }
 }
+
+/* laptops and desktops: everything 50% bigger */
+@media (min-width: 900px) and (min-height: 600px) { #app { zoom: 1.5; } }
