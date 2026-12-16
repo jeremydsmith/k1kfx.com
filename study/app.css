@@ -187,8 +187,8 @@ h1, h2, h3, .head { font-family: var(--head); text-transform: uppercase; letter-
   .pc .nm { font-size: 12px; max-width: 100px; }
 }
 
-/* laptops and desktops: everything 50% bigger */
-@media (min-width: 900px) and (min-height: 600px) { #app { zoom: 1.5; } }
+/* tablets, laptops and desktops: everything 35% bigger */
+@media (min-width: 900px) and (min-height: 600px) { #app { zoom: 1.35; } }
 
 .sync { color: var(--muted); }
 
