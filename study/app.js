@@ -541,7 +541,11 @@ function askQ(box, id, role, onDone) {
         <details class="why"><summary>Why? Open the tactics board</summary><div class="brief"><div class="small muted">${esc(dr.title)}</div>${md(dr.briefing)}${factsHtml(dr)}</div></details>`}
       <button class="btn primary" id="nextq">Next ›</button>`;
     $('#nextq').onclick = r.next;
-    $('#nextq').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    if (window.Shot && ['att', 'def', 'pen'].includes(role) && S && S.opp) { // the shot replay, above the verdict
+      const el = Shot.html(role, ok, { us: teamBy(U.team), them: teamBy(S.opp), hat: r.hat });
+      $('#after').prepend(el); Shot.play(el);
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else $('#nextq').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   });
 }
 
@@ -618,8 +622,9 @@ window.matchQ = () => {
       else { S.ga++; txt = `<b>${min}' ${o.code} score.</b> ${who} caught out.`; }
     } else txt = ok ? `${min}' Correct — ${who}.` : `${min}' Missed — ${who}.`;
     S.log.push({ id, ok, txt });
+    const hat = (role === 'att' || role === 'exam') && ok && S.goals[pid] === 3;
     S.i++;
-    return { next: () => S.i < S.qs.length ? matchQ() : fullTime() };
+    return { hat, next: () => S.i < S.qs.length ? matchQ() : fullTime() };
   });
 };
 function fullTime() {
