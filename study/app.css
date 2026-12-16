@@ -1,4 +1,7 @@
 /* Technician Cup — night match under floodlights */
+/* Windows has no flag emoji: this font draws them (only flag characters use it) */
+@font-face { font-family: "Flags"; unicode-range: U+1F1E6-1F1FF, U+1F3F4, U+E0062-E007F;
+  src: url("https://cdn.jsdelivr.net/npm/country-flag-emoji-polyfill@0.1/dist/TwemojiCountryFlags.woff2") format("woff2"); font-display: swap; }
 :root {
   --bg: #0b1410;
   --pitch: #10261a;
@@ -14,8 +17,8 @@
   --accent: #f2b632;      /* replaced by team colour */
   --kit: #ffffff;
   --kit2: #000000;
-  --head: 'Oswald', 'Arial Narrow', sans-serif;
-  --body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --head: 'Flags', 'Oswald', 'Arial Narrow', sans-serif;
+  --body: 'Flags', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 var(--body); -webkit-text-size-adjust: 100%; }
@@ -188,3 +191,20 @@ h1, h2, h3, .head { font-family: var(--head); text-transform: uppercase; letter-
 @media (min-width: 900px) and (min-height: 600px) { #app { zoom: 1.5; } }
 
 .sync { color: var(--muted); }
+
+/* review fixes */
+.menu button.danger { color: var(--red); }
+.prow { display: flex; gap: 8px; align-items: stretch; }
+.prow > button:first-child { flex: 1; }
+.profiles .prow .x { width: 46px; flex: none; justify-content: center; color: var(--muted); font-size: 16px; padding: 0; }
+.facts { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 12px; }
+.facts ul { margin: 0; padding-left: 20px; }
+.facts li { margin-bottom: 6px; }
+details.why { margin: 0 0 12px; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+details.why summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 14px; }
+details.why .brief { margin-top: 10px; font-size: 15px; }
+.card.ready { border-color: var(--green); background: #3ccf7a14; }
+.tag.ready { background: #3ccf7a22; color: var(--green); }
+.tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+.tabs button { flex: 1; padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-family: var(--head); text-transform: uppercase; letter-spacing: .06em; }
+.tabs button.on { background: var(--panel2); color: var(--text); border-color: var(--accent); }

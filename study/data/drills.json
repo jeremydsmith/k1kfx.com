@@ -115,7 +115,11 @@
     "T1C02",
     "T1C05"
    ],
-   "video": "https://www.youtube.com/embed/UnqzJgzcE3c?rel=0"
+   "video": "https://www.youtube.com/embed/UnqzJgzcE3c?rel=0",
+   "facts": [
+    "A space station is an amateur station more than 50 km above the Earth's surface.",
+    "KF1XXX (2 letters, a digit, 3 letters) is a Group D call sign format a Technician can hold."
+   ]
   },
   {
    "id": "lic-term",
@@ -133,7 +137,10 @@
     "T1C10",
     "T1C11"
    ],
-   "video": "https://www.youtube.com/embed/UnqzJgzcE3c?rel=0"
+   "video": "https://www.youtube.com/embed/UnqzJgzcE3c?rel=0",
+   "facts": [
+    "You can ask to renew your license up to 90 days before it expires."
+   ]
   },
   {
    "id": "lic-bands",
@@ -175,7 +182,7 @@
    "player": "cb1",
    "order": 5,
    "title": "Borders, Third Parties and Clubs",
-   "briefing": "FCC amateur radio rules apply anywhere the FCC has jurisdiction — that's the 50 U.S. states, the District of Columbia, and U.S. territories. If you're on a U.S.-registered vessel in international waters, FCC rules still apply to your amateur station.\n\n\"Third-party communication\" means passing a message on behalf of someone who isn't the control operator — like letting a friend talk on your radio. This is legal within the U.S. When communicating with a station in a foreign country, you can only do third-party communication if the U.S. has a third-party agreement with that country.\n\nA club station license requires at least **four members**. A repeater is a station that simultaneously retransmits the signal of another amateur station on a different channel. If a repeater accidentally retransmits something that violates FCC rules, it's the *control operator of the originating station* who's accountable — not the repeater owner.",
+   "briefing": "FCC amateur radio rules apply anywhere the FCC has jurisdiction — that's the 50 U.S. states, the District of Columbia, and U.S. territories. In international waters you may operate from a U.S.-documented vessel with the master's (captain's) permission, and FCC rules still apply to your amateur station.\n\n\"Third-party communication\" means passing a message on behalf of someone who isn't the control operator — like letting a friend talk on your radio. This is legal within the U.S. When communicating with a station in a foreign country, you can only do third-party communication if the U.S. has a third-party agreement with that country.\n\nA club station license requires at least **four members**. A repeater is a station that simultaneously retransmits the signal of another amateur station on a different channel. If a repeater accidentally retransmits something that violates FCC rules, it's the *control operator of the originating station* who's accountable — not the repeater owner.",
    "questions": [
     "T1C03",
     "T1C06",
@@ -194,7 +201,7 @@
    "player": "cb2",
    "order": 6,
    "title": "What You Can't Do on the Air",
-   "briefing": "The basic rule is: you can communicate about anything related to amateur radio or personal topics. International communications must be \"incidental to the purposes of the Amateur Radio Service and remarks of a personal character.\" What you *cannot* do:\n\n**No broadcasting** — ham radio is two-way communication, not a broadcast station. \"Broadcasting\" means transmissions intended for reception by the general public. **No business communications** — you can't use your ham radio to run a business. **No music** — with a narrow exception for incidental retransmission of manned spacecraft audio. **No obscene or indecent language**. **No encrypted communications** — with specific exceptions for controlling satellites and remote stations. And absolutely **no willful interference** with another station, ever, for any reason.",
+   "briefing": "The basic rule is: you can communicate about anything related to amateur radio or personal topics. International communications must be \"incidental to the purposes of the Amateur Radio Service and remarks of a personal character.\" What you *cannot* do:\n\n**No broadcasting** — ham radio is two-way communication, not a broadcast station. \"Broadcasting\" means transmissions intended for reception by the general public. **No business communications** — you can't use your ham radio to run a business. **No music** — with a narrow exception for incidental retransmission of manned spacecraft audio. **No obscene or indecent language**. **No encrypted communications** — with one exception: control commands sent to space stations or model craft. And absolutely **no willful interference** with another station, ever, for any reason.",
    "questions": [
     "T1A11",
     "T1D02",
@@ -268,7 +275,10 @@
     "T2A10",
     "T2A11"
    ],
-   "video": "https://www.youtube.com/embed/QuIyrNi-Ah0?rel=0"
+   "video": "https://www.youtube.com/embed/QuIyrNi-Ah0?rel=0",
+   "facts": [
+    "146.520 MHz is the national calling frequency for FM simplex on 2 meters."
+   ]
   },
   {
    "id": "op-repeater",
@@ -346,7 +356,11 @@
     "T4A11",
     "T4A12"
    ],
-   "video": "https://www.youtube.com/embed/YGNlrrYuduc?rel=0"
+   "video": "https://www.youtube.com/embed/YGNlrrYuduc?rel=0",
+   "facts": [
+    "A typical 50-watt mobile FM radio needs a power supply rated about 13.8 volts at 12 amps.",
+    "For digital modes, the computer's line-in connects to the radio's speaker connector."
+   ]
   },
   {
    "id": "st-controls",
@@ -439,7 +453,7 @@
    "player": "cm2",
    "order": 18,
    "title": "FM vs. SSB",
-   "briefing": "You know FM from GMRS — it's the standard mode for VHF/UHF repeaters and packet radio. An FM voice signal is about 10–15 kHz wide. **SSB (Single Sideband)** is a form of **amplitude modulation** that's much narrower — only about 2.4 kHz. That narrower bandwidth means SSB can get through where FM can't, which is why SSB is used for long-distance (weak signal) contacts on VHF and UHF. On HF, Technicians use USB (Upper Sideband) on 10 meters.\n\nA disadvantage of FM compared to SSB: your receiver can only decode one FM signal at a time on a given frequency. With SSB, multiple signals can coexist more easily.\n\nBandwidth comparison: CW (Morse code) is the narrowest at about 150 Hz. SSB voice is about 2.4 kHz. FM voice is about 10–15 kHz. Fast-scan TV (NTSC — that's the old analog TV standard) is the widest.",
+   "briefing": "You know FM from GMRS — it's the standard mode for VHF/UHF repeaters and packet radio. An FM voice signal is about 10–15 kHz wide. **SSB (Single Sideband)** is a form of **amplitude modulation** that's much narrower — only about 3 kHz. That narrower bandwidth means SSB can get through where FM can't, which is why SSB is used for long-distance (weak signal) contacts on VHF and UHF. On HF, Technicians use USB (Upper Sideband) on 10 meters.\n\nA disadvantage of FM compared to SSB: your receiver can only decode one FM signal at a time on a given frequency. With SSB, multiple signals can coexist more easily.\n\nBandwidth comparison: CW (Morse code) is the narrowest at about 150 Hz. SSB voice is about 3 kHz. FM voice is about 10–15 kHz. Fast-scan TV (NTSC — that's the old analog TV standard) is the widest.",
    "questions": [
     "T8A01",
     "T8A02",
@@ -454,7 +468,10 @@
     "T8A11",
     "T8A12"
    ],
-   "video": "https://www.youtube.com/embed/V2mPcPdDkn0?rel=0"
+   "video": "https://www.youtube.com/embed/V2mPcPdDkn0?rel=0",
+   "facts": [
+    "Bandwidths to remember: CW about 150 Hz, SSB voice about 3 kHz, FM voice 10–15 kHz, AM fast-scan TV about 6 MHz."
+   ]
   },
   {
    "id": "sig-sats",
@@ -889,7 +906,10 @@
     "T0A11",
     "T0A12"
    ],
-   "video": "https://www.youtube.com/embed/um7i0q-kolg?rel=0"
+   "video": "https://www.youtube.com/embed/um7i0q-kolg?rel=0",
+   "facts": [
+    "Install the lightning arrester on a grounded panel near where the feed lines enter the building."
+   ]
   },
   {
    "id": "safe-tower",
@@ -910,7 +930,10 @@
     "T0B10",
     "T0B11"
    ],
-   "video": "https://www.youtube.com/embed/PC7GD58yCqg?rel=0"
+   "video": "https://www.youtube.com/embed/PC7GD58yCqg?rel=0",
+   "facts": [
+    "Keep an antenna far enough from power lines that if it falls, no part can come within 10 feet of the wires."
+   ]
   },
   {
    "id": "safe-rf",
@@ -933,7 +956,11 @@
     "T0C12",
     "T0C13"
    ],
-   "video": "https://www.youtube.com/embed/3-tnC6lLmsU?rel=0"
+   "video": "https://www.youtube.com/embed/3-tnC6lLmsU?rel=0",
+   "facts": [
+    "The lowest maximum permissible exposure limits are in the 30–300 MHz range, which includes the 50 MHz band.",
+    "Halve the duty cycle (100% to 50%) and the allowed power density doubles: a factor of 2."
+   ]
   }
  ]
 }

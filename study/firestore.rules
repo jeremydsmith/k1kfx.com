@@ -2,15 +2,38 @@ rules_version = '2';
 // Technician Cup — paste into Firebase console → Firestore Database → Rules → Publish.
 // players/{uid}: one player's full progress. Only that player can read or write it.
 // board/{uid}:   the public summary shown on the scoreboard. Any signed-in player can read it;
-//                only its owner can write it.
+//                only its owner can write it, and only in the expected shape (the app also
+//                escapes everything it shows, so a bad row can't run code on anyone's phone).
 service cloud.firestore {
   match /databases/{database}/documents {
+    function isOwner(uid) { return request.auth != null && request.auth.uid == uid; }
+    function optInt(d, k, max) { return !(k in d) || d[k] == null || (d[k] is int && d[k] >= 0 && d[k] <= max); }
+    function optStr(d, k, max) { return !(k in d) || d[k] == null || (d[k] is string && d[k].size() <= max); }
+
     match /players/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['json', 'updated', 'backup'])
+        && optStr(request.resource.data, 'json', 900000)
+        && optStr(request.resource.data, 'backup', 900000);
     }
     match /board/{uid} {
       allow read: if request.auth != null;
-      allow write: if request.auth != null && request.auth.uid == uid;
+      allow delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validRow(request.resource.data);
+    }
+    function validRow(d) {
+      return d.keys().hasOnly(['name', 'team', 'ovr', 'mastered', 'drills', 'quals', 'ratings', 'cup', 'cupsWon', 'best',
+          'cabinet', 'lastFriendly', 'bestFriendly', 'friendlies', 'week', 'weekMastered', 'streak', 'ready', 'updated'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 20
+        && optStr(d, 'team', 4) && optStr(d, 'best', 20)
+        && optInt(d, 'ovr', 100) && optInt(d, 'mastered', 1000) && optInt(d, 'drills', 100) && optInt(d, 'quals', 20)
+        && optInt(d, 'cupsWon', 100000) && optInt(d, 'lastFriendly', 35) && optInt(d, 'bestFriendly', 35)
+        && optInt(d, 'friendlies', 100000) && optInt(d, 'week', 100000) && optInt(d, 'weekMastered', 1000)
+        && optInt(d, 'streak', 100000) && d.updated is int
+        && (!('ready' in d) || d.ready is bool)
+        && (!('ratings' in d) || d.ratings is map) && (!('cup' in d) || d.cup == null || d.cup is map)
+        && (!('cabinet' in d) || (d.cabinet is list && d.cabinet.size() <= 10));
     }
   }
 }

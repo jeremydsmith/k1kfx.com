@@ -54,7 +54,8 @@ const FINISH = { G3: 'Group stage', R32: 'Round of 32', R16: 'Round of 16', QF: 
 // ---------- data ----------
 const D = {};
 async function loadData() {
-  const [pool, dr] = await Promise.all([fetch('data/pool.json').then(r => r.json()), fetch('data/drills.json').then(r => r.json())]);
+  const get = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u + ': ' + r.status); return r.json(); };
+  const [pool, dr] = await Promise.all([get('data/pool.json'), get('data/drills.json')]);
   D.pool = pool; D.q = Object.fromEntries(pool.map(q => [q.id, q]));
   D.players = dr.players; D.P = Object.fromEntries(dr.players.map(p => [p.id, p]));
   D.drills = dr.drills; D.drill = Object.fromEntries(dr.drills.map(d => [d.id, d]));
@@ -75,7 +76,7 @@ let cloudDown = false;   // Firebase couldn't load (offline): behave local-only
 let syncReady = false;   // true once this session has merged the cloud copy
 const useCloud = () => Cloud.enabled && !cloudDown;
 function profiles() { return LS.get('profiles', []); }
-function blank(name) { const now = Date.now(); return { name, team: null, q: {}, quals: {}, cup: null, cabinet: [], friendlies: [], dropped: [], created: now, epoch: 0 }; }
+function blank(name) { const now = Date.now(); return { name, team: null, q: {}, days: {}, quals: {}, cup: null, cabinet: [], friendlies: [], dropped: [], created: now, epoch: 0 }; }
 function save() {
   if (!U) return;
   U.updated = Date.now();
@@ -84,40 +85,25 @@ function save() {
 }
 function openProfile(name, uid) {
   U = LS.get('p.' + name, null) || blank(name);
-  U.epoch = U.epoch || 0; U.friendlies = U.friendlies || []; U.dropped = U.dropped || [];
+  U.epoch = U.epoch || 0; U.friendlies = U.friendlies || []; U.dropped = U.dropped || []; U.days = U.days || {};
   if (uid) U.uid = uid;
   const list = profiles(); if (!list.includes(name)) { list.push(name); LS.set('profiles', list); }
   LS.set('last', name); LS.set('p.' + name, U); applyTheme();
 }
-// Combine two copies of one player's progress (this device + cloud) without losing anything earned on either.
-function merge(a, b) {
-  if (!b) return a; if (!a) return b;
-  if ((a.epoch || 0) !== (b.epoch || 0)) return (a.epoch || 0) > (b.epoch || 0) ? a : b; // a reset wins
-  const newer = (a.updated || 0) >= (b.updated || 0) ? a : b;
-  const q = { ...b.q };
-  for (const [id, x] of Object.entries(a.q || {})) {
-    const y = q[id];
-    q[id] = !y ? x : { r: Math.max(x.r, y.r), w: Math.max(x.w, y.w), last: (x.t || 0) >= (y.t || 0) ? x.last : y.last, t: Math.max(x.t || 0, y.t || 0) };
-  }
-  const byDate = (xs, ys) => { const m = new Map(); [...(xs || []), ...(ys || [])].forEach(e => m.set(e.date, e)); return [...m.values()].sort((p, r) => r.date - p.date); };
-  const cabinet = byDate(a.cabinet, b.cabinet);
-  const dropped = [...new Set([...(a.dropped || []), ...(b.dropped || [])])];
-  const gone = new Set([...cabinet.map(e => e.started), ...dropped].filter(Boolean));
-  const cups = [a.cup, b.cup].filter(c => c && !gone.has(c.started))
-    .sort((x, y) => (y.results.filter(Boolean).length - x.results.filter(Boolean).length) || (y.started - x.started));
-  return { ...newer, q, quals: { ...b.quals, ...a.quals }, cabinet, dropped, cup: cups[0] || null,
-    friendlies: byDate(a.friendlies, b.friendlies).slice(0, 30), updated: Math.max(a.updated || 0, b.updated || 0) };
-}
-let syncing = null;
+const merge = window.mergeProgress; // merge.js
+let syncing = null, syncUid = null;
 function trySync() { // pull the cloud copy, merge it in, then push the result
-  if (syncing || !U || !U.uid) return syncing;
-  syncing = Cloud.pull().then(cloud => {
-    const name = U.name, uid = U.uid;
-    U = merge(U, cloud); U.name = name; U.uid = uid;
+  if (!U || !U.uid) return Promise.resolve();
+  if (syncing && syncUid === U.uid) return syncing;
+  const uid = syncUid = U.uid;
+  const p = syncing = Cloud.pull(uid).then(cloud => {
+    if (!U || U.uid !== uid) return; // someone else signed in meanwhile: this copy isn't theirs
+    const name = U.name;
+    U = merge(U, cloud); U.name = name; U.uid = uid; U.days = U.days || {};
     syncReady = true; LS.set('p.' + U.name, U); applyTheme();
     Cloud.push(U, summary());
-  }).catch(e => console.warn('sync: pull failed', e)).finally(() => { syncing = null; });
-  return syncing;
+  }).catch(e => console.warn('sync: pull failed', e)).finally(() => { if (syncing === p) syncing = null; });
+  return p;
 }
 async function enterAs(name, uid) { // after sign-in: adopt any local copy with the same name, then sync
   const list = profiles();
@@ -135,7 +121,10 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 function summary() { // the public scoreboard row
   const order = ['Champions', 'Runners-up', 'Semi-finals', 'Quarter-finals', 'Round of 16', 'Round of 32', 'Group stage'];
   const cab = U.cabinet || [], fr = U.friendlies || [];
+  const wk = Date.now() - 7 * DAY, recent = Object.entries(U.q).filter(([, s]) => (s.t || 0) > wk);
   return {
+    week: Object.entries(U.days || {}).filter(([d]) => d >= dayKey(wk)).reduce((n, [, c]) => n + c, 0),
+    weekMastered: recent.filter(([, s]) => s.last === 1).length, streak: dayStreak(), ready: examReady(),
     name: U.name, team: U.team || null, ovr: teamOvr(), mastered: countM(D.pool.map(q => q.id)),
     drills: D.drills.filter(d => countM(d.questions) === d.questions.length).length, quals: qualsWon(),
     ratings: Object.fromEntries(D.players.map(p => [p.id, rating(p.id)])),
@@ -156,8 +145,30 @@ function applyTheme() {
 }
 
 // ---------- progress helpers ----------
-const rec = (id, ok) => { const s = U.q[id] || { r: 0, w: 0 }; ok ? s.r++ : s.w++; s.last = ok ? 1 : 0; s.t = Date.now(); U.q[id] = s; };
+const DAY = 864e5;
+const dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+// s = how many separate sittings (12 h+ apart) in a row this question was right; it sets when it comes back for review
+function rec(id, ok) {
+  const s = U.q[id] || { r: 0, w: 0 }, now = Date.now();
+  if (!ok) s.s = 0;
+  else if (s.last === 1 && now - (s.t || 0) < DAY / 2) s.s = Math.max(1, s.s || 1); // same sitting: no extra credit
+  else s.s = (s.last === 1 ? (s.s || 1) : 0) + 1;
+  ok ? s.r++ : s.w++; s.last = ok ? 1 : 0; s.t = now; U.q[id] = s;
+  const k = dayKey(now); U.days[k] = (U.days[k] || 0) + 1;
+  const old = dayKey(now - 60 * DAY); for (const d of Object.keys(U.days)) if (d < old) delete U.days[d];
+}
 const mastered = id => U.q[id] && U.q[id].last === 1;
+const REVIEW = [0, 2, 7, 21]; // days until a mastered question comes back, by streak
+const due = id => { const s = U.q[id]; return !!s && s.last === 1 && Date.now() - (s.t || 0) > REVIEW[Math.min(s.s || 1, 3)] * DAY; };
+const dueAll = () => D.pool.map(q => q.id).filter(due);
+function dayStreak() { // days in a row (ending today or yesterday) with 15+ answers
+  let n = 0, t = Date.now();
+  if ((U.days[dayKey(t)] || 0) < 15) t -= DAY;
+  while ((U.days[dayKey(t)] || 0) >= 15) { n++; t -= DAY; }
+  return n;
+}
+const READY_SCORE = 30; // the Walkthrough's 85% target
+const examReady = () => { const f = (U.friendlies || []).slice(0, 3); return f.length === 3 && f.every(x => x.score >= READY_SCORE); };
 const missed = id => U.q[id] && U.q[id].last === 0;
 const countM = ids => ids.filter(mastered).length;
 function rating(pid) { const qs = D.playerQs(pid); return Math.round(100 * countM(qs) / qs.length); } // % of that section mastered
@@ -172,10 +183,12 @@ const qualsWon = () => D.players.filter(p => U.quals[p.id]).length;
 
 // ---------- utils ----------
 const $ = s => document.querySelector(s);
-const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const go = h => { if (location.hash === h) route(); else location.hash = h; };
+const redirect = h => { history.replaceState(null, '', h); route(); }; // no extra history entry, so Back can't loop
+const int = v => { const n = Math.round(Number(v)); return Number.isFinite(n) ? n : 0; }; // for numbers from other players' rows
 function md(text) {
   return text.split(/\n{2,}/).map(p => {
     const t = esc(p.trim());
@@ -186,9 +199,11 @@ function md(text) {
 function shirt(num, colour, trim) {
   return `<div class="shirt"><svg viewBox="0 0 54 50"><path d="M17 2 L6 7 L1 19 L9 23 L12 18 L12 48 L42 48 L42 18 L45 23 L53 19 L48 7 L37 2 Q27 9 17 2Z" fill="${colour}" stroke="${trim}" stroke-width="2"/></svg><span>${num}</span></div>`;
 }
-const view = html => { $('#app').innerHTML = html; window.scrollTo(0, 0); };
+let HOLD = false; // a question or result is on screen: background syncs must not redraw it
+const view = html => { $('#app').innerHTML = html; window.scrollTo(0, 0); HOLD = false; };
 
 function syncLabel() { // shown at the top right: is this player's progress safe in the cloud?
+  if (Cloud.enabled && cloudDown) return ' · Offline: saved on this device';
   if (!useCloud() || !U || !U.uid) return '';
   if (!syncReady) return ' · Connecting…';
   return { saved: ' · ✓ Saved', pending: ' · Saving…', error: ' · ⚠ Offline, will retry' }[Cloud.status] || '';
@@ -212,14 +227,48 @@ window.toggleMenu = e => {
   const m = document.createElement('div'); m.className = 'menu';
   m.innerHTML = `<button onclick="go('#/home')">Squad</button><button onclick="go('#/cabinet')">Trophy cabinet</button>
     <button onclick="go('#/team')">Change nation</button>${useCloud() ? `<button onclick="go('#/board')">Scoreboard</button><button onclick="signOutNow()">Sign out</button>` : `<button onclick="go('#/who')">Switch player</button>`}
-    <button onclick="resetProfile()">Reset my progress</button>`;
+    ${useCloud() && U.uid ? `<button onclick="changePinNow()">Change my PIN</button>` : ''}
+    ${LS.get('backup.' + U.name, null) ? `<button onclick="restoreBackup()">Undo my last reset</button>` : ''}
+    ${!U.uid || syncReady ? `<button class="danger" onclick="resetProfile()">Reset my progress</button>` : ''}
+    ${useCloud() && U.uid && syncReady ? `<button class="danger" onclick="deleteMeNow()">Delete my player</button>` : ''}`;
   $('.top').appendChild(m);
   setTimeout(() => document.addEventListener('click', () => m.remove(), { once: true }));
 };
+// Reset wins on every device, so it asks for the name typed out and keeps a copy to undo it.
 window.resetProfile = () => {
-  if (!confirm('Wipe all progress for ' + U.name + '? This cannot be undone.')) return;
-  const { name, team, uid } = U; U = { ...blank(name), team, uid, epoch: Date.now() }; syncReady = !!uid; LS.set('p.' + name, U); save(); go('#/home');
+  const typed = prompt('This wipes ALL progress for ' + U.name + ' on every device.\nType your name to confirm:');
+  if (typed == null || typed.trim().toLowerCase() !== U.name.trim().toLowerCase()) { if (typed != null) alert('Name didn\'t match. Nothing was reset.'); return; }
+  const old = U; LS.set('backup.' + old.name, old);
+  if (old.uid && useCloud()) Cloud.backup(old.uid, old).catch(() => {});
+  const { name, team, uid } = old; U = { ...blank(name), team, uid, epoch: Date.now() }; syncReady = !!uid; LS.del('live.' + name);
+  LS.set('p.' + name, U); save(); go('#/home');
 };
+window.restoreBackup = () => {
+  const b = LS.get('backup.' + U.name, null); if (!b) return;
+  if (!confirm('Bring back the progress from before your last reset? What you did since then will be replaced.')) return;
+  U = { ...b, name: U.name, uid: U.uid, epoch: Date.now() }; LS.del('backup.' + U.name); // newer epoch: wins on every device
+  LS.set('p.' + U.name, U); save(); go('#/home');
+};
+window.changePinNow = async () => {
+  const old = prompt('Your current PIN:'); if (old == null) return;
+  const pin = prompt('New 4-digit PIN:'); if (pin == null) return;
+  if (!/^\d{4}$/.test(pin.trim())) return alert('A PIN is 4 numbers.');
+  const r = await Cloud.changePin(U.name, old.trim(), pin.trim());
+  alert(r.ok ? 'PIN changed. Use the new one next time you sign in.' : r.msg);
+};
+window.deleteMeNow = async () => {
+  if (!confirm('Delete ' + U.name + ' for good? This removes your squad from the scoreboard and erases your progress on every device.')) return;
+  const pin = prompt('Type your PIN to delete ' + U.name + ':'); if (pin == null) return;
+  const r = await Cloud.deleteMe(U.name, pin.trim());
+  if (!r.ok) return alert(r.msg);
+  forgetLocal(U.name); U = null; syncReady = false; S = null;
+  alert('Deleted.'); go('#/who');
+};
+function forgetLocal(name) { // remove a player from this device's list
+  LS.del('p.' + name); LS.del('live.' + name); LS.del('backup.' + name);
+  LS.set('profiles', profiles().filter(n => n !== name));
+  if (LS.get('last', null) === name) LS.del('last');
+}
 
 // ---------- screens ----------
 function scrWho() {
@@ -228,7 +277,8 @@ function scrWho() {
   view(`<div class="hero"><h1>Technician<br><span>Cup</span></h1><p>Pick a nation. Train your squad.<br>Pass the ham radio exam. Lift the Cup.</p></div>
     ${list.length ? `<div class="sect">Played on this device</div><div class="profiles">${list.map(n => {
       const p = LS.get('p.' + n, {}); const t = p.team && teamBy(p.team);
-      return `<button onclick="fillName(${esc(JSON.stringify(n))})"><span class="flag">${t ? flagEmoji(t.flag) : '⚽'}</span><span><b>${esc(n)}</b><br><span class="small muted">${t ? t.name : 'No nation yet'}</span></span></button>`;
+      return `<div class="prow"><button onclick="fillName(${esc(JSON.stringify(n))})"><span class="flag">${t ? flagEmoji(t.flag) : '⚽'}</span><span><b>${esc(n)}</b><br><span class="small muted">${t ? t.name : 'No nation yet'}</span></span></button>
+        <button class="x" aria-label="Remove from this device" onclick="forgetName(${esc(JSON.stringify(n))})">✕</button></div>`;
     }).join('')}</div>` : ''}
     <div class="sect">Sign in</div>
     <form onsubmit="event.preventDefault();doAuth('in')">
@@ -242,6 +292,10 @@ function scrWho() {
     <p class="small muted" style="text-align:center">Questions: 2026–2030 FCC Technician pool (NCVEC, public domain).</p>`);
 }
 window.fillName = n => { $('#nm').value = n; $('#pin').focus(); };
+window.forgetName = n => { // only this device's list; the player's cloud progress stays
+  if (!confirm('Remove ' + n + ' from this device? Their progress stays safe in the cloud: sign in again any time.')) return;
+  forgetLocal(n); scrWho();
+};
 window.doAuth = async mode => {
   const name = $('#nm').value.trim(), pin = $('#pin').value.trim(), err = $('#err');
   if (!Cloud.slug(name)) return err.textContent = 'Type your first name.';
@@ -251,9 +305,13 @@ window.doAuth = async mode => {
   const r = mode === 'up' ? await Cloud.signUp(name, pin) : await Cloud.signIn(name, pin);
   if (!r.ok) { err.textContent = r.msg; $('#bin').disabled = $('#bup').disabled = false; return; }
   await enterAs(Cloud.user.displayName || name, Cloud.user.uid);
+  if (LS.get('live.' + U.name, null)) return resumeLive();
   go(U.team ? '#/home' : '#/team');
 };
-window.signOutNow = async () => { await Cloud.signOut(); U = null; syncReady = false; LS.del('last'); go('#/who'); };
+window.signOutNow = async () => {
+  const m = $('.menu'); if (m) m.remove();
+  await Cloud.signOut(); U = null; S = null; syncReady = false; LS.del('last'); go('#/who');
+};
 function scrWhoLocal() {
   const list = profiles();
   view(`<div class="hero"><h1>Technician<br><span>Cup</span></h1><p>Pick a nation. Train your squad.<br>Pass the ham radio exam. Lift the Cup.</p></div>
@@ -285,22 +343,38 @@ function scrHome() {
     cells += `<button class="pc" onclick="go('#/player/${p.id}')">${U.quals[p.id] ? '<span class="qb" title="Qualifier won">Q</span>' : ''}
       ${shirt(p.num, p.id === 'gk' ? '#ff7a2f' : 'var(--kit)', 'var(--accent)')}<span class="nm">${esc(pname(p.id))}</span><span class="rt ${rclass(rt)}">${p.pos} ${rt}%</span></button>`;
   }
-  const cupBtn = qw < D.players.length
-    ? `<button class="btn" disabled>The Cup 🔒<small>Win all 11 qualifiers to enter (${qw}/11)</small></button>`
+  const NP = D.players.length, dueN = dueAll().length, live = LS.get('live.' + U.name, null), nx = nextUp();
+  const cupBtn = qw < NP
+    ? `<button class="btn" disabled>The Cup 🔒<small>Win all ${NP} qualifiers to enter (${qw}/${NP})</small></button>`
     : `<button class="btn gold" onclick="go('#/cup')">${cup ? 'The Cup — ' + STAGES[cup.stage].name : 'Enter the Cup'}<small>${cup ? 'Tournament in progress' : `Groups → knockouts → the Final (needs every player at ${FINAL_MIN}%)`}</small></button>`;
   view(topbar('Squad') + `
+    ${live ? `<button class="btn gold" style="margin-bottom:10px" onclick="resumeLive()">Resume: ${esc(live.title || 'match')}<small>Pick up where you left off</small></button>` : ''}
+    ${examReady() ? `<div class="card ready"><b>✅ Exam-ready.</b> Your last 3 practice exams were all ${READY_SCORE}/35 or better. Time to book the real one.</div>` : ''}
     <div class="pitch">${cells}</div>
     <p class="small muted" style="margin:8px 2px 0">Each player is one section of the exam; the % is how much of it you've mastered. At ${QUAL_MIN}% a player can play their qualifier. <span class="qb inline">Q</span> = qualifier won.</p>
+    ${nx ? `<button class="btn primary" style="margin-top:14px" onclick="${nx.go}">Next up: ${esc(nx.label)}<small>${esc(nx.why)}</small></button>` : ''}
     <div class="sect">Matchday</div>
-    <button class="btn primary" onclick="go('#/quals')">Qualifiers<small>${qw}/11 won · ${D.players.filter(p => canQual(p.id)).length}/11 unlocked</small></button>
+    <button class="btn ${nx ? '' : 'primary'}" onclick="go('#/quals')">Qualifiers<small>${qw}/${NP} won · ${D.players.filter(p => canQual(p.id)).length}/${NP} unlocked</small></button>
     ${cupBtn}
     <div class="row" style="margin-top:10px">
-      <button class="btn" ${miss ? '' : 'disabled'} onclick="go('#/pens')">Penalty shots<small>${miss} missed question${miss === 1 ? '' : 's'}</small></button>
-      <button class="btn" onclick="go('#/friendly')">Friendly<small>35-question practice exam</small></button>
+      <button class="btn" ${miss ? '' : 'disabled'} onclick="startSet('pens')">Penalty shots<small>${miss} missed question${miss === 1 ? '' : 's'}</small></button>
+      <button class="btn" ${dueN ? '' : 'disabled'} onclick="startSet('warm')">Warm-up<small>${dueN ? dueN + ' due for review' : 'Nothing due yet'}</small></button>
     </div>
+    <button class="btn" style="margin-top:10px" onclick="startFriendly()">Friendly<small>35-question practice exam${(U.friendlies || []).length ? ' · last ' + U.friendlies[0].score + '/35' : ''}</small></button>
     ${useCloud() ? `<button class="btn" style="margin-top:10px" onclick="go('#/board')">Scoreboard<small>See how everyone's squad is doing</small></button>` : ''}
     <div class="sect">Training ground</div>
     <button class="btn" onclick="go('#/train')">All drills<small>${D.drills.filter(d => countM(d.questions) === d.questions.length).length}/${D.drills.length} drills mastered</small></button>`);
+}
+function nextUp() { // one obvious thing to do next
+  const dueN = dueAll().length;
+  if (dueN >= 5) return { label: 'Warm-up', why: dueN + ' mastered questions are due for review', go: "startSet('warm')" };
+  const open = D.players.find(p => canQual(p.id) && !U.quals[p.id]);
+  if (open) return { label: 'Qualifier · ' + pname(open.id), why: pname(open.id) + ' is at ' + rating(open.id) + '%: ready to qualify', go: `startQualifier('${open.id}')` };
+  const weak = D.players.slice().sort((a, b) => rating(a.id) - rating(b.id))[0];
+  const d = D.drills.find(d => d.player === weak.id && countM(d.questions) < d.questions.length);
+  if (d && rating(weak.id) < FINAL_MIN) return { label: d.title, why: 'Weakest player: ' + pname(weak.id) + ' (' + rating(weak.id) + '%)', go: `go('#/drill/${d.id}')` };
+  if (qualsWon() === D.players.length) return { label: U.cup ? 'The Cup: ' + STAGES[U.cup.stage].name : 'Enter the Cup', why: 'Your squad is ready', go: "go('#/cup')" };
+  return d ? { label: d.title, why: 'Weakest player: ' + pname(weak.id) + ' (' + rating(weak.id) + '%)', go: `go('#/drill/${d.id}')` } : null;
 }
 
 function scrTrain() {
@@ -338,7 +412,23 @@ function scrQuals() {
 }
 
 // ---------- drills ----------
-let S = null; // active quiz/match session (in memory)
+let S = null; // active quiz/match session; also kept in localStorage so a refresh or closed tab resumes it
+function saveLive() {
+  if (!U) return;
+  if (S && S.type !== 'done') LS.set('live.' + U.name, { ...S, saved: Date.now() }); else LS.del('live.' + U.name);
+}
+// A started match must be finished: starting the same match again picks the saved one back up
+// (so refreshing can't wipe a losing score) and a Cup match can't be swapped for a fresh one.
+function liveFor(test) { const L = LS.get('live.' + U.name, null); return L && L.type === 'match' && test(L) ? L : null; }
+window.resumeLive = () => {
+  const L = LS.get('live.' + U.name, null); if (!L) return go('#/home');
+  S = L;
+  if (S.type === 'drill') return D.drill[S.drill] ? drillQ() : (LS.del('live.' + U.name), go('#/home'));
+  if (S.type === 'pp') return ppKick();
+  if (S.pen) return S.pen.done ? afterMatch() : penKick();
+  if (S.i >= S.qs.length) return fullTime();
+  return S.i === 0 ? preMatch() : matchQ();
+};
 
 function scrDrill(id) {
   const d = D.drill[id]; if (!d) return go('#/home');
@@ -347,14 +437,19 @@ function scrDrill(id) {
     <span class="tag">${D.P[d.player].pos} · ${esc(pname(d.player))} · ${m}/${n} mastered</span>
     <h2 style="margin:10px 0 12px;font-size:26px">${esc(d.title)}</h2>
     <div class="card brief"><div class="sect" style="margin-top:0">Tactics board</div>${md(d.briefing)}
+      ${factsHtml(d)}
       ${(d.figures || []).map(f => `<div class="fig"><img src="img/figure-${f}.jpg" alt="Figure ${f}"></div>`).join('')}</div>
     <button class="btn primary" onclick="startDrill('${id}')">${m === n ? 'Sharpen up' : 'Start drill'}<small>${Math.min(6, n)} questions</small></button>
     ${d.video ? `<button class="btn" onclick="go('#/film/${id}')">Film session<small>KE0OG video at 1.5×</small></button>` : ''}`);
 }
+function factsHtml(d) {
+  return d.facts ? `<div class="facts"><div class="sect" style="margin-top:0">Also on the exam</div><ul>${d.facts.map(f => `<li>${esc(f)}</li>`).join('')}</ul></div>` : '';
+}
 window.startDrill = (id, only) => {
   const d = D.drill[id];
-  let qs = only || [...shuffle(d.questions.filter(q => !mastered(q))), ...shuffle(d.questions.filter(mastered))].slice(0, 6);
-  S = { type: 'drill', drill: id, qs, i: 0, right: 0, wrongs: [] };
+  const qs = only || [...shuffle(d.questions.filter(q => !mastered(q))), ...shuffle(d.questions.filter(due)),
+    ...shuffle(d.questions.filter(q => mastered(q) && !due(q)))].slice(0, 6);
+  S = { type: 'drill', drill: id, title: d.title, qs, i: 0, right: 0, wrongs: [] };
   drillQ();
 };
 function drillQ() {
@@ -362,11 +457,13 @@ function drillQ() {
   view(topbar(d.title, true) + `<div class="small muted" style="margin-bottom:8px">Drill · question ${S.i + 1} of ${S.qs.length}</div><div id="qbox"></div>`);
   askQ($('#qbox'), S.qs[S.i], 'drill', ok => {
     if (ok) S.right++; else S.wrongs.push(S.qs[S.i]);
-    return { next: () => { S.i++; S.i < S.qs.length ? drillQ() : drillEnd(); } };
+    S.i++;
+    return { next: () => S.i < S.qs.length ? drillQ() : drillEnd() };
   });
 }
 function drillEnd() {
   const d = D.drill[S.drill], m = countM(d.questions), n = d.questions.length;
+  S.type = 'done'; saveLive();
   view(topbar(d.title, true) + `<div class="ft"><div class="label">DRILL COMPLETE</div><div class="big num">${S.right}/${S.qs.length}</div>
     <div class="res ${S.wrongs.length ? '' : 'win'}">${m === n ? 'Drill mastered ✓' : m + '/' + n + ' mastered'}</div></div>
     ${S.wrongs.length ? `<p class="small muted" style="text-align:center">${S.wrongs.length} missed. They're now on your penalty list.</p>
@@ -374,14 +471,17 @@ function drillEnd() {
       <button class="btn ${d.video ? '' : 'primary'}" onclick='startDrill("${d.id}", ${JSON.stringify(S.wrongs)})'>Retake missed (${S.wrongs.length})</button>` :
       (m < n ? `<button class="btn primary" onclick="startDrill('${d.id}')">Next set</button>` : '')}
     <button class="btn" onclick="go('#/player/${d.player}')">Back to ${esc(pname(d.player))}</button>`);
+  HOLD = true;
 }
 
 // ---------- film session (YouTube at 1.5x via the IFrame API) ----------
 let ytReady = null;
 function loadYT() {
-  if (!ytReady) ytReady = new Promise(res => {
+  if (!ytReady) ytReady = new Promise((res, rej) => {
     window.onYouTubeIframeAPIReady = res;
-    const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(s);
+    const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api';
+    s.onerror = () => { ytReady = null; s.remove(); rej(new Error('YouTube did not load')); }; // try again next time
+    document.head.appendChild(s);
   });
   return ytReady;
 }
@@ -392,26 +492,38 @@ function scrFilm(id) {
   view(topbar('Film session', true) + `<span class="tag">${esc(d.title)}</span>
     <h2 style="margin:10px 0 12px;font-size:24px">Film session</h2>
     <div class="video"><div id="yt"></div></div>
-    <p class="small muted">Dave Casler, KE0OG: Technician license course. Starts at 1.5× speed; change it in the player's settings.</p>
+    <p class="small muted">Dave Casler, KE0OG: Technician license course. Starts at 1.5× speed; change it in the player's settings. The videos were made for the 2022–2026 pool, so a few details differ: the tactics board and questions here are the 2026–2030 versions.</p>
     ${miss.length ? `<button class="btn primary" onclick='startDrill("${id}", ${JSON.stringify(miss.slice(0, 6))})'>Retake missed (${Math.min(6, miss.length)})</button>` : `<button class="btn primary" onclick="startDrill('${id}')">Start drill</button>`}
     <button class="btn" onclick="go('#/drill/${id}')">Tactics board</button>`);
+  HOLD = true;
   loadYT().then(() => {
     if (!$('#yt')) return;
-    window.ytp = new YT.Player('yt', { videoId: vid, playerVars: { rel: 0, playsinline: 1, modestbranding: 1 },
-      events: { onReady: e => e.target.setPlaybackRate(1.5), onStateChange: e => { if (e.data === 1 && e.target.getPlaybackRate() === 1) e.target.setPlaybackRate(1.5); } } });
-  });
+    let set = false; // 1.5× once (some phones ignore it until playback starts); after that the kid's choice sticks
+    const fast = p => { if (!set) { p.setPlaybackRate(1.5); set = p.getPlaybackRate() === 1.5; } };
+    new YT.Player('yt', { videoId: vid, host: 'https://www.youtube-nocookie.com', playerVars: { rel: 0, playsinline: 1, modestbranding: 1 },
+      events: { onReady: e => fast(e.target), onStateChange: e => { if (e.data === 1) fast(e.target); } } });
+  }).catch(() => { const el = $('#yt'); if (el) el.outerHTML = '<p class="muted" style="padding:30px;text-align:center">The video couldn\'t load. Check your connection and try again.</p>'; });
 }
 
 // ---------- the question widget ----------
 // onDone(ok) returns {next} — called when the player taps Next
+// Answer order is shuffled each time so the answer is learned, not its letter. "All these choices are correct"
+// stays last (it refers to the others); a question whose answers mention each other in other ways isn't shuffled.
+function answerOrder(q) {
+  const v = Object.entries(q.answers);
+  const allLast = ([L, a]) => L === 'D' && /^all these (choices|answers) are correct$/i.test(a.trim());
+  if (v.some(e => !allLast(e) && /\b(these|above|both|A and B)\b/i.test(e[1]))) return 'ABCD'.split('');
+  return v.some(allLast) ? [...shuffle(['A', 'B', 'C']), 'D'] : shuffle(['A', 'B', 'C', 'D']);
+}
 function askQ(box, id, role, onDone) {
-  const q = D.q[id];
+  const q = D.q[id], order = answerOrder(q), shown = L => 'ABCD'[order.indexOf(L)];
   const roleTag = { att: '<span class="role att">Attack · score</span>', def: '<span class="role def">Defend · stop them</span>', pen: '<span class="role pen">Penalty</span>', drill: '' }[role] || '';
   box.innerHTML = `<div class="qcard"><div class="qhead">${roleTag}<span class="qid">${q.id} · ${esc(pname(D.qPlayer[id]))}</span></div>
     <div class="qtext">${esc(q.question)}</div>
     ${q.figure ? `<div class="qfig"><img src="img/figure-${q.figure}.jpg" alt="Figure ${q.figure}"></div>` : ''}
-    <div id="answers">${'ABCD'.split('').map(L => `<button class="ans" data-l="${L}"><span class="L">${L}</span><span>${esc(q.answers[L])}</span></button>`).join('')}</div>
+    <div id="answers">${order.map((L, i) => `<button class="ans" data-l="${L}"><span class="L">${'ABCD'[i]}</span><span>${esc(q.answers[L])}</span></button>`).join('')}</div>
     <div id="after"></div></div>`;
+  HOLD = true;
   box.querySelectorAll('.ans').forEach(b => b.onclick = () => {
     const L = b.dataset.l, ok = L === q.correct;
     rec(id, ok); save();
@@ -421,9 +533,12 @@ function askQ(box, id, role, onDone) {
       else if (x === b) x.classList.add('wrong'); else x.classList.add('dim');
     });
     const r = onDone(ok);
+    saveLive(); // the session has already moved on: a refresh now resumes at the next question
     const msg = { att: ok ? 'Goal!' : 'Missed the target', def: ok ? 'Stopped them' : 'They scored', pen: ok ? 'Scored' : 'Saved', drill: ok ? 'Correct' : 'Wrong' }[role];
+    const dr = D.drill[D.qDrill[id]];
     $('#after').innerHTML = `<div class="verdict ${ok ? 'ok' : 'no'}">${msg}</div>
-      ${ok ? '' : `<p class="small" style="margin:-6px 0 12px">Correct answer: <b>${q.correct}. ${esc(q.answers[q.correct])}</b></p>`}
+      ${ok ? '' : `<p class="small" style="margin:-6px 0 12px">Correct answer: <b>${shown(q.correct)}. ${esc(q.answers[q.correct])}</b></p>
+        <details class="why"><summary>Why? Open the tactics board</summary><div class="brief"><div class="small muted">${esc(dr.title)}</div>${md(dr.briefing)}${factsHtml(dr)}</div></details>`}
       <button class="btn primary" id="nextq">Next ›</button>`;
     $('#nextq').onclick = r.next;
     $('#nextq').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -431,7 +546,9 @@ function askQ(box, id, role, onDone) {
 }
 
 // ---------- matches ----------
+const GROUPS = () => [...new Set(D.pool.map(q => q.group))]; // 35 groups, T1A … T0C
 function examSet(n) { // n questions with the real exam's section weighting
+  if (n === GROUPS().length) return shuffle(GROUPS().map(g => pick(D.pool.filter(q => q.group === g)).id)); // the real exam: one per group
   const slots = shuffle(Object.entries(EXAM).flatMap(([s, k]) => Array(k).fill(s))).slice(0, n);
   const used = new Set();
   return slots.map(s => { const c = shuffle(D.pool.filter(q => q.subelement === s && !used.has(q.id))); used.add(c[0].id); return c[0].id; });
@@ -444,6 +561,7 @@ function opponent(strong) {
 }
 window.startQualifier = pid => {
   if (!canQual(pid)) return go('#/player/' + pid);
+  if (liveFor(L => L.kind === 'qual' && L.pid === pid)) return resumeLive();
   const qs = shuffle(D.playerQs(pid)).slice(0, 10);
   const opp = opponent(false);
   startMatch({ kind: 'qual', pid, opp: opp.code, qs, title: 'Qualifier · ' + pname(pid), pens: 3, ko: true });
@@ -451,6 +569,7 @@ window.startQualifier = pid => {
 function startMatch(o) {
   S = { type: 'match', ...o, i: 0, gf: 0, ga: 0, log: [], goals: {}, att: {}, streak: 0, roles: o.qs.map((_, i) => i % 2 ? 'def' : 'att') };
   if (o.kind === 'final') S.roles = o.qs.map(() => 'exam');
+  if (o.cup || o.kind === 'cup') { S.started = U.cup.started; S.stage = U.cup.stage; saveLive(); } // a Cup draw is fixed once made
   preMatch();
 }
 function preMatch() {
@@ -460,10 +579,12 @@ function preMatch() {
   view(`<div class="ft" style="padding-top:8vh"><div class="label">${esc(S.title).toUpperCase()}</div>
     <div style="font-size:54px;margin:16px 0">${flagEmoji(t.flag)} <span class="head" style="font-size:22px;vertical-align:middle;color:var(--muted)">vs</span> ${flagEmoji(o.flag)}</div>
     <div class="res">${t.name} v ${o.name}</div>
-    <p class="small muted">${S.kind === 'final' ? `35 questions, just like the real exam. Get <b>${PASS}</b> right to lift the Cup.` : `${S.qs.length} questions. Attack questions score goals. Defend questions stop theirs.${S.ko ? ' A draw goes to penalties.' : ''}`}</p></div>
+    <p class="small muted">${S.kind === 'final' ? `35 questions, one from each group, just like the real exam. ${S.friendly ? `<b>${PASS}</b> right is a pass.` : `Get <b>${PASS}</b> right to lift the Cup.`}` : `${S.qs.length} questions. Attack questions score goals. Defend questions stop theirs.${S.ko ? ' A draw goes to penalties.' : ''}`}</p></div>
     ${scout}
     <button class="btn primary" onclick="matchQ()">Kick off</button>
-    <button class="btn" onclick="go('#/home')">Not now</button>`);
+    <button class="btn" onclick="go('#/home')">Not now</button>
+    ${S.cup || S.kind === 'cup' ? '<p class="small muted" style="text-align:center">The draw is made: this match will be waiting for you.</p>' : ''}`);
+  HOLD = true;
 }
 const minute = () => Math.max(1, Math.round((S.i + 1) * 90 / S.qs.length));
 function board() {
@@ -471,8 +592,8 @@ function board() {
   if (S.kind === 'final') {
     const right = S.log.filter(l => l.ok).length;
     return `<div class="board"><div class="sc"><div class="tm">${flagEmoji(t.flag)} ${t.code}</div><div class="score num">${right}/${PASS}</div><div class="tm away">${o.code} ${flagEmoji(o.flag)}</div></div>
-      <div class="final-meter" style="margin-top:8px"><div class="bar"><i style="width:${right / 35 * 100}%;background:var(--gold)"></i></div></div>
-      <div class="meta"><span>The Final</span><span class="clock">Q ${Math.min(S.i + 1, 35)} / 35</span></div></div>`;
+      <div class="final-meter" style="margin-top:8px"><div class="bar"><i style="width:${right / S.qs.length * 100}%;background:var(--gold)"></i></div></div>
+      <div class="meta"><span>${S.friendly ? 'Practice exam' : 'The Final'}</span><span class="clock">Q ${Math.min(S.i + 1, S.qs.length)} / ${S.qs.length}</span></div></div>`;
   }
   return `<div class="board"><div class="sc"><div class="tm">${flagEmoji(t.flag)} ${t.code}</div><div class="score num">${S.gf}–${S.ga}</div><div class="tm away">${o.code} ${flagEmoji(o.flag)}</div></div>
     <div class="meta"><span>${esc(S.title)}</span><span class="clock">${minute()}'</span></div></div>`;
@@ -497,7 +618,8 @@ window.matchQ = () => {
       else { S.ga++; txt = `<b>${min}' ${o.code} score.</b> ${who} caught out.`; }
     } else txt = ok ? `${min}' Correct — ${who}.` : `${min}' Missed — ${who}.`;
     S.log.push({ id, ok, txt });
-    return { next: () => { S.i++; S.i < S.qs.length ? matchQ() : fullTime(); } };
+    S.i++;
+    return { next: () => S.i < S.qs.length ? matchQ() : fullTime() };
   });
 };
 function fullTime() {
@@ -525,27 +647,26 @@ function startPens() {
   const oppGoals = S.pens || 3;
   const oppKicks = shuffle([...Array(oppGoals).fill(1), ...Array(5 - oppGoals).fill(0)]);
   S.pen = { qs, k: 0, us: [], them: [], oppKicks };
-  penKick();
+  saveLive(); penKick();
 }
 function penDots(arr, n) { let h = ''; for (let i = 0; i < Math.max(n, arr.length); i++) h += `<span class="dot ${arr[i] === 1 ? 'g' : arr[i] === 0 ? 'm' : ''}"></span>`; return h; }
 function penKick() {
   const P = S.pen, t = teamBy(U.team), o = teamBy(S.opp);
   view(board() + `<div class="card" style="text-align:center"><div class="head" style="letter-spacing:.2em">Penalty shootout</div>
     <div class="pens"><span class="lbl">${t.code}</span>${penDots(P.us, 5)}</div><div class="pens"><span class="lbl">${o.code}</span>${penDots(P.them, 5)}</div>
-    <p class="small muted" style="margin:6px 0 0">Every kick is a question you've missed before.</p></div><div id="qbox"></div>`);
+    <p class="small muted" style="margin:6px 0 0">Kicks come from questions you've missed, then ones you haven't mastered yet.</p></div><div id="qbox"></div>`);
   askQ($('#qbox'), P.qs[P.k % P.qs.length], 'pen', ok => {
     P.us.push(ok ? 1 : 0);
     const n = P.us.length;
     P.them.push(n <= 5 ? P.oppKicks[n - 1] : (Math.random() < 0.6 ? 1 : 0));
     P.k++;
-    return { next: () => {
-      const us = P.us.reduce((a, b) => a + b, 0), th = P.them.reduce((a, b) => a + b, 0);
-      const left = Math.max(0, 5 - n);
-      let done = null;
-      if (n <= 5) { if (us > th + left) done = 'W'; else if (th > us + left) done = 'L'; else if (n === 5 && us !== th) done = us > th ? 'W' : 'L'; }
-      else if (us !== th) done = us > th ? 'W' : 'L';
-      if (done) { S.result = done; S.pensScore = us + '–' + th; afterMatch(); } else penKick();
-    } };
+    const us = P.us.reduce((a, b) => a + b, 0), th = P.them.reduce((a, b) => a + b, 0);
+    const left = Math.max(0, 5 - n);
+    let done = null;
+    if (n <= 5) { if (us > th + left) done = 'W'; else if (th > us + left) done = 'L'; else if (n === 5 && us !== th) done = us > th ? 'W' : 'L'; }
+    else if (us !== th) done = us > th ? 'W' : 'L';
+    if (done) { S.result = done; S.pensScore = us + '–' + th; P.done = true; }
+    return { next: () => P.done ? afterMatch() : penKick() };
   });
 }
 
@@ -565,9 +686,9 @@ function afterMatch() {
   let headline = '', buttons = '';
   const inCup = S.kind === 'cup' || (S.kind === 'final' && !S.friendly);
   if (S.kind === 'qual') {
-    if (res === 'W') { U.quals[S.pid] = true; headline = qualsWon() === 11 ? 'All 11 qualifiers won. You\'re in the Cup.' : `Qualified · ${qualsWon()}/11`; }
+    if (res === 'W') { U.quals[S.pid] = true; headline = qualsWon() === D.players.length ? `All ${D.players.length} qualifiers won. You're in the Cup.` : `Qualified · ${qualsWon()}/${D.players.length}`; }
     else headline = 'Not this time. Train up and replay it.';
-    buttons = `<button class="btn primary" onclick="go('${qualsWon() === 11 && res === 'W' ? '#/cup' : '#/quals'}')">${qualsWon() === 11 && res === 'W' ? 'To the Cup' : 'Qualifiers'}</button>`;
+    buttons = `<button class="btn primary" onclick="go('${qualsWon() === D.players.length && res === 'W' ? '#/cup' : '#/quals'}')">${qualsWon() === D.players.length && res === 'W' ? 'To the Cup' : 'Qualifiers'}</button>`;
   } else if (inCup) headline = cupRecord();
   save();
   const wd = res !== 'W' && weakDrill();
@@ -584,7 +705,8 @@ function afterMatch() {
       <button class="btn" onclick="go('#/${wd.video ? 'film' : 'drill'}/${wd.id}')">${wd.video ? 'Film session' : 'Drill'}: ${esc(wd.title)}</button>` : ''}
     <div style="height:10px"></div>${buttons}
     <button class="btn" onclick="go('#/home')">Squad</button>`);
-  S = { ...S, type: 'done' };
+  S = { ...S, type: 'done' }; saveLive();
+  HOLD = true;
 }
 function finalReport() { // per-player accuracy in the 35-question exam
   return `<div class="card"><div class="sect" style="margin-top:0">Match ratings</div><div class="list">${D.players.map(p => {
@@ -597,7 +719,7 @@ function finalReport() { // per-player accuracy in the 35-question exam
 // ---------- the Cup ----------
 function newCup() { U.cup = { started: Date.now(), stage: 0, pts: 0, results: [], goals: {}, att: {}, clean: 0, hat: 0 }; save(); }
 function scrCup() {
-  if (qualsWon() < 11) return go('#/quals');
+  if (qualsWon() < D.players.length) return redirect('#/quals');
   if (!U.cup) newCup();
   const c = U.cup;
   const st = STAGES[c.stage];
@@ -612,15 +734,17 @@ function scrCup() {
     ${c.stage <= 2 ? `<p class="small muted" style="margin:10px 0 0">Group points: <b>${c.pts}</b>. Win 3, draw 1. You need 4 to get out of the group.</p>` : ''}</div>
     ${st.id === 'F' && notReady().length ? `<div class="card"><b>The Final is locked.</b> <span class="muted">Every player must be at ${FINAL_MIN}% to play it. Still training:</span>
       <div class="list" style="margin-top:10px">${notReady().map(p => `<button class="li" onclick="go('#/player/${p.id}')"><span class="grow"><span class="t">${p.pos} · ${esc(pname(p.id))}</span></span><span class="rt ${rclass(rating(p.id))} head">${rating(p.id)}%</span></button>`).join('')}</div></div>` : ''}
-    <button class="btn gold" ${st.id === 'F' && notReady().length ? 'disabled' : ''} onclick="playCup()">Play: ${st.name}<small>${st.id === 'F' ? `35 questions · ${PASS} to win` : '10 questions' + (st.scout ? ' · they target your weakest players' : '')}</small></button>
-    <button class="btn" onclick="if(confirm('Abandon this tournament? It will not count.')){U.dropped=[...(U.dropped||[]),U.cup.started];U.cup=null;save();go('#/home')}">Abandon tournament</button>`);
+    <button class="btn gold" ${st.id === 'F' && notReady().length && !cupLive() ? 'disabled' : ''} onclick="playCup()">${cupLive() ? 'Resume' : 'Play'}: ${st.name}<small>${st.id === 'F' ? `35 questions · ${PASS} to win` : '10 questions' + (st.scout ? ' · they target your weakest players' : '')}</small></button>
+    <button class="btn" onclick="if(confirm('Abandon this tournament? It will not count.')){U.dropped=[...(U.dropped||[]),U.cup.started];U.cup=null;LS.del('live.'+U.name);S=null;save();go('#/home')}">Abandon tournament</button>`);
 }
+const cupLive = () => U.cup && liveFor(L => (L.cup || L.kind === 'cup') && L.started === U.cup.started && L.stage === U.cup.stage);
 window.playCup = () => {
   const c = U.cup, st = STAGES[c.stage];
+  if (cupLive()) return resumeLive();
   if (st.id === 'F' && notReady().length) return scrCup();
   const opp = opponent(c.stage >= 4);
   if (st.id === 'F') {
-    const qs = shuffle(examSet(35));
+    const qs = examSet(GROUPS().length);
     return startMatch({ kind: 'final', cup: true, opp: opp.code, qs, title: 'The Final' });
   }
   let qs = examSet(10), scouted = null;
@@ -662,7 +786,7 @@ function endCup(how) {
   const c = U.cup;
   const entry = { date: Date.now(), started: c.started, team: U.team, finish: how === 'WIN' ? 'Champions' : FINISH[how], won: how === 'WIN', results: c.results, ...awards(c) };
   U.cabinet.unshift(entry); U.cup = null; save();
-  return how === 'WIN' ? 'You won the Cup. Now go win the real one: pass the exam.' : 'Out at the ' + entry.finish.toLowerCase() + '. Your player ratings carry into the next tournament.';
+  return how === 'WIN' ? 'You won the Cup. Now go win the real one: pass the exam.' : (how === 'F' ? 'Beaten in the Final.' : 'Out at the ' + entry.finish.toLowerCase() + '.') + ' Your player ratings carry into the next tournament.';
 }
 function awardCards(e) {
   return `<div class="awards">
@@ -681,77 +805,106 @@ function scrCabinet() {
       : `<p class="muted" style="text-align:center">No tournaments finished yet. Win your 11 qualifiers to enter the Cup.</p>`}`);
 }
 
-// ---------- friendly (practice exam) + penalty practice ----------
-function scrFriendly() {
+// ---------- friendly (practice exam) + penalty shots + warm-up ----------
+window.startFriendly = () => {
+  if (liveFor(L => L.friendly)) return resumeLive();
   const opp = opponent(true);
-  startMatch({ kind: 'final', friendly: true, opp: opp.code, qs: shuffle(examSet(35)), title: 'Friendly · practice exam' });
-}
+  startMatch({ kind: 'final', friendly: true, opp: opp.code, qs: examSet(GROUPS().length), title: 'Friendly · practice exam' });
+};
 function friendlyEnd() {
   U.friendlies = [{ date: Date.now(), score: S.right }, ...(U.friendlies || [])].slice(0, 30);
   save();
-  view(topbar('Friendly', false) + `<div class="ft"><div class="label">PRACTICE EXAM</div><div class="big num">${S.right}/35</div>
+  const wrong = S.log.filter(l => !l.ok).map(l => l.id), n = S.qs.length;
+  view(topbar('Friendly', false) + `<div class="ft"><div class="label">PRACTICE EXAM</div><div class="big num">${S.right}/${n}</div>
     <div class="res ${S.result === 'W' ? 'win' : 'loss'}">${S.result === 'W' ? 'Pass' : 'Not yet'} · need ${PASS}</div></div>
-    ${finalReport()}<button class="btn primary" onclick="go('#/home')">Squad</button>`);
-  S = { ...S, type: 'done' };
+    ${examReady() ? `<div class="card ready"><b>✅ Exam-ready.</b> Three practice exams in a row at ${READY_SCORE}/35 or better.</div>`
+      : `<p class="small muted" style="text-align:center">Exam-ready = your last 3 practice exams all ${READY_SCORE}/35 or better.</p>`}
+    ${finalReport()}
+    ${wrong.length ? `<div class="card"><div class="sect" style="margin-top:0">Missed (${wrong.length})</div><div class="list">${wrong.map(id => { const q = D.q[id];
+      return `<div class="small"><span class="muted">${q.id}</span> ${esc(q.question)}<br><b style="color:var(--green)">✓ ${esc(q.answers[q.correct])}</b></div>`; }).join('')}</div></div>
+      <button class="btn primary" onclick="startSet('pens', ${esc(JSON.stringify(wrong))})">Penalty shots: these ${wrong.length}</button>` : ''}
+    <button class="btn ${wrong.length ? '' : 'primary'}" onclick="go('#/home')">Squad</button>`);
+  S = { ...S, type: 'done' }; saveLive();
+  HOLD = true;
 }
-function scrPens() {
-  const qs = shuffle(missedAll()).slice(0, 5);
-  if (!qs.length) return go('#/home');
-  S = { type: 'pp', qs, i: 0, res: [] };
+const SETS = {
+  pens: { title: 'Penalty shots', label: 'Questions you got wrong last time. Score one and it comes off the list.', left: () => missedAll(), word: 'still on the penalty list' },
+  warm: { title: 'Warm-up', label: 'Questions you mastered a while ago. Keep them sharp: each one right waits longer before it comes back.', left: () => dueAll(), word: 'still due for review' },
+};
+window.startSet = (mode, only) => {
+  const qs = only || shuffle(SETS[mode].left()).slice(0, mode === 'warm' ? 10 : 5);
+  if (!qs.length) return redirect('#/home');
+  S = { type: 'pp', mode, title: SETS[mode].title, qs, i: 0, res: [] };
   ppKick();
-}
+};
 function ppKick() {
-  view(topbar('Penalty shots', true) + `<div class="card" style="text-align:center"><div class="head" style="letter-spacing:.2em">Penalty shots</div>
-    <div class="pens">${penDots(S.res, S.qs.length)}</div><p class="small muted" style="margin:6px 0 0">Questions you got wrong last time. Score one and it comes off the list.</p></div><div id="qbox"></div>`);
-  askQ($('#qbox'), S.qs[S.i], 'pen', ok => { S.res.push(ok ? 1 : 0); return { next: () => { S.i++; S.i < S.qs.length ? ppKick() : ppEnd(); } }; });
+  const M = SETS[S.mode || 'pens'];
+  view(topbar(M.title, true) + `<div class="card" style="text-align:center"><div class="head" style="letter-spacing:.2em">${M.title}</div>
+    <div class="pens">${penDots(S.res, S.qs.length)}</div><p class="small muted" style="margin:6px 0 0">${M.label}</p></div><div id="qbox"></div>`);
+  askQ($('#qbox'), S.qs[S.i], S.mode === 'warm' ? 'drill' : 'pen', ok => { S.res.push(ok ? 1 : 0); S.i++; return { next: () => S.i < S.qs.length ? ppKick() : ppEnd() }; });
 }
 function ppEnd() {
-  const g = S.res.filter(Boolean).length, left = missedAll().length;
-  view(topbar('Penalty shots', true) + `<div class="ft"><div class="label">SHOOTOUT OVER</div><div class="big num">${g}/${S.qs.length}</div>
-    <div class="pens">${penDots(S.res, S.qs.length)}</div><p class="muted">${left} question${left === 1 ? '' : 's'} still on the penalty list.</p></div>
-    ${left ? `<button class="btn primary" onclick="scrPens()">Take five more</button>` : ''}
+  const M = SETS[S.mode || 'pens'], mode = S.mode || 'pens';
+  const g = S.res.filter(Boolean).length, left = M.left().length;
+  S.type = 'done'; saveLive();
+  view(topbar(M.title, true) + `<div class="ft"><div class="label">${mode === 'warm' ? 'WARM-UP DONE' : 'SHOOTOUT OVER'}</div><div class="big num">${g}/${S.qs.length}</div>
+    <div class="pens">${penDots(S.res, S.qs.length)}</div><p class="muted">${left} question${left === 1 ? '' : 's'} ${M.word}.</p></div>
+    ${left ? `<button class="btn primary" onclick="startSet('${mode}')">${mode === 'warm' ? 'Ten more' : 'Take five more'}</button>` : ''}
     <button class="btn" onclick="go('#/home')">Squad</button>`);
+  HOLD = true;
 }
-window.scrPens = scrPens;
 
 // ---------- scoreboard ----------
-let BOARD = null;
-const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 2 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
+// Rows come from other players' devices, so every value is escaped or forced to a number before it is shown.
+let BOARD = null, BOARD_SORT = 'ovr';
+const ago = t => { const m = Math.round((Date.now() - int(t)) / 60000); return m < 2 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
 const resWord = r => ({ W: 'W', D: 'D', L: 'L' }[r] || '');
-async function scrBoard(uid) {
+const dateStr = t => int(t) ? new Date(int(t)).toLocaleDateString() : '';
+const SORTS = { ovr: ['Team rating', (a, b) => int(b.ovr) - int(a.ovr) || int(b.mastered) - int(a.mastered)],
+  week: ['This week', (a, b) => int(b.week) - int(a.week) || int(b.streak) - int(a.streak)] };
+window.boardSort = k => { BOARD_SORT = k; scrBoard(null, true); };
+async function scrBoard(uid, cached) {
   if (!useCloud() || !Cloud.user) { view(topbar('Scoreboard', true) + '<p class="muted">Sign in to see the scoreboard.</p>'); return; }
-  if (!uid || !BOARD) {
+  if (!BOARD || (!uid && !cached)) {
     view(topbar('Scoreboard', true) + '<p class="loading" style="padding:20vh 0">Loading…</p>');
-    try { if (syncReady) await Cloud.flush(); BOARD = (await Cloud.board()).sort((a, b) => b.ovr - a.ovr || b.mastered - a.mastered); }
-    catch (e) { view(topbar('Scoreboard', true) + '<p class="muted">Could not load the scoreboard. Check your connection.</p>'); return; }
+    try {
+      if (syncReady) await Cloud.within(Cloud.flush(), 3000).catch(() => {}); // don't wait forever offline
+      BOARD = (await Cloud.within(Cloud.board(), 10000)).filter(r => r && typeof r.uid === 'string');
+    } catch (e) { if (location.hash.startsWith('#/board')) view(topbar('Scoreboard', true) + '<p class="muted">Could not load the scoreboard. Check your connection.</p>'); return; }
+    if (!location.hash.startsWith('#/board')) return; // they moved on while it loaded
   }
   if (uid) return boardDetail(BOARD.find(r => r.uid === uid));
-  view(topbar('Scoreboard', true) + `<p class="small muted">Everyone in the club, ranked by team rating (OVR). Tap a squad for details.</p>
-    <div class="list">${BOARD.map((r, i) => { const t = teamBy(r.team) || { flag: 'UN', name: '—' }; const me = r.uid === Cloud.user.uid;
-      return `<button class="li" style="${me ? 'border-color:var(--accent)' : ''}" onclick="go('#/board/${r.uid}')">
+  const rows = BOARD.slice().sort(SORTS[BOARD_SORT][1]), NQ = D.pool.length, ND = D.drills.length, NP = D.players.length;
+  view(topbar('Scoreboard', true) + `<div class="tabs">${Object.entries(SORTS).map(([k, [l]]) => `<button class="${k === BOARD_SORT ? 'on' : ''}" onclick="boardSort('${k}')">${l}</button>`).join('')}</div>
+    <p class="small muted">${BOARD_SORT === 'ovr' ? 'Ranked by team rating (OVR).' : 'Ranked by questions answered in the last 7 days. 🔥 = days in a row with 15+ answers.'} Tap a squad for details.</p>
+    <div class="list">${rows.map((r, i) => { const t = teamBy(r.team) || { flag: 'UN', name: '—' }; const me = r.uid === Cloud.user.uid;
+      return `<button class="li" style="${me ? 'border-color:var(--accent)' : ''}" onclick="go(${esc(JSON.stringify('#/board/' + r.uid))})">
         <span class="ico head" style="font-size:18px;color:var(--text)">${i + 1}</span>
-        <span class="grow"><span class="t">${flagEmoji(t.flag)} ${esc(r.name)}${me ? ' <span class="tag">you</span>' : ''}</span>
-          <div class="s">${r.mastered}/409 mastered · ${r.drills}/42 drills · qualifiers ${r.quals}/11</div>
-          <div class="s">${r.cup ? '⚽ In the Cup: <b>' + esc(r.cup.stage) + '</b>' : r.best ? 'Best Cup: ' + esc(r.best) : 'Not in the Cup yet'}${r.cupsWon ? ' · 🏆×' + r.cupsWon : ''}${r.lastFriendly != null ? ' · practice exam ' + r.lastFriendly + '/35' : ''}</div>
+        <span class="grow"><span class="t">${flagEmoji(t.flag)} ${esc(r.name)}${me ? ' <span class="tag">you</span>' : ''}${r.ready === true ? ' <span class="tag ready">exam-ready</span>' : ''}</span>
+          <div class="s">${int(r.mastered)}/${NQ} mastered · ${int(r.drills)}/${ND} drills · qualifiers ${int(r.quals)}/${NP}</div>
+          <div class="s">This week: ${int(r.week)} answered${int(r.streak) ? ' · 🔥' + int(r.streak) : ''}${r.lastFriendly != null ? ' · practice exam ' + int(r.lastFriendly) + '/35' : ''}</div>
+          <div class="s">${r.cup ? '⚽ In the Cup: <b>' + esc(r.cup.stage) + '</b>' : r.best ? 'Best Cup: ' + esc(r.best) : 'Not in the Cup yet'}${int(r.cupsWon) ? ' · 🏆×' + int(r.cupsWon) : ''}</div>
           <div class="s">Active ${ago(r.updated)}</div></span>
-        <span class="head" style="font-size:28px;color:var(--gold)">${r.ovr}</span></button>`; }).join('')}</div>`);
+        <span class="head" style="font-size:28px;color:var(--gold)">${BOARD_SORT === 'week' ? int(r.week) : int(r.ovr)}</span></button>`; }).join('')}</div>`);
 }
 function boardDetail(r) {
-  if (!r) return go('#/board');
+  if (!r) return redirect('#/board');
   const t = teamBy(r.team) || { flag: 'UN', name: '—' };
-  view(topbar(r.name, true) + `<div class="card" style="display:flex;align-items:center;gap:14px"><span style="font-size:44px">${flagEmoji(t.flag)}</span>
-      <div style="flex:1"><div class="head" style="font-size:24px">${esc(r.name)}</div><div class="small muted">${t.name} · active ${ago(r.updated)}</div></div>
-      <div style="text-align:center"><div class="head" style="font-size:36px;color:var(--gold);line-height:1">${r.ovr}</div><div class="small muted">OVR</div></div></div>
-    <div class="sect">Squad</div><div class="card"><div class="list">${D.players.map(p => { const v = (r.ratings || {})[p.id] || 0;
-      return `<div><div style="display:flex;justify-content:space-between" class="small"><span>${p.pos} · ${p.name}</span><span class="rt ${rclass(v)} head">${v}%</span></div><div class="mini"><i style="width:${v}%"></i></div></div>`; }).join('')}</div></div>
-    <div class="sect">Training</div><div class="card small">${r.mastered}/409 questions mastered · ${r.drills}/42 drills mastered · ${r.quals}/11 qualifiers won<br>
-      Practice exams: ${r.friendlies || 0} taken${r.lastFriendly != null ? ` · last ${r.lastFriendly}/35 · best ${r.bestFriendly}/35` : ''} (pass = ${PASS})</div>
-    ${r.cup ? `<div class="sect">Current Cup run</div><div class="card"><div class="list">${r.cup.results.map(x => { const o = teamBy(x.opp);
-      return `<div class="small"><b>${x.s}</b> v ${o ? flagEmoji(o.flag) + ' ' + o.name : x.opp} · ${x.score}${x.pens ? ' (pens ' + x.pens + ')' : ''} · ${resWord(x.res)}</div>`; }).join('') || '<div class="small muted">No games played yet.</div>'}
-      <div class="small muted">Next: ${esc(r.cup.stage)}</div></div></div>` : ''}
-    <div class="sect">Trophy cabinet${r.cupsWon ? ' · 🏆×' + r.cupsWon : ''}</div>
-    ${(r.cabinet || []).length ? `<div class="card"><div class="list">${r.cabinet.map(e => `<div class="small"><b style="color:${e.finish === 'Champions' ? 'var(--gold)' : 'var(--text)'}">${esc(e.finish)}</b> · ${new Date(e.date).toLocaleDateString()}
-      ${e.semi ? ' · semi ' + e.semi : ''}${e.final ? ' · final ' + e.final : ''}${e.boot ? ' · 👟 ' + esc(e.boot) : ''}</div>`).join('')}</div></div>` : '<p class="small muted">No finished tournaments yet.</p>'}`);
+  const cup = r.cup && typeof r.cup === 'object' ? r.cup : null, cab = Array.isArray(r.cabinet) ? r.cabinet : [];
+  view(topbar(String(r.name || ''), true) + `<div class="card" style="display:flex;align-items:center;gap:14px"><span style="font-size:44px">${flagEmoji(t.flag)}</span>
+      <div style="flex:1"><div class="head" style="font-size:24px">${esc(r.name)}</div><div class="small muted">${t.name} · active ${ago(r.updated)}${r.ready === true ? ' · <b style="color:var(--green)">exam-ready</b>' : ''}</div></div>
+      <div style="text-align:center"><div class="head" style="font-size:36px;color:var(--gold);line-height:1">${int(r.ovr)}</div><div class="small muted">OVR</div></div></div>
+    <div class="sect">Squad</div><div class="card"><div class="list">${D.players.map(p => { const v = Math.max(0, Math.min(100, int((r.ratings || {})[p.id])));
+      return `<div><div style="display:flex;justify-content:space-between" class="small"><span>${p.pos} · ${esc(p.name)}</span><span class="rt ${rclass(v)} head">${v}%</span></div><div class="mini"><i style="width:${v}%"></i></div></div>`; }).join('')}</div></div>
+    <div class="sect">Training</div><div class="card small">${int(r.mastered)}/${D.pool.length} questions mastered · ${int(r.drills)}/${D.drills.length} drills mastered · ${int(r.quals)}/${D.players.length} qualifiers won<br>
+      This week: ${int(r.week)} answered, ${int(r.weekMastered)} now mastered${int(r.streak) ? ' · 🔥 ' + int(r.streak) + '-day streak' : ''}<br>
+      Practice exams: ${int(r.friendlies)} taken${r.lastFriendly != null ? ` · last ${int(r.lastFriendly)}/35 · best ${int(r.bestFriendly)}/35` : ''} (pass = ${PASS})</div>
+    ${cup ? `<div class="sect">Current Cup run</div><div class="card"><div class="list">${(Array.isArray(cup.results) ? cup.results : []).map(x => { const o = teamBy(x.opp);
+      return `<div class="small"><b>${esc(x.s)}</b> v ${o ? flagEmoji(o.flag) + ' ' + o.name : esc(x.opp)} · ${esc(x.score)}${x.pens ? ' (pens ' + esc(x.pens) + ')' : ''} · ${resWord(x.res)}</div>`; }).join('') || '<div class="small muted">No games played yet.</div>'}
+      <div class="small muted">Next: ${esc(cup.stage)}</div></div></div>` : ''}
+    <div class="sect">Trophy cabinet${int(r.cupsWon) ? ' · 🏆×' + int(r.cupsWon) : ''}</div>
+    ${cab.length ? `<div class="card"><div class="list">${cab.map(e => `<div class="small"><b style="color:${e.finish === 'Champions' ? 'var(--gold)' : 'var(--text)'}">${esc(e.finish)}</b> · ${dateStr(e.date)}
+      ${e.semi ? ' · semi ' + esc(e.semi) : ''}${e.final ? ' · final ' + esc(e.final) : ''}${e.boot ? ' · 👟 ' + esc(e.boot) : ''}</div>`).join('')}</div></div>` : '<p class="small muted">No finished tournaments yet.</p>'}`);
 }
 
 // ---------- router ----------
@@ -760,7 +913,7 @@ function route() {
   if (!U && !useCloud()) { const last = LS.get('last', null); if (last && profiles().includes(last)) openProfile(last); }
   if (!U || h[0] === 'who') return scrWho();
   if (!U.team || h[0] === 'team') return scrTeam();
-  // leaving a live match by back button just drops it
+  // leaving a live match by the back button parks it: Squad shows a Resume button
   switch (h[0]) {
     case 'player': return scrPlayer(h[1]);
     case 'drill': return scrDrill(h[1]);
@@ -770,24 +923,47 @@ function route() {
     case 'cup': return scrCup();
     case 'cabinet': return scrCabinet();
     case 'board': return scrBoard(h[1]);
-    case 'friendly': return scrFriendly();
-    case 'pens': return scrPens();
+    case 'friendly': history.replaceState(null, '', '#/home'); return startFriendly(); // old links
+    case 'pens': history.replaceState(null, '', '#/home'); return startSet('pens');
     default: return scrHome();
   }
 }
 window.go = go;
 window.addEventListener('hashchange', route);
-async function boot() {
-  await loadData();
-  if (Cloud.enabled) {
-    try { await Cloud.init(); } catch (e) { console.warn('cloud unavailable, running local-only', e); cloudDown = true; }
-    if (!cloudDown && Cloud.user) {
-      const name = Cloud.user.displayName || LS.get('last', 'Player');
-      openProfile(name, Cloud.user.uid); route();       // show local copy at once
-      await enterAs(name, Cloud.user.uid);            // then merge the cloud copy
-    }
-  }
+const busy = () => HOLD || window.scrollY > 50; // mid-question, watching film, or reading down a page // a question is on screen: don't redraw under the kid
+function start() { // first screen: a session left in the last half hour (refresh, closed tab) picks straight back up
+  const L = U && LS.get('live.' + U.name, null);
+  if (L && Date.now() - (L.saved || 0) < 30 * 60000) return resumeLive();
   route();
 }
+async function boot() {
+  await Promise.race([loadData(), new Promise((_, rej) => setTimeout(() => rej(new Error('Timed out. Check your connection and reload.')), 20000))]);
+  if (Cloud.enabled) {
+    try { await Cloud.within(Cloud.init(), 8000); } catch (e) { console.warn('cloud unavailable, running local-only', e); cloudDown = true; }
+    if (!cloudDown && Cloud.user) {
+      const name = Cloud.user.displayName || LS.get('last', 'Player');
+      openProfile(name, Cloud.user.uid); start();          // show the local copy at once
+      await enterAs(name, Cloud.user.uid);                  // then merge the cloud copy
+      if (!busy()) route();                                 // redraw with merged progress, unless mid-question
+      return;
+    }
+  }
+  start();
+}
+let retrying = false;
+async function retryCloud() { // Firebase failed to load earlier: try again when the connection is back
+  if (!Cloud.enabled || !cloudDown || retrying) return;
+  retrying = true;
+  try {
+    await Cloud.within(Cloud.init(), 8000);
+    if (busy()) return;                        // let the kid finish this question set; try again later
+    cloudDown = false;
+    if (Cloud.user) await enterAs(Cloud.user.displayName || (U && U.name) || 'Player', Cloud.user.uid);
+    else U = null;                             // needs the name + PIN sign-in
+    route();
+  } catch { /* still offline */ } finally { retrying = false; }
+}
+addEventListener('online', retryCloud);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') retryCloud(); });
 boot().catch(e => { $('#app').innerHTML = '<p class="loading">Could not load the question data.<br>' + esc(e.message) + '</p>'; });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

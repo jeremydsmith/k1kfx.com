@@ -46,7 +46,7 @@ There's a small FCC application fee when you first get licensed (currently $35).
 
 ## Where You Can Operate
 
-FCC amateur radio rules apply anywhere the FCC has jurisdiction — that's the 50 U.S. states, the District of Columbia, and U.S. territories. If you're on a U.S.-registered vessel in international waters, FCC rules still apply to your amateur station.
+FCC amateur radio rules apply anywhere the FCC has jurisdiction — that's the 50 U.S. states, the District of Columbia, and U.S. territories. In international waters you may operate from a U.S.-documented vessel with the master's (captain's) permission, and FCC rules still apply to your amateur station.
 
 ## Frequencies and Power
 
@@ -76,7 +76,7 @@ You already know how repeaters work from the Field Manual. For the exam, know th
 
 The basic rule is: you can communicate about anything related to amateur radio or personal topics. International communications must be "incidental to the purposes of the Amateur Radio Service and remarks of a personal character." What you *cannot* do:
 
-**No broadcasting** — ham radio is two-way communication, not a broadcast station. "Broadcasting" means transmissions intended for reception by the general public. **No business communications** — you can't use your ham radio to run a business. **No music** — with a narrow exception for incidental retransmission of manned spacecraft audio. **No obscene or indecent language**. **No encrypted communications** — with specific exceptions for controlling satellites and remote stations. And absolutely **no willful interference** with another station, ever, for any reason.
+**No broadcasting** — ham radio is two-way communication, not a broadcast station. "Broadcasting" means transmissions intended for reception by the general public. **No business communications** — you can't use your ham radio to run a business. **No music** — with a narrow exception for incidental retransmission of manned spacecraft audio. **No obscene or indecent language**. **No encrypted communications** — with one exception: control commands sent to space stations or model craft. And absolutely **no willful interference** with another station, ever, for any reason.
 
 ## Station Identification
 
@@ -386,11 +386,11 @@ Four exam questions. This is where ham radio gets genuinely exciting — talking
 
 ## FM vs. SSB
 
-You know FM from GMRS — it's the standard mode for VHF/UHF repeaters and packet radio. An FM voice signal is about 10–15 kHz wide. **SSB (Single Sideband)** is a form of **amplitude modulation** that's much narrower — only about 2.4 kHz. That narrower bandwidth means SSB can get through where FM can't, which is why SSB is used for long-distance (weak signal) contacts on VHF and UHF. On HF, Technicians use USB (Upper Sideband) on 10 meters.
+You know FM from GMRS — it's the standard mode for VHF/UHF repeaters and packet radio. An FM voice signal is about 10–15 kHz wide. **SSB (Single Sideband)** is a form of **amplitude modulation** that's much narrower — only about 3 kHz. That narrower bandwidth means SSB can get through where FM can't, which is why SSB is used for long-distance (weak signal) contacts on VHF and UHF. On HF, Technicians use USB (Upper Sideband) on 10 meters.
 
 A disadvantage of FM compared to SSB: your receiver can only decode one FM signal at a time on a given frequency. With SSB, multiple signals can coexist more easily.
 
-Bandwidth comparison: CW (Morse code) is the narrowest at about 150 Hz. SSB voice is about 2.4 kHz. FM voice is about 10–15 kHz. Fast-scan TV (NTSC — that's the old analog TV standard) is the widest.
+Bandwidth comparison: CW (Morse code) is the narrowest at about 150 Hz. SSB voice is about 3 kHz. FM voice is about 10–15 kHz. Fast-scan TV (NTSC — that's the old analog TV standard) is the widest.
 
 ## Satellites
 

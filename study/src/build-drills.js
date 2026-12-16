@@ -108,11 +108,24 @@ for (const d of drills) for (const id of d.q) {
 const missing = pool.filter(q => !seen[q.id]).map(q => q.id);
 if (missing.length) throw new Error('Unassigned: ' + missing.join(' '));
 
+// Short exam facts the Walkthrough text does not spell out; shown under the tactics board.
+const FACTS = {
+  "lic-basis": ["A space station is an amateur station more than 50 km above the Earth's surface.", "KF1XXX (2 letters, a digit, 3 letters) is a Group D call sign format a Technician can hold."],
+  "lic-term": ["You can ask to renew your license up to 90 days before it expires."],
+  "op-contact": ["146.520 MHz is the national calling frequency for FM simplex on 2 meters."],
+  "st-connect": ["A typical 50-watt mobile FM radio needs a power supply rated about 13.8 volts at 12 amps.", "For digital modes, the computer's line-in connects to the radio's speaker connector."],
+  "sig-modes": ["Bandwidths to remember: CW about 150 Hz, SSB voice about 3 kHz, FM voice 10–15 kHz, AM fast-scan TV about 6 MHz."],
+  "safe-tower": ["Keep an antenna far enough from power lines that if it falls, no part can come within 10 feet of the wires."],
+  "safe-rf": ["The lowest maximum permissible exposure limits are in the 30–300 MHz range, which includes the 50 MHz band.", "Halve the duty cycle (100% to 50%) and the allowed power density doubles: a factor of 2."],
+  "safe-elec": ["Install the lightning arrester on a grounded panel near where the feed lines enter the building."],
+};
+for (const k of Object.keys(FACTS)) if (!drills.some(d => d.id === k)) throw new Error("FACTS: no drill " + k);
+
 const out = {
   players,
   drills: drills.map((d, i) => ({
     id: d.id, player: d.player, order: i + 1, title: d.title,
-    briefing: brief(d.b), questions: d.q, video: V(d.v), ...(d.figures ? { figures: d.figures } : {}),
+    briefing: brief(d.b), questions: d.q, video: V(d.v), ...(d.figures ? { figures: d.figures } : {}), ...(FACTS[d.id] ? { facts: FACTS[d.id] } : {}),
   })),
 };
 fs.writeFileSync('data/drills.json', JSON.stringify(out, null, 1));
