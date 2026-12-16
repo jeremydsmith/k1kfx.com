@@ -188,6 +188,12 @@ function shirt(num, colour, trim) {
 }
 const view = html => { $('#app').innerHTML = html; window.scrollTo(0, 0); };
 
+function syncLabel() { // shown at the top right: is this player's progress safe in the cloud?
+  if (!useCloud() || !U || !U.uid) return '';
+  if (!syncReady) return ' · Connecting…';
+  return { saved: ' · ✓ Saved', pending: ' · Saving…', error: ' · ⚠ Offline, will retry' }[Cloud.status] || '';
+}
+window.addEventListener('cloudstatus', () => { const el = $('#sync'); if (el) el.textContent = syncLabel(); });
 function topbar(title, back) {
   const t = teamBy(U.team);
   const m = countM(D.pool.map(q => q.id));
@@ -197,14 +203,14 @@ function topbar(title, back) {
     <div class="ovr">OVR <b class="num">${teamOvr()}</b></div>
     <button class="menu-btn" onclick="toggleMenu(event)" aria-label="Menu">☰</button></div>
     <div class="bar"><i style="width:${(m / D.pool.length * 100).toFixed(1)}%"></i></div>
-    <div class="barlabel"><span>${m} / ${D.pool.length} questions mastered</span><span>${esc(U.name)} · ${t.code}</span></div>
+    <div class="barlabel"><span>${m} / ${D.pool.length} questions mastered</span><span>${esc(U.name)} · ${t.code}<span id="sync" class="sync">${syncLabel()}</span></span></div>
   </div>`;
 }
 window.toggleMenu = e => {
   e.stopPropagation();
   const old = $('.menu'); if (old) { old.remove(); return; }
   const m = document.createElement('div'); m.className = 'menu';
-  m.innerHTML = `<button onclick="go('#/home')">Dressing room</button><button onclick="go('#/cabinet')">Trophy cabinet</button>
+  m.innerHTML = `<button onclick="go('#/home')">Squad</button><button onclick="go('#/cabinet')">Trophy cabinet</button>
     <button onclick="go('#/team')">Change nation</button>${useCloud() ? `<button onclick="go('#/board')">Scoreboard</button><button onclick="signOutNow()">Sign out</button>` : `<button onclick="go('#/who')">Switch player</button>`}
     <button onclick="resetProfile()">Reset my progress</button>`;
   $('.top').appendChild(m);
@@ -282,7 +288,7 @@ function scrHome() {
   const cupBtn = qw < D.players.length
     ? `<button class="btn" disabled>The Cup 🔒<small>Win all 11 qualifiers to enter (${qw}/11)</small></button>`
     : `<button class="btn gold" onclick="go('#/cup')">${cup ? 'The Cup — ' + STAGES[cup.stage].name : 'Enter the Cup'}<small>${cup ? 'Tournament in progress' : `Groups → knockouts → the Final (needs every player at ${FINAL_MIN}%)`}</small></button>`;
-  view(topbar('Dressing room') + `
+  view(topbar('Squad') + `
     <div class="pitch">${cells}</div>
     <p class="small muted" style="margin:8px 2px 0">Each player is one section of the exam; the % is how much of it you've mastered. At ${QUAL_MIN}% a player can play their qualifier. <span class="qb inline">Q</span> = qualifier won.</p>
     <div class="sect">Matchday</div>
@@ -577,7 +583,7 @@ function afterMatch() {
     ${wd ? `<div class="card small"><b>Coach:</b> most of the damage came from <b>${esc(wd.title)}</b>. ${wd.video ? 'Watch the film, then drill it.' : 'Drill it before the next match.'}</div>
       <button class="btn" onclick="go('#/${wd.video ? 'film' : 'drill'}/${wd.id}')">${wd.video ? 'Film session' : 'Drill'}: ${esc(wd.title)}</button>` : ''}
     <div style="height:10px"></div>${buttons}
-    <button class="btn" onclick="go('#/home')">Dressing room</button>`);
+    <button class="btn" onclick="go('#/home')">Squad</button>`);
   S = { ...S, type: 'done' };
 }
 function finalReport() { // per-player accuracy in the 35-question exam
@@ -685,7 +691,7 @@ function friendlyEnd() {
   save();
   view(topbar('Friendly', false) + `<div class="ft"><div class="label">PRACTICE EXAM</div><div class="big num">${S.right}/35</div>
     <div class="res ${S.result === 'W' ? 'win' : 'loss'}">${S.result === 'W' ? 'Pass' : 'Not yet'} · need ${PASS}</div></div>
-    ${finalReport()}<button class="btn primary" onclick="go('#/home')">Dressing room</button>`);
+    ${finalReport()}<button class="btn primary" onclick="go('#/home')">Squad</button>`);
   S = { ...S, type: 'done' };
 }
 function scrPens() {
@@ -704,7 +710,7 @@ function ppEnd() {
   view(topbar('Penalty shots', true) + `<div class="ft"><div class="label">SHOOTOUT OVER</div><div class="big num">${g}/${S.qs.length}</div>
     <div class="pens">${penDots(S.res, S.qs.length)}</div><p class="muted">${left} question${left === 1 ? '' : 's'} still on the penalty list.</p></div>
     ${left ? `<button class="btn primary" onclick="scrPens()">Take five more</button>` : ''}
-    <button class="btn" onclick="go('#/home')">Dressing room</button>`);
+    <button class="btn" onclick="go('#/home')">Squad</button>`);
 }
 window.scrPens = scrPens;
 

@@ -9,7 +9,8 @@
   const enabled = !!cfg.apiKey && cfg.apiKey !== 'PASTE_ME';
   const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
   let fb = null, auth = null, db = null, user = null;
-  let pushTimer = null, pending = null;
+  let pushTimer = null, pending = null, status = 'saved';
+  const setStatus = s => { status = s; dispatchEvent(new CustomEvent('cloudstatus', { detail: s })); };
 
   const slug = name => name.trim().toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
   const email = name => slug(name) + '@players.k1kfx-study';
@@ -62,7 +63,7 @@
   }
   function push(full, summary) { // debounced: at most one write every 3 s
     if (!user) return;
-    pending = [full, summary];
+    pending = [full, summary]; setStatus('pending');
     clearTimeout(pushTimer);
     pushTimer = setTimeout(flush, 3000);
   }
@@ -70,7 +71,7 @@
     clearTimeout(pushTimer);
     if (!pending) return;
     const p = pending; pending = null;
-    try { await write(...p); } catch (e) { pending = pending || p; console.warn('sync failed, will retry', e); pushTimer = setTimeout(flush, 15000); }
+    try { await write(...p); if (!pending) setStatus('saved'); } catch (e) { setStatus('error'); pending = pending || p; console.warn('sync failed, will retry', e); pushTimer = setTimeout(flush, 15000); }
   }
   async function board() {
     const s = await fb.getDocs(fb.collection(db, 'board'));
@@ -82,5 +83,6 @@
   window.Cloud = {
     enabled, init, signIn, signUp, signOut, pull, push, flush, board, slug,
     get user() { return user; },
+    get status() { return status; },
   };
 })();

@@ -186,3 +186,5 @@ h1, h2, h3, .head { font-family: var(--head); text-transform: uppercase; letter-
 
 /* laptops and desktops: everything 50% bigger */
 @media (min-width: 900px) and (min-height: 600px) { #app { zoom: 1.5; } }
+
+.sync { color: var(--muted); }
