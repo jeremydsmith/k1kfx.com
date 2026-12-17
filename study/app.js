@@ -123,7 +123,8 @@ function summary() { // the public scoreboard row
   const cab = U.cabinet || [], fr = U.friendlies || [];
   const wk = Date.now() - 7 * DAY, recent = Object.entries(U.q).filter(([, s]) => (s.t || 0) > wk);
   return {
-    week: Object.entries(U.days || {}).filter(([d]) => d >= dayKey(wk)).reduce((n, [, c]) => n + c, 0),
+    // answers in the last 7 days; the day counter only began 2026-12-15, so never report fewer than the distinct questions answered this week
+    week: Math.max(recent.length, Object.entries(U.days || {}).filter(([d]) => d >= dayKey(wk)).reduce((n, [, c]) => n + c, 0)),
     weekMastered: recent.filter(([, s]) => s.last === 1).length, streak: dayStreak(), ready: examReady(),
     name: U.name, team: U.team || null, ovr: teamOvr(), mastered: countM(D.pool.map(q => q.id)),
     drills: D.drills.filter(d => countM(d.questions) === d.questions.length).length, quals: qualsWon(),
@@ -865,8 +866,12 @@ let BOARD = null, BOARD_SORT = 'ovr';
 const ago = t => { const m = Math.round((Date.now() - int(t)) / 60000); return m < 2 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
 const resWord = r => ({ W: 'W', D: 'D', L: 'L' }[r] || '');
 const dateStr = t => int(t) ? new Date(int(t)).toLocaleDateString() : '';
+// a row is only as fresh as its last save: a player who hasn't opened the app lately shows nothing this week
+const rowAge = r => Date.now() - int(r.updated);
+const rowWeek = r => rowAge(r) > 7 * DAY ? 0 : int(r.week);
+const rowStreak = r => rowAge(r) > 2 * DAY ? 0 : int(r.streak);
 const SORTS = { ovr: ['Team rating', (a, b) => int(b.ovr) - int(a.ovr) || int(b.mastered) - int(a.mastered)],
-  week: ['This week', (a, b) => int(b.week) - int(a.week) || int(b.streak) - int(a.streak)] };
+  week: ['This week', (a, b) => rowWeek(b) - rowWeek(a) || rowStreak(b) - rowStreak(a)] };
 window.boardSort = k => { BOARD_SORT = k; scrBoard(null, true); };
 async function scrBoard(uid, cached) {
   if (!useCloud() || !Cloud.user) { view(topbar('Scoreboard', true) + '<p class="muted">Sign in to see the scoreboard.</p>'); return; }
@@ -887,10 +892,10 @@ async function scrBoard(uid, cached) {
         <span class="ico head" style="font-size:18px;color:var(--text)">${i + 1}</span>
         <span class="grow"><span class="t">${flagEmoji(t.flag)} ${esc(r.name)}${me ? ' <span class="tag">you</span>' : ''}${r.ready === true ? ' <span class="tag ready">exam-ready</span>' : ''}</span>
           <div class="s">${int(r.mastered)}/${NQ} mastered · ${int(r.drills)}/${ND} drills · qualifiers ${int(r.quals)}/${NP}</div>
-          <div class="s">This week: ${int(r.week)} answered${int(r.streak) ? ' · 🔥' + int(r.streak) : ''}${r.lastFriendly != null ? ' · practice exam ' + int(r.lastFriendly) + '/35' : ''}</div>
+          <div class="s">This week: ${rowWeek(r)} answered${rowStreak(r) ? ' · 🔥' + rowStreak(r) : ''}${r.lastFriendly != null ? ' · practice exam ' + int(r.lastFriendly) + '/35' : ''}</div>
           <div class="s">${r.cup ? '⚽ In the Cup: <b>' + esc(r.cup.stage) + '</b>' : r.best ? 'Best Cup: ' + esc(r.best) : 'Not in the Cup yet'}${int(r.cupsWon) ? ' · 🏆×' + int(r.cupsWon) : ''}</div>
           <div class="s">Active ${ago(r.updated)}</div></span>
-        <span class="head" style="font-size:28px;color:var(--gold)">${BOARD_SORT === 'week' ? int(r.week) : int(r.ovr)}</span></button>`; }).join('')}</div>`);
+        <span class="head" style="font-size:28px;color:var(--gold)">${BOARD_SORT === 'week' ? rowWeek(r) : int(r.ovr)}</span></button>`; }).join('')}</div>`);
 }
 function boardDetail(r) {
   if (!r) return redirect('#/board');
@@ -902,7 +907,7 @@ function boardDetail(r) {
     <div class="sect">Squad</div><div class="card"><div class="list">${D.players.map(p => { const v = Math.max(0, Math.min(100, int((r.ratings || {})[p.id])));
       return `<div><div style="display:flex;justify-content:space-between" class="small"><span>${p.pos} · ${esc(p.name)}</span><span class="rt ${rclass(v)} head">${v}%</span></div><div class="mini"><i style="width:${v}%"></i></div></div>`; }).join('')}</div></div>
     <div class="sect">Training</div><div class="card small">${int(r.mastered)}/${D.pool.length} questions mastered · ${int(r.drills)}/${D.drills.length} drills mastered · ${int(r.quals)}/${D.players.length} qualifiers won<br>
-      This week: ${int(r.week)} answered, ${int(r.weekMastered)} now mastered${int(r.streak) ? ' · 🔥 ' + int(r.streak) + '-day streak' : ''}<br>
+      This week: ${rowWeek(r)} answered, ${rowWeek(r) ? int(r.weekMastered) : 0} now mastered${rowStreak(r) ? ' · 🔥 ' + rowStreak(r) + '-day streak' : ''}<br>
       Practice exams: ${int(r.friendlies)} taken${r.lastFriendly != null ? ` · last ${int(r.lastFriendly)}/35 · best ${int(r.bestFriendly)}/35` : ''} (pass = ${PASS})</div>
     ${cup ? `<div class="sect">Current Cup run</div><div class="card"><div class="list">${(Array.isArray(cup.results) ? cup.results : []).map(x => { const o = teamBy(x.opp);
       return `<div class="small"><b>${esc(x.s)}</b> v ${o ? flagEmoji(o.flag) + ' ' + o.name : esc(x.opp)} · ${esc(x.score)}${x.pens ? ' (pens ' + esc(x.pens) + ')' : ''} · ${resWord(x.res)}</div>`; }).join('') || '<div class="small muted">No games played yet.</div>'}
