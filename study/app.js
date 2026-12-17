@@ -1,7 +1,19 @@
-/* Technician Cup — ham radio Technician exam trainer with a football frame.
-   Data: data/pool.json (409 questions), data/drills.json (11 players, 42 drills).
+/* Technician Cup / General Cup — ham radio exam trainer with a football frame.
+   One engine for both: /study/ is the Technician Cup, /study/general/ sets window.CUP_CONFIG
+   before loading this file. Each page has its own data/pool.json and data/drills.json (11 players).
    Progress lives in localStorage, one profile per name, so several kids can share a device. */
 'use strict';
+const APP_JS = document.currentScript && document.currentScript.src; // for the new-version check
+const CUP = Object.assign({
+  id: 'tech', name: 'Technician', prefix: 'tcup.', sw: 'sw.js',
+  exam: { T1: 6, T2: 3, T3: 3, T4: 2, T5: 4, T6: 4, T7: 4, T8: 4, T9: 2, T0: 3 }, // questions per section; 35 in all
+  pool: '2026–2030 FCC Technician pool',
+  film: { label: 'KE0OG video at 1.5×', who: 'KE0OG',
+    credit: 'Dave Casler, KE0OG: Technician license course. Starts at 1.5× speed; change it in the player\'s settings. The videos were made for the 2022–2026 pool, so a few details differ: the tactics board and questions here are the 2026–2030 versions.' },
+  intro: null,       // { video, title, mins }: offered on the first screens
+  playerFilm: false, // a film button on each player's page (one video per section)
+}, window.CUP_CONFIG || {});
+const figSrc = f => 'img/figure-' + f + (f.includes('.') ? '' : '.jpg');
 
 // ---------- teams ----------
 // [code, name, flag (ISO or gb-xxx), kit colour, kit trim]
@@ -41,7 +53,7 @@ function accentFor(t) {
 }
 
 // ---------- exam rules ----------
-const EXAM = { T1: 6, T2: 3, T3: 3, T4: 2, T5: 4, T6: 4, T7: 4, T8: 4, T9: 2, T0: 3 }; // 35 questions
+const EXAM = CUP.exam;
 const PASS = 26;
 const STAGES = [
   { id: 'G1', name: 'Group match 1', short: 'G1' }, { id: 'G2', name: 'Group match 2', short: 'G2' }, { id: 'G3', name: 'Group match 3', short: 'G3' },
@@ -66,9 +78,9 @@ async function loadData() {
 
 // ---------- storage ----------
 const LS = {
-  get(k, def) { try { const v = localStorage.getItem('tcup.' + k); return v ? JSON.parse(v) : def; } catch { return def; } },
-  set(k, v) { try { localStorage.setItem('tcup.' + k, JSON.stringify(v)); } catch {} },
-  del(k) { try { localStorage.removeItem('tcup.' + k); } catch {} },
+  get(k, def) { try { const v = localStorage.getItem(CUP.prefix + k); return v ? JSON.parse(v) : def; } catch { return def; } },
+  set(k, v) { try { localStorage.setItem(CUP.prefix + k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem(CUP.prefix + k); } catch {} },
 };
 let U = null; // current profile
 const Cloud = window.Cloud || { enabled: false };
@@ -255,10 +267,12 @@ window.changePinNow = async () => {
   const pin = prompt('New 4-digit PIN:'); if (pin == null) return;
   if (!/^\d{4}$/.test(pin.trim())) return alert('A PIN is 4 numbers.');
   const r = await Cloud.changePin(U.name, old.trim(), pin.trim());
-  alert(r.ok ? 'PIN changed. Use the new one next time you sign in.' : r.msg);
+  alert(r.ok ? 'PIN changed. Use the new one next time you sign in (it works in both cups).' : r.msg);
 };
 window.deleteMeNow = async () => {
-  if (!confirm('Delete ' + U.name + ' for good? This removes your squad from the scoreboard and erases your progress on every device.')) return;
+  if (!confirm(CUP.id === 'tech'
+    ? 'Delete ' + U.name + ' for good? This removes your squads from both scoreboards and erases your Technician and General Cup progress on every device.'
+    : 'Delete your General Cup progress? This removes your squad from the General scoreboard on every device. Your Technician Cup player stays.')) return;
   const pin = prompt('Type your PIN to delete ' + U.name + ':'); if (pin == null) return;
   const r = await Cloud.deleteMe(U.name, pin.trim());
   if (!r.ok) return alert(r.msg);
@@ -266,7 +280,7 @@ window.deleteMeNow = async () => {
   alert('Deleted.'); go('#/who');
 };
 function forgetLocal(name) { // remove a player from this device's list
-  LS.del('p.' + name); LS.del('live.' + name); LS.del('backup.' + name);
+  LS.del('p.' + name); LS.del('live.' + name); LS.del('backup.' + name); LS.del('filmed.' + name);
   LS.set('profiles', profiles().filter(n => n !== name));
   if (LS.get('last', null) === name) LS.del('last');
 }
@@ -275,7 +289,7 @@ function forgetLocal(name) { // remove a player from this device's list
 function scrWho() {
   if (!useCloud()) return scrWhoLocal();
   const list = profiles();
-  view(`<div class="hero"><h1>Technician<br><span>Cup</span></h1><p>Pick a nation. Train your squad.<br>Pass the ham radio exam. Lift the Cup.</p></div>
+  view(`<div class="hero"><h1>${CUP.name}<br><span>Cup</span></h1><p>Pick a nation. Train your squad.<br>Pass the ${CUP.id === 'tech' ? 'ham radio' : CUP.name} exam. Lift the Cup.</p></div>
     ${list.length ? `<div class="sect">Played on this device</div><div class="profiles">${list.map(n => {
       const p = LS.get('p.' + n, {}); const t = p.team && teamBy(p.team);
       return `<div class="prow"><button onclick="fillName(${esc(JSON.stringify(n))})"><span class="flag">${t ? flagEmoji(t.flag) : '⚽'}</span><span><b>${esc(n)}</b><br><span class="small muted">${t ? t.name : 'No nation yet'}</span></span></button>
@@ -290,7 +304,7 @@ function scrWho() {
       <div class="row"><button class="btn primary" id="bin" type="submit">Sign in</button><button class="btn" id="bup" type="button" onclick="doAuth('up')">New player</button></div>
     </form>
     <p class="small muted" style="text-align:center;margin-top:24px">Use the same name and PIN on any phone, tablet or laptop to pick up where you left off.<br>Forgot your PIN? Ask Jeremy to reset it.</p>
-    <p class="small muted" style="text-align:center">Questions: 2026–2030 FCC Technician pool (NCVEC, public domain).</p>`);
+    <p class="small muted" style="text-align:center">Questions: ${CUP.pool} (NCVEC, public domain).</p>`);
 }
 window.fillName = n => { $('#nm').value = n; $('#pin').focus(); };
 window.forgetName = n => { // only this device's list; the player's cloud progress stays
@@ -315,14 +329,14 @@ window.signOutNow = async () => {
 };
 function scrWhoLocal() {
   const list = profiles();
-  view(`<div class="hero"><h1>Technician<br><span>Cup</span></h1><p>Pick a nation. Train your squad.<br>Pass the ham radio exam. Lift the Cup.</p></div>
+  view(`<div class="hero"><h1>${CUP.name}<br><span>Cup</span></h1><p>Pick a nation. Train your squad.<br>Pass the ${CUP.id === 'tech' ? 'ham radio' : CUP.name} exam. Lift the Cup.</p></div>
     ${list.length ? `<div class="sect">Who's playing?</div><div class="profiles">${list.map(n => {
       const p = LS.get('p.' + n, {}); const t = p.team && teamBy(p.team);
       return `<button onclick="pickProfile(${esc(JSON.stringify(n))})"><span class="flag">${t ? flagEmoji(t.flag) : '⚽'}</span><span><b>${esc(n)}</b><br><span class="small muted">${t ? t.name : 'No nation yet'}</span></span></button>`;
     }).join('')}</div>` : ''}
     <div class="sect">${list.length ? 'New player' : 'Your name'}</div>
     <form onsubmit="newProfile(event)"><input class="input" id="nm" maxlength="20" placeholder="First name" autocomplete="off"><div style="height:10px"></div><button class="btn primary">Sign</button></form>
-    <p class="small muted" style="text-align:center;margin-top:30px">Questions: 2026–2030 FCC Technician pool (NCVEC, public domain).<br>Progress is saved on this device only${cloudDown ? ' (offline right now)' : ''}.</p>`);
+    <p class="small muted" style="text-align:center;margin-top:30px">Questions: ${CUP.pool} (NCVEC, public domain).<br>Progress is saved on this device only${cloudDown ? ' (offline right now)' : ''}.</p>`);
 }
 window.pickProfile = n => { openProfile(n); go(U.team ? '#/home' : '#/team'); };
 window.newProfile = e => { e.preventDefault(); const n = $('#nm').value.trim(); if (!n) return; openProfile(n); go(U.team ? '#/home' : '#/team'); };
@@ -351,6 +365,7 @@ function scrHome() {
   view(topbar('Squad') + `
     ${live ? `<button class="btn gold" style="margin-bottom:10px" onclick="resumeLive()">Resume: ${esc(live.title || 'match')}<small>Pick up where you left off</small></button>` : ''}
     ${examReady() ? `<div class="card ready"><b>✅ Exam-ready.</b> Your last 3 practice exams were all ${READY_SCORE}/35 or better. Time to book the real one.</div>` : ''}
+    ${CUP.intro && answered(D.pool.map(q => q.id)) < 30 ? `<button class="btn" style="margin-bottom:10px" onclick="go('#/film/intro')">New here? ${esc(CUP.intro.title)}<small>${CUP.intro.mins}-minute video · optional</small></button>` : ''}
     <div class="pitch">${cells}</div>
     <p class="small muted" style="margin:8px 2px 0">Each player is one section of the exam; the % is how much of it you've mastered. At ${QUAL_MIN}% a player can play their qualifier. <span class="qb inline">Q</span> = qualifier won.</p>
     ${nx ? `<button class="btn primary" style="margin-top:14px" onclick="${nx.go}">Next up: ${esc(nx.label)}<small>${esc(nx.why)}</small></button>` : ''}
@@ -373,6 +388,11 @@ function nextUp() { // one obvious thing to do next
   if (open) return { label: 'Qualifier · ' + pname(open.id), why: pname(open.id) + ' is at ' + rating(open.id) + '%: ready to qualify', go: `startQualifier('${open.id}')` };
   const weak = D.players.slice().sort((a, b) => rating(a.id) - rating(b.id))[0];
   const d = D.drills.find(d => d.player === weak.id && countM(d.questions) < d.questions.length);
+  // a player who has seen plenty of questions but is still under the qualifier mark: suggest their section video (once)
+  const filmed = LS.get('filmed.' + U.name, []);
+  const stuck = CUP.playerFilm && D.players.find(p => !filmed.includes(p.id) && rating(p.id) < QUAL_MIN && answered(D.playerQs(p.id)) >= 20);
+  const fd = stuck && D.drills.find(x => x.player === stuck.id && x.video);
+  if (fd) return { label: 'Film session · ' + pname(stuck.id), why: pname(stuck.id) + ' is stuck at ' + rating(stuck.id) + '%: the section video may help', go: `go('#/film/${fd.id}')` };
   if (d && rating(weak.id) < FINAL_MIN) return { label: d.title, why: 'Weakest player: ' + pname(weak.id) + ' (' + rating(weak.id) + '%)', go: `go('#/drill/${d.id}')` };
   if (qualsWon() === D.players.length) return { label: U.cup ? 'The Cup: ' + STAGES[U.cup.stage].name : 'Enter the Cup', why: 'Your squad is ready', go: "go('#/cup')" };
   return d ? { label: d.title, why: 'Weakest player: ' + pname(weak.id) + ' (' + rating(weak.id) + '%)', go: `go('#/drill/${d.id}')` } : null;
@@ -400,12 +420,21 @@ function scrPlayer(pid) {
       <div class="small muted">${p.pos} · Exam section ${p.sub} · ${countM(qs)}/${qs.length} mastered</div></div>
       <div class="rt ${rclass(rt)} head" style="font-size:30px">${rt}%</div>
     </div>
+    ${playerFilmHtml(pid)}
     <div class="sect">Drills</div><div class="list">${drillList(pid)}</div>
     <div class="sect">Qualifier</div>
     ${U.quals[pid] ? `<p class="small muted">Qualifier won. You can replay it any time.</p>` : canQual(pid) ? `<p class="small muted">10 questions from ${esc(pname(pid))}'s section. Win it to count toward the Cup.</p>` : `<p class="small muted">Train ${esc(pname(pid))} to ${QUAL_MIN}% to unlock the qualifier (now ${rt}%).</p>`}
     <button class="btn primary" ${canQual(pid) ? '' : 'disabled'} onclick="startQualifier('${pid}')">${canQual(pid) ? 'Play qualifier' : 'Qualifier locked 🔒'}</button>`);
 }
 
+const answered = ids => ids.filter(id => U.q[id]).length;
+function playerFilmHtml(pid) {
+  const d = CUP.playerFilm && D.drills.find(x => x.player === pid && x.video); if (!d) return '';
+  const qs = D.playerQs(pid), stuck = rating(pid) < QUAL_MIN && answered(qs) >= Math.min(20, qs.length / 2);
+  return stuck ? `<div class="card small"><b>Coach:</b> ${esc(pname(pid))} is stuck at ${rating(pid)}%. The film covers this whole section: watch it, then drill again.</div>
+      <button class="btn primary" onclick="go('#/film/${d.id}')">Film session · ${D.P[pid].sub}<small>${CUP.film.label}</small></button>`
+    : `<button class="btn" onclick="go('#/film/${d.id}')">Film session · ${D.P[pid].sub}<small>${CUP.film.label}</small></button>`;
+}
 function scrQuals() {
   view(topbar('Qualifiers', true) + `<p class="small muted">One qualifier per player, 10 questions each. A player's qualifier unlocks at ${QUAL_MIN}% mastered. Win all 11 to reach the Cup. A draw goes to penalties.</p>
     <div class="list">${D.players.map(p => `<button class="li ${U.quals[p.id] ? 'done' : canQual(p.id) ? '' : 'locked'}" onclick="${canQual(p.id) ? `startQualifier('${p.id}')` : `go('#/player/${p.id}')`}">
@@ -439,9 +468,9 @@ function scrDrill(id) {
     <h2 style="margin:10px 0 12px;font-size:26px">${esc(d.title)}</h2>
     <div class="card brief"><div class="sect" style="margin-top:0">Tactics board</div>${md(d.briefing)}
       ${factsHtml(d)}
-      ${(d.figures || []).map(f => `<div class="fig"><img src="img/figure-${f}.jpg" alt="Figure ${f}"></div>`).join('')}</div>
+      ${(d.figures || []).map(f => `<div class="fig"><img src="${figSrc(f)}" alt="Figure ${f.replace(/\..*/, '')}"></div>`).join('')}</div>
     <button class="btn primary" onclick="startDrill('${id}')">${m === n ? 'Sharpen up' : 'Start drill'}<small>${Math.min(6, n)} questions</small></button>
-    ${d.video ? `<button class="btn" onclick="go('#/film/${id}')">Film session<small>KE0OG video at 1.5×</small></button>` : ''}`);
+    ${d.video ? `<button class="btn" onclick="go('#/film/${id}')">Film session<small>${CUP.film.label}</small></button>` : ''}`);
 }
 function factsHtml(d) {
   return d.facts ? `<div class="facts"><div class="sect" style="margin-top:0">Also on the exam</div><ul>${d.facts.map(f => `<li>${esc(f)}</li>`).join('')}</ul></div>` : '';
@@ -468,7 +497,7 @@ function drillEnd() {
   view(topbar(d.title, true) + `<div class="ft"><div class="label">DRILL COMPLETE</div><div class="big num">${S.right}/${S.qs.length}</div>
     <div class="res ${S.wrongs.length ? '' : 'win'}">${m === n ? 'Drill mastered ✓' : m + '/' + n + ' mastered'}</div></div>
     ${S.wrongs.length ? `<p class="small muted" style="text-align:center">${S.wrongs.length} missed. They're now on your penalty list.</p>
-      ${d.video ? `<button class="btn primary" onclick="go('#/film/${d.id}')">Film session<small>Watch the KE0OG video, then retake the misses</small></button>` : ''}
+      ${d.video ? `<button class="btn primary" onclick="go('#/film/${d.id}')">Film session<small>Watch the ${CUP.film.who} video, then retake the misses</small></button>` : ''}
       <button class="btn ${d.video ? '' : 'primary'}" onclick='startDrill("${d.id}", ${JSON.stringify(S.wrongs)})'>Retake missed (${S.wrongs.length})</button>` :
       (m < n ? `<button class="btn primary" onclick="startDrill('${d.id}')">Next set</button>` : '')}
     <button class="btn" onclick="go('#/player/${d.player}')">Back to ${esc(pname(d.player))}</button>`);
@@ -487,15 +516,19 @@ function loadYT() {
   return ytReady;
 }
 function scrFilm(id) {
-  const d = D.drill[id]; if (!d || !d.video) return go('#/drill/' + id);
-  const vid = d.video.match(/embed\/([^?]+)/)[1];
-  const miss = d.questions.filter(missed);
-  view(topbar('Film session', true) + `<span class="tag">${esc(d.title)}</span>
+  const intro = id === 'intro' && CUP.intro;
+  const d = intro ? null : D.drill[id]; if (!intro && (!d || !d.video)) return go('#/drill/' + id);
+  const vid = (intro ? CUP.intro.video : d.video).match(/embed\/([^?]+)/)[1];
+  const miss = d ? d.questions.filter(missed) : [];
+  const vp = d && CUP.playerFilm; // one video per section: say which
+  if (vp) { const f = LS.get('filmed.' + U.name, []); if (!f.includes(d.player)) LS.set('filmed.' + U.name, [...f, d.player]); } // Next up stops suggesting it
+  view(topbar('Film session', true) + `<span class="tag">${esc(intro ? CUP.intro.title : vp ? D.P[d.player].sub + ' · ' + pname(d.player) : d.title)}</span>
     <h2 style="margin:10px 0 12px;font-size:24px">Film session</h2>
     <div class="video"><div id="yt"></div></div>
-    <p class="small muted">Dave Casler, KE0OG: Technician license course. Starts at 1.5× speed; change it in the player's settings. The videos were made for the 2022–2026 pool, so a few details differ: the tactics board and questions here are the 2026–2030 versions.</p>
-    ${miss.length ? `<button class="btn primary" onclick='startDrill("${id}", ${JSON.stringify(miss.slice(0, 6))})'>Retake missed (${Math.min(6, miss.length)})</button>` : `<button class="btn primary" onclick="startDrill('${id}')">Start drill</button>`}
-    <button class="btn" onclick="go('#/drill/${id}')">Tactics board</button>`);
+    <p class="small muted">${CUP.film.credit}${vp ? ` This video covers all of ${esc(pname(d.player))}'s section (${D.P[d.player].sub}).` : ''}</p>
+    ${intro ? `<button class="btn primary" onclick="go('#/home')">To the squad</button>`
+      : `${miss.length ? `<button class="btn primary" onclick='startDrill("${id}", ${JSON.stringify(miss.slice(0, 6))})'>Retake missed (${Math.min(6, miss.length)})</button>` : `<button class="btn primary" onclick="startDrill('${id}')">Start drill</button>`}
+    <button class="btn" onclick="go('#/drill/${id}')">Tactics board</button>`}`);
   HOLD = true;
   loadYT().then(() => {
     if (!$('#yt')) return;
@@ -521,7 +554,7 @@ function askQ(box, id, role, onDone) {
   const roleTag = { att: '<span class="role att">Attack · score</span>', def: '<span class="role def">Defend · stop them</span>', pen: '<span class="role pen">Penalty</span>', drill: '' }[role] || '';
   box.innerHTML = `<div class="qcard"><div class="qhead">${roleTag}<span class="qid">${q.id} · ${esc(pname(D.qPlayer[id]))}</span></div>
     <div class="qtext">${esc(q.question)}</div>
-    ${q.figure ? `<div class="qfig"><img src="img/figure-${q.figure}.jpg" alt="Figure ${q.figure}"></div>` : ''}
+    ${q.figure ? `<div class="qfig"><img src="${figSrc(q.figure)}" alt="Figure ${q.figure.replace(/\..*/, '')}"></div>` : ''}
     <div id="answers">${order.map((L, i) => `<button class="ans" data-l="${L}"><span class="L">${'ABCD'[i]}</span><span>${esc(q.answers[L])}</span></button>`).join('')}</div>
     <div id="after"></div></div>`;
   HOLD = true;
@@ -973,7 +1006,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // A tab or home-screen app can stay open for days on the old code (and keep saving old-style rows).
 // When it comes back to the front and a new app.js has been published, save and reload; live matches resume.
 let BUILD = null;
-const buildTag = () => fetch('app.js', { method: 'HEAD', cache: 'no-store' })
+const buildTag = () => fetch(APP_JS || 'app.js', { method: 'HEAD', cache: 'no-store' })
   .then(r => r.ok ? (r.headers.get('etag') || r.headers.get('last-modified')) : null).catch(() => null);
 buildTag().then(t => { BUILD = t; });
 document.addEventListener('visibilitychange', async () => {
@@ -984,4 +1017,4 @@ document.addEventListener('visibilitychange', async () => {
   location.reload();
 });
 boot().catch(e => { $('#app').innerHTML = '<p class="loading">Could not load the question data.<br>' + esc(e.message) + '</p>'; });
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if (CUP.sw && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register(CUP.sw).catch(() => {});

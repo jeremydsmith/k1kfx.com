@@ -1,4 +1,4 @@
-/* Technician Cup — cloud sync (Firebase Auth + Firestore).
+/* Technician Cup + General Cup — cloud sync (Firebase Auth + Firestore).
    Kids sign in with a first name + 4-digit PIN. Under the hood that is a Firebase
    email/password account: email = <name>@players.k1kfx-study (never shown, never mailed),
    password = the PIN wrapped to meet Firebase's 6-character minimum.
@@ -6,6 +6,10 @@
 'use strict';
 (function () {
   const cfg = window.FIREBASE_CONFIG || {};
+  // Each cup keeps its own progress + scoreboard; the name + PIN account is shared by both.
+  const CUPS = { tech: ['players', 'board'], general: ['gplayers', 'gboard'] };
+  const CUP_ID = (window.CUP_CONFIG || {}).id || 'tech';
+  const [PLAYERS, BOARD] = CUPS[CUP_ID];
   const enabled = !!cfg.apiKey && cfg.apiKey !== 'PASTE_ME';
   const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
   let fb = null, auth = null, db = null, user = null, initP = null;
@@ -67,7 +71,7 @@
   }
   async function pull(uid) {
     if (!user || user.uid !== uid) return null;
-    const s = await fb.getDoc(fb.doc(db, 'players', uid));
+    const s = await fb.getDoc(fb.doc(db, PLAYERS, uid));
     if (!s.exists()) return null;
     try { return JSON.parse(s.data().json); } catch (e) { console.warn('cloud copy unreadable, keeping this device\'s', e); return null; }
   }
@@ -75,8 +79,8 @@
   async function write(uid, full, summary) {
     if (!user || user.uid !== uid) return; // signed out or someone else signed in: drop it (it is still on the device)
     const b = fb.writeBatch(db), now = Date.now();
-    b.set(fb.doc(db, 'players', uid), { json: JSON.stringify(full), updated: now }, { merge: true });
-    b.set(fb.doc(db, 'board', uid), { ...summary, updated: now });
+    b.set(fb.doc(db, PLAYERS, uid), { json: JSON.stringify(full), updated: now }, { merge: true });
+    b.set(fb.doc(db, BOARD, uid), { ...summary, updated: now });
     await b.commit();
   }
   function push(full, summary) { // debounced: at most one write every 3 s
@@ -95,20 +99,27 @@
   }
   async function backup(uid, full) { // keep the pre-reset copy in the cloud too
     if (!user || user.uid !== uid) return;
-    await fb.setDoc(fb.doc(db, 'players', uid), { backup: JSON.stringify(full) }, { merge: true });
+    await fb.setDoc(fb.doc(db, PLAYERS, uid), { backup: JSON.stringify(full) }, { merge: true });
   }
   async function board() {
-    const s = await fb.getDocs(fb.query(fb.collection(db, 'board'), fb.limit(100)));
+    const s = await fb.getDocs(fb.query(fb.collection(db, BOARD), fb.limit(100)));
     return s.docs.map(d => ({ uid: d.id, ...d.data() }));
   }
-  async function deleteMe(name, pin) { // remove this player everywhere: scoreboard row, progress, account
+  // Technician Cup: remove the player everywhere (both cups' rows and progress, then the account).
+  // General Cup: remove only the General progress and row; the shared account stays for the Technician Cup.
+  async function deleteMe(name, pin) {
     const uid = user.uid;
     try {
       await reauth(name, pin); // proves the PIN, and Firebase wants a fresh sign-in before deleting
       pending = null; clearTimeout(pushTimer);
-      await fb.deleteDoc(fb.doc(db, 'board', uid));
-      await fb.deleteDoc(fb.doc(db, 'players', uid));
-      await fb.deleteUser(user);
+      await fb.deleteDoc(fb.doc(db, BOARD, uid));
+      await fb.deleteDoc(fb.doc(db, PLAYERS, uid));
+      if (CUP_ID === 'tech') {
+        for (const [pl, bd] of Object.values(CUPS)) if (pl !== PLAYERS) {
+          await fb.deleteDoc(fb.doc(db, bd, uid)).catch(() => {}); await fb.deleteDoc(fb.doc(db, pl, uid)).catch(() => {});
+        }
+        await fb.deleteUser(user);
+      } else await fb.signOut(auth);
       user = null; setStatus('saved');
       return { ok: true };
     } catch (e) { return { ok: false, msg: pinErr(e) }; }

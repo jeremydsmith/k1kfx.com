@@ -1,7 +1,7 @@
 rules_version = '2';
 // Technician Cup — paste into Firebase console → Firestore Database → Rules → Publish.
-// players/{uid}: one player's full progress. Only that player can read or write it.
-// board/{uid}:   the public summary shown on the scoreboard. Any signed-in player can read it;
+// players/{uid}: one player's full progress (Technician Cup; gplayers = General Cup). Only that player can read or write it.
+// board/{uid}:   the public summary shown on the scoreboard (gboard = General Cup). Any signed-in player can read it;
 //                only its owner can write it, and only in the expected shape (the app also
 //                escapes everything it shows, so a bad row can't run code on anyone's phone).
 service cloud.firestore {
@@ -10,6 +10,18 @@ service cloud.firestore {
     function optInt(d, k, max) { return !(k in d) || d[k] == null || (d[k] is int && d[k] >= 0 && d[k] <= max); }
     function optStr(d, k, max) { return !(k in d) || d[k] == null || (d[k] is string && d[k].size() <= max); }
 
+    match /gplayers/{uid} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['json', 'updated', 'backup'])
+        && optStr(request.resource.data, 'json', 900000)
+        && optStr(request.resource.data, 'backup', 900000);
+    }
+    match /gboard/{uid} {
+      allow read: if request.auth != null;
+      allow delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validRow(request.resource.data);
+    }
     match /players/{uid} {
       allow read, delete: if isOwner(uid);
       allow create, update: if isOwner(uid)
