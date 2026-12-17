@@ -970,5 +970,18 @@ async function retryCloud() { // Firebase failed to load earlier: try again when
 }
 addEventListener('online', retryCloud);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') retryCloud(); });
+// A tab or home-screen app can stay open for days on the old code (and keep saving old-style rows).
+// When it comes back to the front and a new app.js has been published, save and reload; live matches resume.
+let BUILD = null;
+const buildTag = () => fetch('app.js', { method: 'HEAD', cache: 'no-store' })
+  .then(r => r.ok ? (r.headers.get('etag') || r.headers.get('last-modified')) : null).catch(() => null);
+buildTag().then(t => { BUILD = t; });
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible' || !BUILD) return;
+  const t = await buildTag();
+  if (!t || t === BUILD) return;
+  try { await Cloud.within(Cloud.flush(), 3000); } catch { /* offline: the local copy has everything */ }
+  location.reload();
+});
 boot().catch(e => { $('#app').innerHTML = '<p class="loading">Could not load the question data.<br>' + esc(e.message) + '</p>'; });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
