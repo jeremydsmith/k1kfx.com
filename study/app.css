@@ -208,8 +208,3 @@ details.why .brief { margin-top: 10px; font-size: 15px; }
 .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
 .tabs button { flex: 1; padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-family: var(--head); text-transform: uppercase; letter-spacing: .06em; }
 .tabs button.on { background: var(--panel2); color: var(--text); border-color: var(--accent); }
-.shot { margin: 0 0 12px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: #0a1620; cursor: pointer; scroll-margin-top: 90px; }
-.shot svg { display: block; width: 100%; height: auto; }
-.shot text { font-family: var(--head); font-weight: 700; letter-spacing: .06em; transform-box: fill-box; transform-origin: center; }
-.shot .lbl { font-size: 22px; paint-order: stroke; stroke: #000a; stroke-width: 3px; }
-.shot .hat { font-size: 26px; paint-order: stroke; stroke: #000c; stroke-width: 4px; }
