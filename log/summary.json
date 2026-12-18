@@ -1,9 +1,9 @@
 {
  "about": "Amateur radio log of K1KFX (Jeremy, Lincoln, Nebraska): Parks on the Air outings and contacts from home, HF only. Distances are miles from where K1KFX was. Dates are US Central time; times are UTC. An outing is a day with park contacts. Every contact: https://k1kfx.com/logs/qsos.json (keys: c call, t UTC time, b band, m mode, co country, st US state, p K1KFX's park, pp the other station's park, km distance in km). pota_credit counts a station once per park, band and mode group per UTC day, as POTA does. Pages: https://k1kfx.com/log/ and https://k1kfx.com/globe/",
- "updated": "2026-12-18T16:30:03.671Z",
+ "updated": "2026-12-18T16:40:03.483Z",
  "totals": {
-  "contacts": 583,
-  "countries": 43,
+  "contacts": 584,
+  "countries": 44,
   "us_states": 47,
   "parks_activated": 11,
   "park_outings": 8,
@@ -512,6 +512,15 @@
    "first_time_country": true
   },
   {
+   "call": "MD0CCE",
+   "time_utc": "2026-12-18T16:33:28Z",
+   "band": "20m",
+   "mode": "FT8",
+   "country": "Isle of Man",
+   "miles": 4112,
+   "first_time_country": true
+  },
+  {
    "call": "GM4WJA",
    "time_utc": "2026-12-18T16:01:13Z",
    "band": "17m",
@@ -898,6 +907,15 @@
    "country": "Wales",
    "miles": 4233,
    "from_park": "US-13629 Killdeer Lake Wildlife Management Area",
+   "first_time_country": true
+  },
+  {
+   "call": "MD0CCE",
+   "time_utc": "2026-12-18T16:33:28Z",
+   "band": "20m",
+   "mode": "FT8",
+   "country": "Isle of Man",
+   "miles": 4112,
    "first_time_country": true
   },
   {
@@ -1592,6 +1610,15 @@
    "mode": "FT8",
    "country": "Ukraine",
    "miles": 2112,
+   "first_time_country": true
+  },
+  {
+   "call": "MD0CCE",
+   "time_utc": "2026-12-18T16:33:28Z",
+   "band": "20m",
+   "mode": "FT8",
+   "country": "Isle of Man",
+   "miles": 4112,
    "first_time_country": true
   }
  ],
