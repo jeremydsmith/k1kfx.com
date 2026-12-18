@@ -1,14 +1,14 @@
 {
  "about": "Amateur radio log of K1KFX (Jeremy, Lincoln, Nebraska): Parks on the Air outings and contacts from home, HF only. Distances are miles from where K1KFX was. Dates are US Central time; times are UTC. An outing is a day with park contacts. Every contact: https://k1kfx.com/logs/qsos.json (keys: c call, t UTC time, b band, m mode, co country, st US state, p K1KFX's park, pp the other station's park, km distance in km). pota_credit counts a station once per park, band and mode group per UTC day, as POTA does. Pages: https://k1kfx.com/log/ and https://k1kfx.com/globe/",
- "updated": "2026-12-18T16:40:03.483Z",
+ "updated": "2026-12-18T16:50:03.105Z",
  "totals": {
-  "contacts": 584,
+  "contacts": 585,
   "countries": 44,
   "us_states": 47,
   "parks_activated": 11,
   "park_outings": 8,
   "park_to_park_contacts": 24,
-  "parks_hunted_from_home": 2,
+  "parks_hunted_from_home": 3,
   "farthest": {
    "call": "5R8IC",
    "time_utc": "2026-12-04T15:44:58Z",
@@ -1622,7 +1622,17 @@
    "first_time_country": true
   }
  ],
- "parks_hunted_from_home_last_30_days": [],
+ "parks_hunted_from_home_last_30_days": [
+  {
+   "call": "WG0Y",
+   "time_utc": "2026-12-18T16:49:13Z",
+   "band": "20m",
+   "mode": "FT4",
+   "country": "United States",
+   "miles": 974,
+   "their_park": "US-2987"
+  }
+ ],
  "outings": [
   {
    "date": "2026-12-12",
