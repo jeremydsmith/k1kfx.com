@@ -1,9 +1,9 @@
 {
  "about": "Amateur radio log of K1KFX (Jeremy, Lincoln, Nebraska): Parks on the Air outings and contacts from home, HF only. Distances are miles from where K1KFX was. Dates are US Central time; times are UTC. An outing is a day with park contacts. Every contact: https://k1kfx.com/logs/qsos.json (keys: c call, t UTC time, b band, m mode, co country, st US state, p K1KFX's park, pp the other station's park, km distance in km). pota_credit counts a station once per park, band and mode group per UTC day, as POTA does. Pages: https://k1kfx.com/log/ and https://k1kfx.com/globe/",
- "updated": "2026-12-18T02:10:02.989Z",
+ "updated": "2026-12-18T02:20:03.758Z",
  "totals": {
-  "contacts": 562,
-  "countries": 40,
+  "contacts": 567,
+  "countries": 41,
   "us_states": 47,
   "parks_activated": 12,
   "park_outings": 9,
@@ -23,20 +23,24 @@
  "latest_outing": {
   "date": "2026-12-17",
   "weekday": "Thursday",
-  "contacts": 4,
-  "countries_outside_us": [],
-  "us_states": 4,
-  "first_time_countries": [],
+  "contacts": 9,
+  "countries_outside_us": [
+   "Puerto Rico"
+  ],
+  "us_states": 8,
+  "first_time_countries": [
+   "Puerto Rico"
+  ],
   "first_time_states": [],
   "parks": [
    {
     "park": "US-5662",
     "name": "Conestoga Lake State Recreation Area",
-    "contacts": 4,
-    "pota_credit": 4,
+    "contacts": 9,
+    "pota_credit": 9,
     "likely_duplicates": [],
     "first_utc": "2026-12-18T00:56:15Z",
-    "last_utc": "2026-12-18T02:09:07Z",
+    "last_utc": "2026-12-18T02:15:50Z",
     "bands": [
      "40m"
     ],
@@ -44,7 +48,18 @@
      "FT8",
      "FT4"
     ],
-    "dx": [],
+    "dx": [
+     {
+      "call": "NP4EB",
+      "time_utc": "2026-12-18T02:11:05Z",
+      "band": "40m",
+      "mode": "FT4",
+      "country": "Puerto Rico",
+      "miles": 2338,
+      "from_park": "US-5662 Conestoga Lake State Recreation Area",
+      "first_time_country": true
+     }
+    ],
     "park_to_park": []
    }
   ]
@@ -354,6 +369,16 @@
    "from_park": "US-13609 Anderson Bridge Wildlife Management Area",
    "first_time_country": true,
    "first_time_state": true
+  },
+  {
+   "call": "NP4EB",
+   "time_utc": "2026-12-18T02:11:05Z",
+   "band": "40m",
+   "mode": "FT4",
+   "country": "Puerto Rico",
+   "miles": 2338,
+   "from_park": "US-5662 Conestoga Lake State Recreation Area",
+   "first_time_country": true
   },
   {
    "call": "TI3IEY",
@@ -719,6 +744,16 @@
    "from_park": "US-13609 Anderson Bridge Wildlife Management Area",
    "first_time_country": true,
    "first_time_state": true
+  },
+  {
+   "call": "NP4EB",
+   "time_utc": "2026-12-18T02:11:05Z",
+   "band": "40m",
+   "mode": "FT4",
+   "country": "Puerto Rico",
+   "miles": 2338,
+   "from_park": "US-5662 Conestoga Lake State Recreation Area",
+   "first_time_country": true
   },
   {
    "call": "TI3IEY",
@@ -1269,6 +1304,16 @@
    "miles": 1373,
    "from_park": "US-4022 Merganser Wildlife Management Area",
    "first_time_state": true
+  },
+  {
+   "call": "NP4EB",
+   "time_utc": "2026-12-18T02:11:05Z",
+   "band": "40m",
+   "mode": "FT4",
+   "country": "Puerto Rico",
+   "miles": 2338,
+   "from_park": "US-5662 Conestoga Lake State Recreation Area",
+   "first_time_country": true
   }
  ],
  "parks_hunted_from_home_last_30_days": [],
@@ -1276,20 +1321,24 @@
   {
    "date": "2026-12-17",
    "weekday": "Thursday",
-   "contacts": 4,
-   "countries_outside_us": [],
-   "us_states": 4,
-   "first_time_countries": [],
+   "contacts": 9,
+   "countries_outside_us": [
+    "Puerto Rico"
+   ],
+   "us_states": 8,
+   "first_time_countries": [
+    "Puerto Rico"
+   ],
    "first_time_states": [],
    "parks": [
     {
      "park": "US-5662",
      "name": "Conestoga Lake State Recreation Area",
-     "contacts": 4,
-     "pota_credit": 4,
+     "contacts": 9,
+     "pota_credit": 9,
      "likely_duplicates": [],
      "first_utc": "2026-12-18T00:56:15Z",
-     "last_utc": "2026-12-18T02:09:07Z",
+     "last_utc": "2026-12-18T02:15:50Z",
      "bands": [
       "40m"
      ],
@@ -1297,7 +1346,18 @@
       "FT8",
       "FT4"
      ],
-     "dx": [],
+     "dx": [
+      {
+       "call": "NP4EB",
+       "time_utc": "2026-12-18T02:11:05Z",
+       "band": "40m",
+       "mode": "FT4",
+       "country": "Puerto Rico",
+       "miles": 2338,
+       "from_park": "US-5662 Conestoga Lake State Recreation Area",
+       "first_time_country": true
+      }
+     ],
      "park_to_park": []
     }
    ]
