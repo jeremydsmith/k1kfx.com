@@ -1,12 +1,12 @@
 {
  "about": "Amateur radio log of K1KFX (Jeremy, Lincoln, Nebraska): Parks on the Air outings and contacts from home, HF only. Distances are miles from where K1KFX was. Dates are US Central time; times are UTC. An outing is a day with park contacts. Every contact: https://k1kfx.com/logs/qsos.json (keys: c call, t UTC time, b band, m mode, co country, st US state, p K1KFX's park, pp the other station's park, km distance in km). pota_credit counts a station once per park, band and mode group per UTC day, as POTA does. Pages: https://k1kfx.com/log/ and https://k1kfx.com/globe/",
- "updated": "2026-12-18T02:30:03.427Z",
+ "updated": "2026-12-18T02:40:03.520Z",
  "totals": {
-  "contacts": 571,
+  "contacts": 576,
   "countries": 41,
   "us_states": 47,
-  "parks_activated": 12,
-  "park_outings": 9,
+  "parks_activated": 11,
+  "park_outings": 8,
   "park_to_park_contacts": 24,
   "parks_hunted_from_home": 2,
   "farthest": {
@@ -21,46 +21,280 @@
   }
  },
  "latest_outing": {
-  "date": "2026-12-17",
-  "weekday": "Thursday",
-  "contacts": 12,
+  "date": "2026-12-12",
+  "weekday": "Saturday",
+  "contacts": 49,
   "countries_outside_us": [
-   "Puerto Rico"
+   "Guadeloupe",
+   "Argentina",
+   "Chile",
+   "Brazil",
+   "Belize",
+   "Cuba",
+   "Canada",
+   "Jamaica",
+   "Japan"
   ],
-  "us_states": 10,
+  "us_states": 20,
   "first_time_countries": [
-   "Puerto Rico"
+   "Guadeloupe",
+   "Belize",
+   "Cuba",
+   "Jamaica"
   ],
-  "first_time_states": [],
+  "first_time_states": [
+   "ME"
+  ],
   "parks": [
    {
-    "park": "US-5662",
-    "name": "Conestoga Lake State Recreation Area",
-    "contacts": 12,
-    "pota_credit": 12,
+    "park": "US-4019",
+    "name": "Wild Plum Wildlife Management Area",
+    "contacts": 17,
+    "pota_credit": 17,
     "likely_duplicates": [],
-    "first_utc": "2026-12-18T00:56:15Z",
-    "last_utc": "2026-12-18T02:28:07Z",
+    "first_utc": "2026-12-12T20:19:25Z",
+    "last_utc": "2026-12-12T21:10:20Z",
     "bands": [
-     "40m"
+     "15m"
     ],
     "modes": [
-     "FT8",
+     "SSB",
+     "FT4",
+     "FT8"
+    ],
+    "dx": [
+     {
+      "call": "LU7DK",
+      "time_utc": "2026-12-12T20:32:43Z",
+      "band": "15m",
+      "mode": "FT8",
+      "country": "Argentina",
+      "miles": 5863,
+      "from_park": "US-4019 Wild Plum Wildlife Management Area"
+     },
+     {
+      "call": "CE3BBC",
+      "time_utc": "2026-12-12T20:51:15Z",
+      "band": "15m",
+      "mode": "FT8",
+      "country": "Chile",
+      "miles": 5382,
+      "from_park": "US-4019 Wild Plum Wildlife Management Area"
+     },
+     {
+      "call": "PU7ASP",
+      "time_utc": "2026-12-12T20:37:43Z",
+      "band": "15m",
+      "mode": "FT8",
+      "country": "Brazil",
+      "miles": 5211,
+      "from_park": "US-4019 Wild Plum Wildlife Management Area"
+     },
+     {
+      "call": "FG4AO",
+      "time_utc": "2026-12-12T20:29:43Z",
+      "band": "15m",
+      "mode": "FT8",
+      "country": "Guadeloupe",
+      "miles": 2703,
+      "from_park": "US-4019 Wild Plum Wildlife Management Area",
+      "first_time_country": true
+     },
+     {
+      "call": "V31MA",
+      "time_utc": "2026-12-12T20:45:13Z",
+      "band": "15m",
+      "mode": "FT8",
+      "country": "Belize",
+      "miles": 1659,
+      "from_park": "US-4019 Wild Plum Wildlife Management Area",
+      "first_time_country": true
+     },
+     {
+      "call": "CO2NX",
+      "time_utc": "2026-12-12T20:55:13Z",
+      "band": "15m",
+      "mode": "FT8",
+      "country": "Cuba",
+      "miles": 1429,
+      "from_park": "US-4019 Wild Plum Wildlife Management Area",
+      "first_time_country": true
+     }
+    ],
+    "park_to_park": [
+     {
+      "call": "KC1UBT",
+      "time_utc": "2026-12-12T20:19:25Z",
+      "band": "15m",
+      "mode": "SSB",
+      "country": "United States",
+      "state": "MA",
+      "miles": 1340,
+      "from_park": "US-4019 Wild Plum Wildlife Management Area",
+      "their_park": "US-11590"
+     },
+     {
+      "call": "AD2LD",
+      "time_utc": "2026-12-12T20:21:05Z",
+      "band": "15m",
+      "mode": "SSB",
+      "country": "United States",
+      "state": "NY",
+      "miles": 1074,
+      "from_park": "US-4019 Wild Plum Wildlife Management Area",
+      "their_park": "US-5012"
+     },
+     {
+      "call": "KJ7RPL",
+      "time_utc": "2026-12-12T21:10:20Z",
+      "band": "15m",
+      "mode": "SSB",
+      "country": "United States",
+      "state": "OR",
+      "miles": 1313,
+      "from_park": "US-4019 Wild Plum Wildlife Management Area",
+      "their_park": "US-2843"
+     }
+    ]
+   },
+   {
+    "park": "US-4022",
+    "name": "Merganser Wildlife Management Area",
+    "contacts": 15,
+    "pota_credit": 14,
+    "likely_duplicates": [
+     "W7ONO 15m SSB"
+    ],
+    "first_utc": "2026-12-12T21:39:13Z",
+    "last_utc": "2026-12-12T22:07:13Z",
+    "bands": [
+     "15m"
+    ],
+    "modes": [
+     "SSB",
+     "FT8"
+    ],
+    "dx": [
+     {
+      "call": "DL1SIM/6Y",
+      "time_utc": "2026-12-12T21:46:06Z",
+      "band": "15m",
+      "mode": "SSB",
+      "country": "Jamaica",
+      "miles": 1966,
+      "from_park": "US-4022 Merganser Wildlife Management Area",
+      "first_time_country": true
+     },
+     {
+      "call": "V31MA",
+      "time_utc": "2026-12-12T22:07:13Z",
+      "band": "15m",
+      "mode": "FT8",
+      "country": "Belize",
+      "miles": 1659,
+      "from_park": "US-4022 Merganser Wildlife Management Area"
+     },
+     {
+      "call": "VE6APU",
+      "time_utc": "2026-12-12T21:39:13Z",
+      "band": "15m",
+      "mode": "SSB",
+      "country": "Canada",
+      "miles": 1177,
+      "from_park": "US-4022 Merganser Wildlife Management Area"
+     }
+    ],
+    "park_to_park": [
+     {
+      "call": "W7ONO",
+      "time_utc": "2026-12-12T21:49:31Z",
+      "band": "15m",
+      "mode": "SSB",
+      "country": "United States",
+      "state": "NV",
+      "miles": 1210,
+      "from_park": "US-4022 Merganser Wildlife Management Area",
+      "their_park": "US-4391"
+     },
+     {
+      "call": "W7ONO",
+      "time_utc": "2026-12-12T21:50:16Z",
+      "band": "15m",
+      "mode": "SSB",
+      "country": "United States",
+      "state": "NV",
+      "miles": 1210,
+      "from_park": "US-4022 Merganser Wildlife Management Area",
+      "their_park": "US-4578"
+     }
+    ]
+   },
+   {
+    "park": "US-5651",
+    "name": "Olive Creek Lake State Recreation Area",
+    "contacts": 17,
+    "pota_credit": 17,
+    "likely_duplicates": [],
+    "first_utc": "2026-12-12T22:34:19Z",
+    "last_utc": "2026-12-12T22:50:22Z",
+    "bands": [
+     "20m"
+    ],
+    "modes": [
+     "SSB",
      "FT4"
     ],
     "dx": [
      {
-      "call": "NP4EB",
-      "time_utc": "2026-12-18T02:11:05Z",
-      "band": "40m",
+      "call": "JA9KRO",
+      "time_utc": "2026-12-12T22:40:37Z",
+      "band": "20m",
       "mode": "FT4",
-      "country": "Puerto Rico",
-      "miles": 2338,
-      "from_park": "US-5662 Conestoga Lake State Recreation Area",
-      "first_time_country": true
+      "country": "Japan",
+      "miles": 6079,
+      "from_park": "US-5651 Olive Creek Lake State Recreation Area"
+     },
+     {
+      "call": "LW2EDM",
+      "time_utc": "2026-12-12T22:47:07Z",
+      "band": "20m",
+      "mode": "FT4",
+      "country": "Argentina",
+      "miles": 5896,
+      "from_park": "US-5651 Olive Creek Lake State Recreation Area"
+     },
+     {
+      "call": "T46W",
+      "time_utc": "2026-12-12T22:37:20Z",
+      "band": "20m",
+      "mode": "FT4",
+      "country": "Cuba",
+      "miles": 1609,
+      "from_park": "US-5651 Olive Creek Lake State Recreation Area",
+      "their_park": "CU-0536"
+     },
+     {
+      "call": "VE6BR",
+      "time_utc": "2026-12-12T22:38:07Z",
+      "band": "20m",
+      "mode": "FT4",
+      "country": "Canada",
+      "miles": 1077,
+      "from_park": "US-5651 Olive Creek Lake State Recreation Area"
      }
     ],
-    "park_to_park": []
+    "park_to_park": [
+     {
+      "call": "T46W",
+      "time_utc": "2026-12-12T22:37:20Z",
+      "band": "20m",
+      "mode": "FT4",
+      "country": "Cuba",
+      "miles": 1609,
+      "from_park": "US-5651 Olive Creek Lake State Recreation Area",
+      "their_park": "CU-0536"
+     }
+    ]
    }
   ]
  },
@@ -1308,56 +1542,11 @@
    "mode": "FT4",
    "country": "Puerto Rico",
    "miles": 2338,
-   "from_park": "US-5662 Conestoga Lake State Recreation Area",
    "first_time_country": true
   }
  ],
  "parks_hunted_from_home_last_30_days": [],
  "outings": [
-  {
-   "date": "2026-12-17",
-   "weekday": "Thursday",
-   "contacts": 12,
-   "countries_outside_us": [
-    "Puerto Rico"
-   ],
-   "us_states": 10,
-   "first_time_countries": [
-    "Puerto Rico"
-   ],
-   "first_time_states": [],
-   "parks": [
-    {
-     "park": "US-5662",
-     "name": "Conestoga Lake State Recreation Area",
-     "contacts": 12,
-     "pota_credit": 12,
-     "likely_duplicates": [],
-     "first_utc": "2026-12-18T00:56:15Z",
-     "last_utc": "2026-12-18T02:28:07Z",
-     "bands": [
-      "40m"
-     ],
-     "modes": [
-      "FT8",
-      "FT4"
-     ],
-     "dx": [
-      {
-       "call": "NP4EB",
-       "time_utc": "2026-12-18T02:11:05Z",
-       "band": "40m",
-       "mode": "FT4",
-       "country": "Puerto Rico",
-       "miles": 2338,
-       "from_park": "US-5662 Conestoga Lake State Recreation Area",
-       "first_time_country": true
-      }
-     ],
-     "park_to_park": []
-    }
-   ]
-  },
   {
    "date": "2026-12-12",
    "weekday": "Saturday",
