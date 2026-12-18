@@ -1,8 +1,8 @@
 {
  "about": "Amateur radio log of K1KFX (Jeremy, Lincoln, Nebraska): Parks on the Air outings and contacts from home, HF only. Distances are miles from where K1KFX was. Dates are US Central time; times are UTC. An outing is a day with park contacts. Every contact: https://k1kfx.com/logs/qsos.json (keys: c call, t UTC time, b band, m mode, co country, st US state, p K1KFX's park, pp the other station's park, km distance in km). pota_credit counts a station once per park, band and mode group per UTC day, as POTA does. Pages: https://k1kfx.com/log/ and https://k1kfx.com/globe/",
- "updated": "2026-12-18T01:00:03.706Z",
+ "updated": "2026-12-18T02:10:02.989Z",
  "totals": {
-  "contacts": 560,
+  "contacts": 562,
   "countries": 40,
   "us_states": 47,
   "parks_activated": 12,
@@ -23,25 +23,26 @@
  "latest_outing": {
   "date": "2026-12-17",
   "weekday": "Thursday",
-  "contacts": 2,
+  "contacts": 4,
   "countries_outside_us": [],
-  "us_states": 2,
+  "us_states": 4,
   "first_time_countries": [],
   "first_time_states": [],
   "parks": [
    {
     "park": "US-5662",
     "name": "Conestoga Lake State Recreation Area",
-    "contacts": 2,
-    "pota_credit": 2,
+    "contacts": 4,
+    "pota_credit": 4,
     "likely_duplicates": [],
     "first_utc": "2026-12-18T00:56:15Z",
-    "last_utc": "2026-12-18T00:56:15Z",
+    "last_utc": "2026-12-18T02:09:07Z",
     "bands": [
      "40m"
     ],
     "modes": [
-     "FT8"
+     "FT8",
+     "FT4"
     ],
     "dx": [],
     "park_to_park": []
@@ -1275,25 +1276,26 @@
   {
    "date": "2026-12-17",
    "weekday": "Thursday",
-   "contacts": 2,
+   "contacts": 4,
    "countries_outside_us": [],
-   "us_states": 2,
+   "us_states": 4,
    "first_time_countries": [],
    "first_time_states": [],
    "parks": [
     {
      "park": "US-5662",
      "name": "Conestoga Lake State Recreation Area",
-     "contacts": 2,
-     "pota_credit": 2,
+     "contacts": 4,
+     "pota_credit": 4,
      "likely_duplicates": [],
      "first_utc": "2026-12-18T00:56:15Z",
-     "last_utc": "2026-12-18T00:56:15Z",
+     "last_utc": "2026-12-18T02:09:07Z",
      "bands": [
       "40m"
      ],
      "modes": [
-      "FT8"
+      "FT8",
+      "FT4"
      ],
      "dx": [],
      "park_to_park": []
