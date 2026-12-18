@@ -1,8 +1,8 @@
 {
  "about": "Amateur radio log of K1KFX (Jeremy, Lincoln, Nebraska): Parks on the Air outings and contacts from home, HF only. Distances are miles from where K1KFX was. Dates are US Central time; times are UTC. An outing is a day with park contacts. Every contact: https://k1kfx.com/logs/qsos.json (keys: c call, t UTC time, b band, m mode, co country, st US state, p K1KFX's park, pp the other station's park, km distance in km). pota_credit counts a station once per park, band and mode group per UTC day, as POTA does. Pages: https://k1kfx.com/log/ and https://k1kfx.com/globe/",
- "updated": "2026-12-18T16:10:03.385Z",
+ "updated": "2026-12-18T16:20:03.335Z",
  "totals": {
-  "contacts": 580,
+  "contacts": 582,
   "countries": 42,
   "us_states": 47,
   "parks_activated": 11,
@@ -427,6 +427,14 @@
    "first_time_country": true
   },
   {
+   "call": "EA3NE",
+   "time_utc": "2026-12-18T16:10:13Z",
+   "band": "17m",
+   "mode": "FT8",
+   "country": "Spain",
+   "miles": 4881
+  },
+  {
    "call": "F4MAJ",
    "time_utc": "2026-11-07T04:27:00Z",
    "band": "40m",
@@ -480,16 +488,6 @@
    "mode": "FT8",
    "country": "Portugal",
    "miles": 4406,
-   "from_park": "US-13629 Killdeer Lake Wildlife Management Area",
-   "first_time_country": true
-  },
-  {
-   "call": "EA1IOK",
-   "time_utc": "2026-12-04T17:04:00Z",
-   "band": "12m",
-   "mode": "FT8",
-   "country": "Spain",
-   "miles": 4394,
    "from_park": "US-13629 Killdeer Lake Wildlife Management Area",
    "first_time_country": true
   },
@@ -808,6 +806,14 @@
    "first_time_country": true
   },
   {
+   "call": "EA3NE",
+   "time_utc": "2026-12-18T16:10:13Z",
+   "band": "17m",
+   "mode": "FT8",
+   "country": "Spain",
+   "miles": 4881
+  },
+  {
    "call": "F1PBZ",
    "time_utc": "2026-12-10T19:11:13Z",
    "band": "20m",
@@ -862,16 +868,6 @@
    "mode": "FT8",
    "country": "Portugal",
    "miles": 4406,
-   "from_park": "US-13629 Killdeer Lake Wildlife Management Area",
-   "first_time_country": true
-  },
-  {
-   "call": "EA1IOK",
-   "time_utc": "2026-12-04T17:04:00Z",
-   "band": "12m",
-   "mode": "FT8",
-   "country": "Spain",
-   "miles": 4394,
    "from_park": "US-13629 Killdeer Lake Wildlife Management Area",
    "first_time_country": true
   },
