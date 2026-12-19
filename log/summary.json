@@ -1,9 +1,9 @@
 {
  "about": "Amateur radio log of K1KFX (Jeremy, Lincoln, Nebraska): Parks on the Air outings and contacts from home, HF only. Distances are miles from where K1KFX was. Dates are US Central time; times are UTC. An outing is a day with park contacts. Every contact: https://k1kfx.com/logs/qsos.json (keys: c call, t UTC time, b band, m mode, co country, st US state, p K1KFX's park, pp the other station's park, km distance in km). pota_credit counts a station once per park, band and mode group per UTC day, as POTA does. Pages: https://k1kfx.com/log/ and https://k1kfx.com/globe/",
- "updated": "2026-12-19T02:20:03.800Z",
+ "updated": "2026-12-19T02:30:03.491Z",
  "totals": {
-  "contacts": 595,
-  "countries": 44,
+  "contacts": 597,
+  "countries": 45,
   "us_states": 47,
   "parks_activated": 11,
   "park_outings": 8,
@@ -588,6 +588,15 @@
    "first_time_country": true
   },
   {
+   "call": "HK4EIC",
+   "time_utc": "2026-12-19T02:21:28Z",
+   "band": "40m",
+   "mode": "FT8",
+   "country": "Colombia",
+   "miles": 2860,
+   "first_time_country": true
+  },
+  {
    "call": "FG4AO",
    "time_utc": "2026-12-12T20:29:43Z",
    "band": "15m",
@@ -983,6 +992,15 @@
    "mode": "FT8",
    "country": "Saint Vincent",
    "miles": 2863,
+   "first_time_country": true
+  },
+  {
+   "call": "HK4EIC",
+   "time_utc": "2026-12-19T02:21:28Z",
+   "band": "40m",
+   "mode": "FT8",
+   "country": "Colombia",
+   "miles": 2860,
    "first_time_country": true
   },
   {
@@ -1619,6 +1637,15 @@
    "mode": "FT8",
    "country": "Isle of Man",
    "miles": 4112,
+   "first_time_country": true
+  },
+  {
+   "call": "HK4EIC",
+   "time_utc": "2026-12-19T02:21:28Z",
+   "band": "40m",
+   "mode": "FT8",
+   "country": "Colombia",
+   "miles": 2860,
    "first_time_country": true
   }
  ],
