@@ -1,8 +1,8 @@
 {
  "about": "Amateur radio log of K1KFX (Jeremy, Lincoln, Nebraska): Parks on the Air outings and contacts from home, HF only. Distances are miles from where K1KFX was. Dates are US Central time; times are UTC. An outing is a day with park contacts. Every contact: https://k1kfx.com/logs/qsos.json (keys: c call, t UTC time, b band, m mode, co country, st US state, p K1KFX's park, pp the other station's park, km distance in km). pota_credit counts a station once per park, band and mode group per UTC day, as POTA does. Pages: https://k1kfx.com/log/ and https://k1kfx.com/globe/",
- "updated": "2026-12-19T00:40:03.448Z",
+ "updated": "2026-12-19T02:10:02.780Z",
  "totals": {
-  "contacts": 593,
+  "contacts": 594,
   "countries": 44,
   "us_states": 47,
   "parks_activated": 11,
