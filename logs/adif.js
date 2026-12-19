@@ -468,6 +468,9 @@
         // grid anyway. If it is far from the state the log gives, trust the state instead.
         var portable = q.c.indexOf("/") >= 0, sc = q.st && G.stateCentre(q.st, q.d || (G.prefixLookup(q.c) || {}).dxcc);
         if (q.g && portable && sc && G.distKm([sc.lat, sc.lon], G.gridToLatLon(q.g)) > 900) delete q.g;
+        // A grid on the far side of the world from the station's own country is a logging slip
+        // (UT3UPR, Ukraine, arrived with FK49, the Dominican Republic): use the country instead.
+        if (q.g && gridFarFromCountry(q)) delete q.g;
         if (q.g) return setContact(q, G.gridToLatLon(q.g), "grid");
         // A lookup finds the home address, which is wrong for a portable call with a known state.
         if (portable && sc) return roughPlace(q);
@@ -488,6 +491,14 @@
         return roughPlace(q);
       })
       .then(function () { finish(q); });
+  }
+  // How far (km) a station can be from the point geo.js keeps for its country, which is often
+  // the capital, not the middle. Big countries get more room; Vancouver is 3,450 km from Ottawa.
+  var COUNTRY_REACH = { 1: 5500, 15: 6500, 318: 4000, 327: 5000, 108: 3500, 150: 4000 };
+  function gridFarFromCountry(q) {
+    var ll = G.gridToLatLon(q.g), e = (q.d && G.entityByDxcc(q.d)) || G.prefixLookup(q.c);
+    if (!ll || !e || e.lat == null) return false;
+    return G.distKm([e.lat, e.lon], ll) > (COUNTRY_REACH[e.dxcc] || 3000);
   }
   function roughPlace(q) {
     var s = G.stateCentre(q.st, q.d || (G.prefixLookup(q.c) || {}).dxcc);

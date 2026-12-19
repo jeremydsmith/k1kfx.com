@@ -1,6 +1,6 @@
 {
  "about": "Amateur radio log of K1KFX (Jeremy, Lincoln, Nebraska): Parks on the Air outings and contacts from home, HF only. Distances are miles from where K1KFX was. Dates are US Central time; times are UTC. An outing is a day with park contacts. Every contact: https://k1kfx.com/logs/qsos.json (keys: c call, t UTC time, b band, m mode, co country, st US state, p K1KFX's park, pp the other station's park, km distance in km). pota_credit counts a station once per park, band and mode group per UTC day, as POTA does. Pages: https://k1kfx.com/log/ and https://k1kfx.com/globe/",
- "updated": "2026-12-19T02:10:02.780Z",
+ "updated": "2026-12-19T02:14:27.963Z",
  "totals": {
   "contacts": 594,
   "countries": 44,
@@ -400,6 +400,15 @@
    "miles": 5673
   },
   {
+   "call": "UT3UPR",
+   "time_utc": "2026-12-18T16:24:28Z",
+   "band": "17m",
+   "mode": "FT8",
+   "country": "Ukraine",
+   "miles": 5498,
+   "first_time_country": true
+  },
+  {
    "call": "E75C",
    "time_utc": "2026-12-06T02:34:28Z",
    "band": "40m",
@@ -647,15 +656,6 @@
    "first_time_country": true
   },
   {
-   "call": "UT3UPR",
-   "time_utc": "2026-12-18T16:24:28Z",
-   "band": "17m",
-   "mode": "FT8",
-   "country": "Ukraine",
-   "miles": 2112,
-   "first_time_country": true
-  },
-  {
    "call": "DL1SIM/6Y",
    "time_utc": "2026-12-12T21:46:06Z",
    "band": "15m",
@@ -804,6 +804,15 @@
    "mode": "FT8",
    "country": "Brazil",
    "miles": 5673
+  },
+  {
+   "call": "UT3UPR",
+   "time_utc": "2026-12-18T16:24:28Z",
+   "band": "17m",
+   "mode": "FT8",
+   "country": "Ukraine",
+   "miles": 5498,
+   "first_time_country": true
   },
   {
    "call": "E75C",
@@ -1042,15 +1051,6 @@
    "mode": "FT8",
    "country": "Dominican Republic",
    "miles": 2250,
-   "first_time_country": true
-  },
-  {
-   "call": "UT3UPR",
-   "time_utc": "2026-12-18T16:24:28Z",
-   "band": "17m",
-   "mode": "FT8",
-   "country": "Ukraine",
-   "miles": 2112,
    "first_time_country": true
   },
   {
@@ -1609,7 +1609,7 @@
    "band": "17m",
    "mode": "FT8",
    "country": "Ukraine",
-   "miles": 2112,
+   "miles": 5498,
    "first_time_country": true
   },
   {
