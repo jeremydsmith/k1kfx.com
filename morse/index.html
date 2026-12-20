@@ -3,10 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>K1KFX Morse · iambic paddle practice</title>
-<meta name="description" content="Practice Morse code with on-screen iambic paddles. Left paddle sends dits, right paddle sends dahs, and the letters you send are decoded as you go.">
+<title>K1KFX Morse · paddle and straight key practice</title>
+<meta name="description" content="Practice Morse code with on-screen iambic paddles or a straight key. The letters you send are decoded as you go.">
+<meta name="theme-color" content="#ff3d1f">
 <link rel="stylesheet" href="/kit/k1kfx.css">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23ff3d1f'/%3E%3Ccircle cx='28' cy='50' r='9' fill='%23fff'/%3E%3Crect x='46' y='41' width='36' height='18' rx='9' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="icon" href="icon-32.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Morse">
 <style>
@@ -21,13 +24,18 @@
   h1 em { font: italic 400 1.15em/1 var(--font-serif); color: var(--accent-text); letter-spacing: 0; }
   header a { font: 500 11px/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); text-decoration: none; }
 
-  .speed { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 10px;
-    background: var(--card); border-radius: var(--radius); padding: 8px 12px; }
-  .speed .lbl { font: 500 12px/1 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
-  .speed b { font: 400 20px/1 var(--font-display); min-width: 3.6em; }
-  .speed b small { font: 500 11px var(--font-mono); color: var(--muted); }
-  .speed button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: var(--bg); font-size: 20px; line-height: 1; }
-  .speed .ctl { display: flex; align-items: center; gap: 8px; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; background: var(--card); border-radius: var(--radius); }
+  .seg button { border: 0; background: none; border-radius: 11px; min-height: 42px; font-weight: 600; font-size: 15px; }
+  .seg button[aria-pressed=true] { background: var(--ink); color: var(--bg); }
+
+  .ctrls { background: var(--card); border-radius: var(--radius); padding: 4px 12px; }
+  .row { display: grid; grid-template-columns: 4.2em 4.6em minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 48px; }
+  .row + .row { border-top: 1px solid var(--line); }
+  .lbl { font: 500 12px/1 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .row b { font: 400 20px/1 var(--font-display); white-space: nowrap; }
+  .row b small { font: 500 11px var(--font-mono); color: var(--muted); }
+  .row button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: var(--bg); font-size: 20px; line-height: 1; }
+  .ctl { display: flex; align-items: center; gap: 8px; }
   input[type=range] { width: 100%; accent-color: var(--accent); height: 32px; }
 
   .out { background: var(--card); border-radius: var(--radius); padding: 10px 12px; }
@@ -42,12 +50,14 @@
   #pat .d { width: 10px; } #pat .h { width: 30px; }
   #tl { display: block; width: 100%; height: 64px; margin-top: 6px; }
 
-  .pads { flex: 1; min-height: 240px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; user-select: none; -webkit-user-select: none; }
+  .pads { flex: 1; min-height: 220px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; user-select: none; -webkit-user-select: none; }
   .pad { touch-action: none; border: 0; border-radius: 24px; background: #1c1c1f; color: #fff;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; transition: background .05s, transform .05s; }
   .pad .sy { font-size: 44px; line-height: 1; }
   .pad .lb { font: 400 20px/1 var(--font-display); letter-spacing: .04em; }
   .pad.down { background: var(--accent); transform: scale(.985); }
+  #padK { grid-column: 1 / -1; }
+  .pads.straight #padL, .pads.straight #padR, .pads:not(.straight) #padK { display: none; }
   .keys { font-size: 12px; color: var(--muted); text-align: center; }
   @media (hover: none) { .keys { display: none; } }
 </style>
@@ -55,15 +65,26 @@
 <body>
 <main>
   <header>
-    <h1>Morse <em>paddles</em></h1>
+    <h1>Morse <em>practice</em></h1>
     <a href="/tools/">K1KFX tools</a>
   </header>
 
-  <section class="speed" aria-label="Speed">
-    <span class="lbl">Speed</span>
-    <b><span id="wpmV">15</span> <small>WPM</small></b>
-    <input type="range" id="wpm" min="5" max="35" step="1" aria-label="Speed in words per minute">
-    <div class="ctl"><button id="wpmDn" aria-label="Slower">−</button><button id="wpmUp" aria-label="Faster">+</button></div>
+  <div class="seg" id="modes" role="group" aria-label="Key type">
+    <button data-m="paddles">Paddles</button><button data-m="straight">Straight key</button>
+  </div>
+
+  <section class="ctrls" aria-label="Settings">
+    <div class="row">
+      <span class="lbl">Speed</span>
+      <b><span id="wpmV">15</span> <small>WPM</small></b>
+      <input type="range" id="wpm" min="5" max="25" step="1" aria-label="Speed in words per minute">
+      <div class="ctl"><button id="wpmDn" aria-label="Slower">−</button><button id="wpmUp" aria-label="Faster">+</button></div>
+    </div>
+    <div class="row">
+      <span class="lbl">Tone</span>
+      <b><span id="hzV">600</span> <small>Hz</small></b>
+      <input type="range" id="hz" min="400" max="900" step="10" aria-label="Tone pitch" style="grid-column: 3 / -1">
+    </div>
   </section>
 
   <section class="out" aria-label="What you're sending">
@@ -73,35 +94,37 @@
     <canvas id="tl" aria-hidden="true"></canvas>
   </section>
 
-  <section class="pads" aria-label="Paddles">
+  <section class="pads" id="pads" aria-label="Key">
     <button class="pad" id="padL" aria-label="Dit paddle"><span class="sy">•</span><span class="lb">DIT</span></button>
     <button class="pad" id="padR" aria-label="Dah paddle"><span class="sy">—</span><span class="lb">DAH</span></button>
+    <button class="pad" id="padK" aria-label="Straight key"><span class="sy">•—</span><span class="lb">KEY</span></button>
   </section>
-  <p class="keys">Keyboard: <b>Z</b> or <b>[</b> = dit · <b>X</b> or <b>]</b> = dah · hold both to alternate</p>
+  <p class="keys" id="keys"></p>
 </main>
 
 <script>
 (() => {
 const $ = id => document.getElementById(id);
 const KEY = 'k1kfx-morse';
-const S = { wpm: 15 };
+const S = { mode: 'paddles', wpm: 15, hz: 600 };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+S.wpm = Math.min(25, Math.max(5, S.wpm));
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const unit = () => 1.2 / S.wpm;          // seconds per dit
 const now = () => performance.now() / 1000;
-const HZ = 600, VOL = .4, RAMP = .005;
+const VOL = .4, RAMP = .005;
 const STRIP_SECONDS = 12;                 // how much time the strip shows; bigger = slower scroll
 
 const MORSE = {'.-':'A','-...':'B','-.-.':'C','-..':'D','.':'E','..-.':'F','--.':'G','....':'H','..':'I','.---':'J','-.-':'K','.-..':'L','--':'M','-.':'N','---':'O','.--.':'P','--.-':'Q','.-.':'R','...':'S','-':'T','..-':'U','...-':'V','.--':'W','-..-':'X','-.--':'Y','--..':'Z','-----':'0','.----':'1','..---':'2','...--':'3','....-':'4','.....':'5','-....':'6','--...':'7','---..':'8','----.':'9','.-.-.-':'.','--..--':',','..--..':'?','-..-.':'/','-...-':'=','.-.-.':'+','-....-':'-','.--.-.':'@'};
 
-/* ---- audio: one oscillator, gain envelopes per element ---- */
-let ac, gain;
+/* ---- audio: one oscillator, gain envelopes ---- */
+let ac, osc, gain;
 function audio() {
   if (!ac) {
     try {
       ac = new (window.AudioContext || window.webkitAudioContext)();
-      const osc = ac.createOscillator(); gain = ac.createGain();
-      gain.gain.value = 0; osc.frequency.value = HZ; osc.connect(gain).connect(ac.destination); osc.start();
+      osc = ac.createOscillator(); gain = ac.createGain();
+      gain.gain.value = 0; osc.frequency.value = S.hz; osc.connect(gain).connect(ac.destination); osc.start();
     } catch (e) { ac = null; }
   }
   if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
@@ -111,34 +134,21 @@ function tone(t0, t1) {
   const off = ac.currentTime - now(), a = Math.max(ac.currentTime + .002, t0 + off), b = Math.max(a + .012, t1 + off), g = gain.gain;
   g.setValueAtTime(0, a); g.linearRampToValueAtTime(VOL, a + RAMP); g.setValueAtTime(VOL, b - RAMP); g.linearRampToValueAtTime(0, b);
 }
+function keyTone(on) {
+  if (!ac) return;
+  const g = gain.gain, t = ac.currentTime;
+  g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(on ? VOL : 0, t + RAMP);
+}
 
-/* ---- iambic B keyer ---- */
-const P = { dit: false, dah: false }, mem = { dit: false, dah: false };
-let busy = false, cur = null, timer = null, elEnd = 0;
+/* ---- shared decode state ---- */
+const P = { dit: false, dah: false, key: false }, mem = { dit: false, dah: false };
+let busy = false, cur = null, timer = null, elEnd = 0, downT = 0, openSeg = null;
 let pattern = '', charStart = null, decT = null, wordT = null, tokens = [];
 const segs = [], marks = [];
 
-function press(k) {
-  audio(); if (P[k]) return; P[k] = true;
-  if (busy) mem[k] = true; else start(k, now() + .008);
-}
-function release(k) { P[k] = false; }
-function start(k, t) {
-  const o = k === 'dit' ? 'dah' : 'dit';
+function addElement(k) { pattern += k === 'dit' ? '.' : '-'; drawPat(); }
+function waitForGaps() {
   clearTimeout(decT); clearTimeout(wordT);
-  busy = true; cur = k; mem[k] = false;
-  if (P[o]) mem[o] = true;                 // squeeze: queue the opposite element (iambic B)
-  if (charStart == null) charStart = t;
-  elEnd = t + (k === 'dit' ? 1 : 3) * unit();
-  tone(t, elEnd); segs.push({ s: t, e: elEnd, k });
-  pattern += k === 'dit' ? '.' : '-'; drawPat();
-  clearTimeout(timer); timer = setTimeout(next, Math.max(0, (elEnd + unit() - now()) * 1000 - 2));
-}
-function next() {
-  const t = Math.max(elEnd + unit(), now()), o = cur === 'dit' ? 'dah' : 'dit';
-  const n = (P[o] || mem[o]) ? o : (P[cur] || mem[cur]) ? cur : null;
-  if (n) return start(n, t);
-  busy = false; cur = null; mem.dit = mem.dah = false;
   decT = setTimeout(finishChar, Math.max(0, (elEnd + 3 * unit() - now()) * 1000));
   wordT = setTimeout(() => { if (!busy && tokens.length && tokens.at(-1).c !== ' ') { tokens.push({ c: ' ' }); drawText(); } },
     Math.max(0, (elEnd + 7 * unit() - now()) * 1000));
@@ -151,6 +161,54 @@ function finishChar() {
   pattern = ''; charStart = null; drawPat(); drawText();
 }
 
+/* ---- iambic B keyer ---- */
+function press(k) {
+  audio(); if (P[k]) return; P[k] = true;
+  if (k === 'key') return keyDown();
+  if (busy) mem[k] = true; else start(k, now() + .008);
+}
+function release(k) {
+  if (!P[k]) return; P[k] = false;
+  if (k === 'key') keyUp();
+}
+function start(k, t) {
+  const o = k === 'dit' ? 'dah' : 'dit';
+  clearTimeout(decT); clearTimeout(wordT);
+  busy = true; cur = k; mem[k] = false;
+  if (P[o]) mem[o] = true;                 // squeeze: queue the opposite element (iambic B)
+  if (charStart == null) charStart = t;
+  elEnd = t + (k === 'dit' ? 1 : 3) * unit();
+  tone(t, elEnd); segs.push({ s: t, e: elEnd });
+  addElement(k);
+  clearTimeout(timer); timer = setTimeout(next, Math.max(0, (elEnd + unit() - now()) * 1000 - 2));
+}
+function next() {
+  const t = Math.max(elEnd + unit(), now()), o = cur === 'dit' ? 'dah' : 'dit';
+  const n = (P[o] || mem[o]) ? o : (P[cur] || mem[cur]) ? cur : null;
+  if (n) return start(n, t);
+  busy = false; cur = null; mem.dit = mem.dah = false;
+  waitForGaps();
+}
+
+/* ---- straight key: you time it, we sort dits from dahs by length ---- */
+function keyDown() {
+  const t = now(); busy = true; downT = t;
+  clearTimeout(decT); clearTimeout(wordT);
+  if (charStart == null) charStart = t;
+  keyTone(true); openSeg = { s: t, e: null }; segs.push(openSeg);
+}
+function keyUp() {
+  const t = now(); keyTone(false);
+  if (openSeg) { openSeg.e = t; openSeg = null; }
+  addElement(t - downT < 2 * unit() ? 'dit' : 'dah');
+  elEnd = t; busy = false; waitForGaps();
+}
+
+function stopAll() {
+  ['dit', 'dah', 'key'].forEach(release); ptr.clear();
+}
+function clearAll() { tokens = []; pattern = ''; charStart = null; marks.length = 0; segs.length = 0; drawPat(); drawText(); }
+
 /* ---- output ---- */
 const esc = s => s.replace(/[&<>"']/g, m => '&#' + m.charCodeAt(0) + ';');
 function drawText() { const el = $('text'); el.innerHTML = tokens.map(t => t.bad ? '<span class="bad">' + esc(t.c) + '</span>' : esc(t.c)).join(''); el.scrollTop = el.scrollHeight; }
@@ -160,7 +218,7 @@ const cv = $('tl'), cx = cv.getContext('2d');
 function size() { const r = devicePixelRatio || 1; cv.width = cv.clientWidth * r; cv.height = cv.clientHeight * r; cx.setTransform(r, 0, 0, r, 0, 0); }
 new ResizeObserver(size).observe(cv);
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-const padL = $('padL'), padR = $('padR');
+const padL = $('padL'), padR = $('padR'), padK = $('padK');
 function frame() {
   const W = cv.clientWidth, H = cv.clientHeight, t = now(), t0 = t - STRIP_SECONDS;
   const X = v => (v - t0) / STRIP_SECONDS * W;
@@ -168,9 +226,10 @@ function frame() {
   cx.fillStyle = css('--line'); cx.fillRect(0, 30, W, 1);
   cx.fillStyle = css('--ink');
   for (let i = segs.length - 1; i >= 0; i--) {
-    const s = segs[i]; if (s.e < t0) { segs.splice(i, 1); continue; }
+    const s = segs[i], e = s.e == null ? t : Math.min(s.e, t);
+    if (e < t0) { segs.splice(i, 1); continue; }
     if (s.s > t) continue;
-    const x0 = Math.max(0, X(s.s)), x1 = X(Math.min(s.e, t));
+    const x0 = Math.max(0, X(s.s)), x1 = X(e);
     if (x1 > x0) cx.fillRect(x0, 16, Math.max(1.5, x1 - x0), 14);
   }
   cx.font = '500 15px "JetBrains Mono", monospace'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
@@ -178,33 +237,51 @@ function frame() {
     const m = marks[i]; if (m.t < t0) { marks.splice(i, 1); continue; }
     cx.fillStyle = m.bad ? css('--accent-text') : css('--ink'); cx.fillText(m.c, X(m.t), 50);
   }
-  padL.classList.toggle('down', P.dit); padR.classList.toggle('down', P.dah);
+  padL.classList.toggle('down', P.dit); padR.classList.toggle('down', P.dah); padK.classList.toggle('down', P.key);
   requestAnimationFrame(frame);
 }
 
 /* ---- inputs ---- */
 const ptr = new Map();
-[[padL, 'dit'], [padR, 'dah']].forEach(([el, k]) => {
+[[padL, 'dit'], [padR, 'dah'], [padK, 'key']].forEach(([el, k]) => {
   el.addEventListener('pointerdown', e => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch (_) {} ptr.set(e.pointerId, k); press(k); });
   const up = e => { if (ptr.get(e.pointerId) === k) { ptr.delete(e.pointerId); if (![...ptr.values()].includes(k)) release(k); } };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
   el.addEventListener('contextmenu', e => e.preventDefault());
   el.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') e.preventDefault(); });
 });
-const kOf = e => ['z', 'Z', '['].includes(e.key) || e.code === 'ControlLeft' ? 'dit'
-               : ['x', 'X', ']'].includes(e.key) || e.code === 'ControlRight' ? 'dah' : null;
+const kOf = e => {
+  const L = ['z', 'Z', '['].includes(e.key) || e.code === 'ControlLeft';
+  const R = ['x', 'X', ']'].includes(e.key) || e.code === 'ControlRight';
+  if (S.mode === 'straight') return L || R || e.key === ' ' ? 'key' : null;
+  return L ? 'dit' : R ? 'dah' : null;
+};
 addEventListener('keydown', e => { if (e.repeat) return; const k = kOf(e); if (k) { e.preventDefault(); press(k); } });
 addEventListener('keyup', e => { const k = kOf(e); if (k) { e.preventDefault(); release(k); } });
-addEventListener('blur', () => { release('dit'); release('dah'); ptr.clear(); });
+addEventListener('blur', stopAll);
 
-function ui() { $('wpm').value = S.wpm; $('wpmV').textContent = S.wpm; }
-const setW = v => { S.wpm = Math.min(35, Math.max(5, v)); save(); ui(); };
+function ui() {
+  document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === S.mode));
+  $('pads').classList.toggle('straight', S.mode === 'straight');
+  $('keys').innerHTML = S.mode === 'straight'
+    ? 'Keyboard: <b>Space</b>, <b>Z</b> or <b>X</b> = key down'
+    : 'Keyboard: <b>Z</b> or <b>[</b> = dit · <b>X</b> or <b>]</b> = dah · hold both to alternate';
+  $('wpm').value = S.wpm; $('wpmV').textContent = S.wpm;
+  $('hz').value = S.hz; $('hzV').textContent = S.hz;
+}
+$('modes').addEventListener('click', e => { const m = e.target.dataset?.m; if (m && m !== S.mode) { stopAll(); S.mode = m; save(); ui(); } });
+const setW = v => { S.wpm = Math.min(25, Math.max(5, v)); save(); ui(); };
 $('wpm').addEventListener('input', e => setW(+e.target.value));
 $('wpmDn').addEventListener('click', () => setW(S.wpm - 1));
 $('wpmUp').addEventListener('click', () => setW(S.wpm + 1));
-$('clear').addEventListener('click', () => { tokens = []; pattern = ''; charStart = null; marks.length = 0; segs.length = 0; drawPat(); drawText(); });
+$('hz').addEventListener('input', e => { S.hz = +e.target.value; save(); ui(); if (osc) osc.frequency.setValueAtTime(S.hz, ac.currentTime); });
+$('clear').addEventListener('click', clearAll);
 
 ui(); drawText(); size(); requestAnimationFrame(frame);
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
 })();
 </script>
 </body>
