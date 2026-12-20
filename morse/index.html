@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>K1KFX Morse · iambic paddle practice</title>
+<meta name="description" content="Practice Morse code with on-screen iambic paddles. Left paddle sends dits, right paddle sends dahs, and the letters you send are decoded as you go.">
+<link rel="stylesheet" href="/kit/k1kfx.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23ff3d1f'/%3E%3Ccircle cx='28' cy='50' r='9' fill='%23fff'/%3E%3Crect x='46' y='41' width='36' height='18' rx='9' fill='%23fff'/%3E%3C/svg%3E">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Morse">
+<style>
+  html, body { height: 100%; }
+  body { overflow-x: clip; -webkit-tap-highlight-color: transparent; line-height: 1.4; }
+  main { max-width: 720px; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; gap: 12px;
+    padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom)); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+
+  header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  h1 { font-size: 28px; line-height: 1; }
+  h1 em { font: italic 400 1.15em/1 var(--font-serif); color: var(--accent-text); letter-spacing: 0; }
+  header a { font: 500 11px/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); text-decoration: none; }
+
+  .speed { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 10px;
+    background: var(--card); border-radius: var(--radius); padding: 8px 12px; }
+  .speed .lbl { font: 500 12px/1 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .speed b { font: 400 20px/1 var(--font-display); min-width: 3.6em; }
+  .speed b small { font: 500 11px var(--font-mono); color: var(--muted); }
+  .speed button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: var(--bg); font-size: 20px; line-height: 1; }
+  .speed .ctl { display: flex; align-items: center; gap: 8px; }
+  input[type=range] { width: 100%; accent-color: var(--accent); height: 32px; }
+
+  .out { background: var(--card); border-radius: var(--radius); padding: 10px 12px; }
+  .otop { display: flex; justify-content: space-between; align-items: center; }
+  .otop span { font: 500 12px/1 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .otop button { border: 1px solid var(--line); background: var(--bg); border-radius: 8px; min-height: 34px; padding: 0 14px; font-size: 14px; }
+  #text { font: 500 26px/1.3 var(--font-mono); letter-spacing: .04em; min-height: 2.6em; max-height: 2.6em; overflow-y: auto; overflow-wrap: anywhere; margin: 6px 0 2px; }
+  #text .bad { color: var(--accent-text); }
+  #text:empty::before { content: "Send something…"; color: var(--muted); font-size: 18px; }
+  #pat { display: flex; align-items: center; gap: 6px; min-height: 18px; }
+  #pat i { display: block; height: 10px; border-radius: 5px; background: var(--ink); }
+  #pat .d { width: 10px; } #pat .h { width: 30px; }
+  #tl { display: block; width: 100%; height: 64px; margin-top: 6px; }
+
+  .pads { flex: 1; min-height: 240px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; user-select: none; -webkit-user-select: none; }
+  .pad { touch-action: none; border: 0; border-radius: 24px; background: #1c1c1f; color: #fff;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; transition: background .05s, transform .05s; }
+  .pad .sy { font-size: 44px; line-height: 1; }
+  .pad .lb { font: 400 20px/1 var(--font-display); letter-spacing: .04em; }
+  .pad.down { background: var(--accent); transform: scale(.985); }
+  .keys { font-size: 12px; color: var(--muted); text-align: center; }
+  @media (hover: none) { .keys { display: none; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Morse <em>paddles</em></h1>
+    <a href="/tools/">K1KFX tools</a>
+  </header>
+
+  <section class="speed" aria-label="Speed">
+    <span class="lbl">Speed</span>
+    <b><span id="wpmV">15</span> <small>WPM</small></b>
+    <input type="range" id="wpm" min="5" max="35" step="1" aria-label="Speed in words per minute">
+    <div class="ctl"><button id="wpmDn" aria-label="Slower">−</button><button id="wpmUp" aria-label="Faster">+</button></div>
+  </section>
+
+  <section class="out" aria-label="What you're sending">
+    <div class="otop"><span>What you're sending</span><button id="clear">Clear</button></div>
+    <div id="text" aria-live="polite"></div>
+    <div id="pat" aria-hidden="true"></div>
+    <canvas id="tl" aria-hidden="true"></canvas>
+  </section>
+
+  <section class="pads" aria-label="Paddles">
+    <button class="pad" id="padL" aria-label="Dit paddle"><span class="sy">•</span><span class="lb">DIT</span></button>
+    <button class="pad" id="padR" aria-label="Dah paddle"><span class="sy">—</span><span class="lb">DAH</span></button>
+  </section>
+  <p class="keys">Keyboard: <b>Z</b> or <b>[</b> = dit · <b>X</b> or <b>]</b> = dah · hold both to alternate</p>
+</main>
+
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const KEY = 'k1kfx-morse';
+const S = { wpm: 15 };
+try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const unit = () => 1.2 / S.wpm;          // seconds per dit
+const now = () => performance.now() / 1000;
+const HZ = 600, VOL = .4, RAMP = .005;
+const STRIP_SECONDS = 12;                 // how much time the strip shows; bigger = slower scroll
+
+const MORSE = {'.-':'A','-...':'B','-.-.':'C','-..':'D','.':'E','..-.':'F','--.':'G','....':'H','..':'I','.---':'J','-.-':'K','.-..':'L','--':'M','-.':'N','---':'O','.--.':'P','--.-':'Q','.-.':'R','...':'S','-':'T','..-':'U','...-':'V','.--':'W','-..-':'X','-.--':'Y','--..':'Z','-----':'0','.----':'1','..---':'2','...--':'3','....-':'4','.....':'5','-....':'6','--...':'7','---..':'8','----.':'9','.-.-.-':'.','--..--':',','..--..':'?','-..-.':'/','-...-':'=','.-.-.':'+','-....-':'-','.--.-.':'@'};
+
+/* ---- audio: one oscillator, gain envelopes per element ---- */
+let ac, gain;
+function audio() {
+  if (!ac) {
+    try {
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ac.createOscillator(); gain = ac.createGain();
+      gain.gain.value = 0; osc.frequency.value = HZ; osc.connect(gain).connect(ac.destination); osc.start();
+    } catch (e) { ac = null; }
+  }
+  if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
+}
+function tone(t0, t1) {
+  if (!ac) return;
+  const off = ac.currentTime - now(), a = Math.max(ac.currentTime + .002, t0 + off), b = Math.max(a + .012, t1 + off), g = gain.gain;
+  g.setValueAtTime(0, a); g.linearRampToValueAtTime(VOL, a + RAMP); g.setValueAtTime(VOL, b - RAMP); g.linearRampToValueAtTime(0, b);
+}
+
+/* ---- iambic B keyer ---- */
+const P = { dit: false, dah: false }, mem = { dit: false, dah: false };
+let busy = false, cur = null, timer = null, elEnd = 0;
+let pattern = '', charStart = null, decT = null, wordT = null, tokens = [];
+const segs = [], marks = [];
+
+function press(k) {
+  audio(); if (P[k]) return; P[k] = true;
+  if (busy) mem[k] = true; else start(k, now() + .008);
+}
+function release(k) { P[k] = false; }
+function start(k, t) {
+  const o = k === 'dit' ? 'dah' : 'dit';
+  clearTimeout(decT); clearTimeout(wordT);
+  busy = true; cur = k; mem[k] = false;
+  if (P[o]) mem[o] = true;                 // squeeze: queue the opposite element (iambic B)
+  if (charStart == null) charStart = t;
+  elEnd = t + (k === 'dit' ? 1 : 3) * unit();
+  tone(t, elEnd); segs.push({ s: t, e: elEnd, k });
+  pattern += k === 'dit' ? '.' : '-'; drawPat();
+  clearTimeout(timer); timer = setTimeout(next, Math.max(0, (elEnd + unit() - now()) * 1000 - 2));
+}
+function next() {
+  const t = Math.max(elEnd + unit(), now()), o = cur === 'dit' ? 'dah' : 'dit';
+  const n = (P[o] || mem[o]) ? o : (P[cur] || mem[cur]) ? cur : null;
+  if (n) return start(n, t);
+  busy = false; cur = null; mem.dit = mem.dah = false;
+  decT = setTimeout(finishChar, Math.max(0, (elEnd + 3 * unit() - now()) * 1000));
+  wordT = setTimeout(() => { if (!busy && tokens.length && tokens.at(-1).c !== ' ') { tokens.push({ c: ' ' }); drawText(); } },
+    Math.max(0, (elEnd + 7 * unit() - now()) * 1000));
+}
+function finishChar() {
+  if (busy || !pattern) return;
+  const c = MORSE[pattern];
+  tokens.push(c ? { c } : { c: '?', bad: 1 });
+  marks.push({ t: (charStart + elEnd) / 2, c: c || '?', bad: !c });
+  pattern = ''; charStart = null; drawPat(); drawText();
+}
+
+/* ---- output ---- */
+const esc = s => s.replace(/[&<>"']/g, m => '&#' + m.charCodeAt(0) + ';');
+function drawText() { const el = $('text'); el.innerHTML = tokens.map(t => t.bad ? '<span class="bad">' + esc(t.c) + '</span>' : esc(t.c)).join(''); el.scrollTop = el.scrollHeight; }
+function drawPat() { $('pat').innerHTML = [...pattern].map(c => c === '.' ? '<i class="d"></i>' : '<i class="h"></i>').join(''); }
+
+const cv = $('tl'), cx = cv.getContext('2d');
+function size() { const r = devicePixelRatio || 1; cv.width = cv.clientWidth * r; cv.height = cv.clientHeight * r; cx.setTransform(r, 0, 0, r, 0, 0); }
+new ResizeObserver(size).observe(cv);
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const padL = $('padL'), padR = $('padR');
+function frame() {
+  const W = cv.clientWidth, H = cv.clientHeight, t = now(), t0 = t - STRIP_SECONDS;
+  const X = v => (v - t0) / STRIP_SECONDS * W;
+  cx.clearRect(0, 0, W, H);
+  cx.fillStyle = css('--line'); cx.fillRect(0, 30, W, 1);
+  cx.fillStyle = css('--ink');
+  for (let i = segs.length - 1; i >= 0; i--) {
+    const s = segs[i]; if (s.e < t0) { segs.splice(i, 1); continue; }
+    if (s.s > t) continue;
+    const x0 = Math.max(0, X(s.s)), x1 = X(Math.min(s.e, t));
+    if (x1 > x0) cx.fillRect(x0, 16, Math.max(1.5, x1 - x0), 14);
+  }
+  cx.font = '500 15px "JetBrains Mono", monospace'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  for (let i = marks.length - 1; i >= 0; i--) {
+    const m = marks[i]; if (m.t < t0) { marks.splice(i, 1); continue; }
+    cx.fillStyle = m.bad ? css('--accent-text') : css('--ink'); cx.fillText(m.c, X(m.t), 50);
+  }
+  padL.classList.toggle('down', P.dit); padR.classList.toggle('down', P.dah);
+  requestAnimationFrame(frame);
+}
+
+/* ---- inputs ---- */
+const ptr = new Map();
+[[padL, 'dit'], [padR, 'dah']].forEach(([el, k]) => {
+  el.addEventListener('pointerdown', e => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch (_) {} ptr.set(e.pointerId, k); press(k); });
+  const up = e => { if (ptr.get(e.pointerId) === k) { ptr.delete(e.pointerId); if (![...ptr.values()].includes(k)) release(k); } };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
+  el.addEventListener('contextmenu', e => e.preventDefault());
+  el.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') e.preventDefault(); });
+});
+const kOf = e => ['z', 'Z', '['].includes(e.key) || e.code === 'ControlLeft' ? 'dit'
+               : ['x', 'X', ']'].includes(e.key) || e.code === 'ControlRight' ? 'dah' : null;
+addEventListener('keydown', e => { if (e.repeat) return; const k = kOf(e); if (k) { e.preventDefault(); press(k); } });
+addEventListener('keyup', e => { const k = kOf(e); if (k) { e.preventDefault(); release(k); } });
+addEventListener('blur', () => { release('dit'); release('dah'); ptr.clear(); });
+
+function ui() { $('wpm').value = S.wpm; $('wpmV').textContent = S.wpm; }
+const setW = v => { S.wpm = Math.min(35, Math.max(5, v)); save(); ui(); };
+$('wpm').addEventListener('input', e => setW(+e.target.value));
+$('wpmDn').addEventListener('click', () => setW(S.wpm - 1));
+$('wpmUp').addEventListener('click', () => setW(S.wpm + 1));
+$('clear').addEventListener('click', () => { tokens = []; pattern = ''; charStart = null; marks.length = 0; segs.length = 0; drawPat(); drawText(); });
+
+ui(); drawText(); size(); requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
