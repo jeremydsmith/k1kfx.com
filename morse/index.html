@@ -77,18 +77,19 @@
     <div class="row">
       <span class="lbl">Speed</span>
       <b><span id="wpmV">15</span> <small>WPM</small></b>
-      <input type="range" id="wpm" min="5" max="25" step="1" aria-label="Speed in words per minute">
+      <input type="range" id="wpm" min="10" max="20" step="1" aria-label="Speed in words per minute">
       <div class="ctl"><button id="wpmDn" aria-label="Slower">−</button><button id="wpmUp" aria-label="Faster">+</button></div>
     </div>
     <div class="row">
       <span class="lbl">Tone</span>
       <b><span id="hzV">600</span> <small>Hz</small></b>
-      <input type="range" id="hz" min="400" max="900" step="10" aria-label="Tone pitch" style="grid-column: 3 / -1">
+      <input type="range" id="hz" min="400" max="900" step="10" aria-label="Tone pitch">
+      <div class="ctl"><button id="hzDn" aria-label="Lower tone">−</button><button id="hzUp" aria-label="Higher tone">+</button></div>
     </div>
   </section>
 
   <section class="out" aria-label="What you're sending">
-    <div class="otop"><span>What you're sending</span><button id="clear">Clear</button></div>
+    <div class="otop"><span>What you're sending<span id="hand"></span></span><button id="clear">Clear</button></div>
     <div id="text" aria-live="polite"></div>
     <div id="pat" aria-hidden="true"></div>
     <canvas id="tl" aria-hidden="true"></canvas>
@@ -108,7 +109,7 @@ const $ = id => document.getElementById(id);
 const KEY = 'k1kfx-morse';
 const S = { mode: 'paddles', wpm: 15, hz: 600 };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
-S.wpm = Math.min(25, Math.max(5, S.wpm));
+S.wpm = Math.min(20, Math.max(10, S.wpm));
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const unit = () => 1.2 / S.wpm;          // seconds per dit
 const now = () => performance.now() / 1000;
@@ -147,11 +148,13 @@ let pattern = '', charStart = null, decT = null, wordT = null, tokens = [];
 const segs = [], marks = [];
 
 function addElement(k) { pattern += k === 'dit' ? '.' : '-'; drawPat(); }
+const gapUnit = () => S.mode === 'straight' ? handUnit() : unit();
 function waitForGaps() {
+  const u = gapUnit();
   clearTimeout(decT); clearTimeout(wordT);
-  decT = setTimeout(finishChar, Math.max(0, (elEnd + 3 * unit() - now()) * 1000));
+  decT = setTimeout(finishChar, Math.max(0, (elEnd + 3 * u - now()) * 1000));
   wordT = setTimeout(() => { if (!busy && tokens.length && tokens.at(-1).c !== ' ') { tokens.push({ c: ' ' }); drawText(); } },
-    Math.max(0, (elEnd + 7 * unit() - now()) * 1000));
+    Math.max(0, (elEnd + 7 * u - now()) * 1000));
 }
 function finishChar() {
   if (busy || !pattern) return;
@@ -161,7 +164,9 @@ function finishChar() {
   pattern = ''; charStart = null; drawPat(); drawText();
 }
 
-/* ---- iambic B keyer ---- */
+/* ---- iambic keyer: hold both to alternate; let go and it stops after the element that is sounding.
+   (No extra "bonus" element on release, so letting go during the last dit never adds a dah.)
+   A paddle tapped while another element is sounding is remembered and sent next. ---- */
 function press(k) {
   audio(); if (P[k]) return; P[k] = true;
   if (k === 'key') return keyDown();
@@ -175,7 +180,6 @@ function start(k, t) {
   const o = k === 'dit' ? 'dah' : 'dit';
   clearTimeout(decT); clearTimeout(wordT);
   busy = true; cur = k; mem[k] = false;
-  if (P[o]) mem[o] = true;                 // squeeze: queue the opposite element (iambic B)
   if (charStart == null) charStart = t;
   elEnd = t + (k === 'dit' ? 1 : 3) * unit();
   tone(t, elEnd); segs.push({ s: t, e: elEnd });
@@ -190,7 +194,24 @@ function next() {
   waitForGaps();
 }
 
-/* ---- straight key: you time it, we sort dits from dahs by length ---- */
+/* ---- straight key: you time it. We learn your own dit and dah lengths as you send
+   and split them at the midpoint, so a slow or uneven hand still reads right.
+   The speed setting is only the starting guess. ---- */
+let ditEst = 0, dahEst = 0;
+function resetEst() { ditEst = unit(); dahEst = 3 * unit(); showHand(); }
+const handUnit = () => (ditEst + dahEst / 3) / 2;
+function learn(d) {
+  const isDit = d < (ditEst + dahEst) / 2;
+  if (isDit) ditEst = .7 * ditEst + .3 * d; else dahEst = .7 * dahEst + .3 * d;
+  ditEst = Math.min(.6, Math.max(.03, ditEst));
+  if (dahEst < 2 * ditEst) { if (isDit) ditEst = dahEst / 2; else dahEst = 2 * ditEst; }
+  showHand();
+  return isDit ? 'dit' : 'dah';
+}
+function showHand() {
+  const el = $('hand'); if (!el) return;
+  el.textContent = S.mode === 'straight' ? ' · reading ~' + Math.round(1.2 / handUnit()) + ' WPM' : '';
+}
 function keyDown() {
   const t = now(); busy = true; downT = t;
   clearTimeout(decT); clearTimeout(wordT);
@@ -200,7 +221,7 @@ function keyDown() {
 function keyUp() {
   const t = now(); keyTone(false);
   if (openSeg) { openSeg.e = t; openSeg = null; }
-  addElement(t - downT < 2 * unit() ? 'dit' : 'dah');
+  addElement(learn(t - downT));
   elEnd = t; busy = false; waitForGaps();
 }
 
@@ -269,15 +290,18 @@ function ui() {
   $('wpm').value = S.wpm; $('wpmV').textContent = S.wpm;
   $('hz').value = S.hz; $('hzV').textContent = S.hz;
 }
-$('modes').addEventListener('click', e => { const m = e.target.dataset?.m; if (m && m !== S.mode) { stopAll(); S.mode = m; save(); ui(); } });
-const setW = v => { S.wpm = Math.min(25, Math.max(5, v)); save(); ui(); };
+$('modes').addEventListener('click', e => { const m = e.target.dataset?.m; if (m && m !== S.mode) { stopAll(); S.mode = m; resetEst(); save(); ui(); } });
+const setW = v => { S.wpm = Math.min(20, Math.max(10, v)); resetEst(); save(); ui(); };
 $('wpm').addEventListener('input', e => setW(+e.target.value));
 $('wpmDn').addEventListener('click', () => setW(S.wpm - 1));
 $('wpmUp').addEventListener('click', () => setW(S.wpm + 1));
-$('hz').addEventListener('input', e => { S.hz = +e.target.value; save(); ui(); if (osc) osc.frequency.setValueAtTime(S.hz, ac.currentTime); });
+const setHz = v => { S.hz = Math.min(900, Math.max(400, Math.round(v / 10) * 10)); save(); ui(); if (osc) osc.frequency.setValueAtTime(S.hz, ac.currentTime); };
+$('hz').addEventListener('input', e => setHz(+e.target.value));
+$('hzDn').addEventListener('click', () => setHz(S.hz - 20));
+$('hzUp').addEventListener('click', () => setHz(S.hz + 20));
 $('clear').addEventListener('click', clearAll);
 
-ui(); drawText(); size(); requestAnimationFrame(frame);
+resetEst(); ui(); drawText(); size(); requestAnimationFrame(frame);
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
