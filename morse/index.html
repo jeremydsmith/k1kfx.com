@@ -48,7 +48,7 @@
   .otop button { white-space: nowrap; padding: 0 11px; }
   .otop > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .otop button { border: 1px solid var(--line); background: var(--bg); border-radius: 8px; min-height: 34px; padding: 0 14px; font-size: 14px; }
-  #text { font: 500 26px/1.3 var(--font-mono); letter-spacing: .04em; min-height: 2.6em; max-height: 2.6em; overflow-y: auto; overflow-wrap: anywhere; margin: 6px 0 2px; }
+  #text { font: 500 26px/1.3 var(--font-mono); letter-spacing: .04em; min-height: 4em; max-height: 4em; overflow-y: auto; overflow-wrap: anywhere; margin: 6px 0 2px; }
   #text .bad { color: var(--accent-text); }
   #text:empty::before { content: "Send something…"; color: var(--muted); font-size: 18px; }
   #pat { display: flex; align-items: center; gap: 6px; min-height: 18px; }
@@ -295,7 +295,7 @@ const kOf = e => {
   const R = ['x', 'X', ']', '/'].includes(e.key) || e.code === 'ControlRight';
   if (S.mode === 'straight' && e.key === '.') return 'key';
   if (e.key === '.') return 'dit';                                   // right hand: . = dit, / = dah
-  if (S.mode === 'straight') return L || R || e.key === ' ' ? 'key' : null;
+  if (S.mode === 'straight') return L || R || ['c', 'C'].includes(e.key) ? 'key' : null;
   return L ? 'dit' : R ? 'dah' : null;
 };
 const held = new Map();             // keyboard key -> what it pressed, so Shift or a mode change can't strand it
@@ -310,7 +310,7 @@ function ui() {
   $('pads').classList.toggle('straight', S.mode === 'straight');
   document.body.classList.toggle('straight-mode', S.mode === 'straight');
   $('keys').innerHTML = S.mode === 'straight'
-    ? 'Keyboard: <b>Space</b>, <b>Z</b>, <b>X</b>, <b>,</b> <b>.</b> or <b>/</b> = key down'
+    ? 'Key with: <b>Z</b> <b>X</b> <b>C</b> <b>,</b> <b>.</b> <b>/</b>'
     : 'Keyboard: <b>Z</b> <b>,</b> <b>.</b> = dit · <b>X</b> <b>/</b> = dah · hold both to alternate';
   $('wpm').value = S.wpm; $('wpmV').textContent = S.wpm;
   $('hz').value = S.hz; $('hzV').textContent = S.hz;
