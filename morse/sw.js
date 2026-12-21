@@ -1,7 +1,7 @@
 /* K1KFX Morse offline helper: keeps the page on the device so the installed app opens
    without a connection. Network first (so updates show up), saved copy when offline.
    Its own cache name so it never touches the other K1KFX apps' caches. */
-var CACHE = "k1kfx-morse-v3";
+var CACHE = "k1kfx-morse-v4";
 var SHELL = ["./", "manifest.webmanifest", "icon-192.png", "/kit/k1kfx.css"];
 
 self.addEventListener("install", function (e) {
