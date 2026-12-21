@@ -158,7 +158,7 @@ const gapUnit = () => S.mode === 'straight' ? handUnit() : unit();
 function waitForGaps() {
   const u = gapUnit();
   clearTimeout(decT); clearTimeout(wordT);
-  decT = setTimeout(finishChar, Math.max(0, (elEnd + 3 * u - now()) * 1000));
+  decT = setTimeout(finishChar, Math.max(0, (elEnd + (S.mode === 'straight' ? 3 : 3.5) * u - now()) * 1000));
   wordT = setTimeout(() => { if (!busy && tokens.length && tokens.at(-1).c !== ' ') { tokens.push({ c: ' ' }); drawText(); } },
     Math.max(0, (elEnd + 7 * u - now()) * 1000));
 }
@@ -166,7 +166,7 @@ function finishChar() {
   if (busy || !pattern) return;
   const c = MORSE[pattern];
   tokens.push(c ? { c } : { c: '?', bad: 1 });
-  marks.push({ t: (charStart + elEnd) / 2, c: c || '?', bad: !c });
+  marks.push({ t: ((charStart ?? elEnd) + elEnd) / 2, c: c || '?', bad: !c });
   pattern = ''; charStart = null; drawPat(); drawText();
 }
 
@@ -183,7 +183,6 @@ function release(k) {
   if (k === 'key') keyUp();
 }
 function start(k, t) {
-  const o = k === 'dit' ? 'dah' : 'dit';
   clearTimeout(decT); clearTimeout(wordT);
   busy = true; cur = k; mem[k] = false;
   if (charStart == null) charStart = t;
@@ -204,13 +203,22 @@ function next() {
    and split them at the midpoint, so a slow or uneven hand still reads right.
    The speed setting is only the starting guess. ---- */
 let ditEst = 0, dahEst = 0;
-function resetEst() { ditEst = unit(); dahEst = 3 * unit(); showHand(); }
+const recent = [];
+function resetEst() { ditEst = unit(); dahEst = 3 * unit(); recent.length = 0; showHand(); }
 const handUnit = () => (ditEst + dahEst / 3) / 2;
 function learn(d) {
   const isDit = d < (ditEst + dahEst) / 2;
-  if (isDit) ditEst = .7 * ditEst + .3 * d; else dahEst = .7 * dahEst + .3 * d;
-  ditEst = Math.min(.6, Math.max(.03, ditEst));
-  if (dahEst < 2 * ditEst) { if (isDit) ditEst = dahEst / 2; else dahEst = 2 * ditEst; }
+  // one stray tap or long hold can only nudge an estimate, never throw it off
+  if (isDit) ditEst += .25 * (Math.min(Math.max(d, ditEst / 2), ditEst * 1.5) - ditEst);
+  else       dahEst += .25 * (Math.min(Math.max(d, dahEst / 1.5), dahEst * 1.5) - dahEst);
+  ditEst = Math.min(.4, Math.max(.03, ditEst));
+  dahEst = Math.min(4.5 * ditEst, Math.max(2.2 * ditEst, dahEst));
+  // self-correct: everything lately read as the same element, yet the lengths are clearly two groups
+  recent.push({ d, isDit }); if (recent.length > 10) recent.shift();
+  if (recent.length >= 6 && recent.every(r => r.isDit === isDit)) {
+    const v = recent.map(r => r.d).sort((a, b) => a - b), lo = v[1], hi = v[v.length - 2];
+    if (hi >= 2 * lo) { ditEst = Math.min(.4, Math.max(.03, lo)); dahEst = Math.min(4.5 * ditEst, hi); recent.length = 0; }
+  }
   showHand();
   return isDit ? 'dit' : 'dah';
 }
@@ -232,9 +240,14 @@ function keyUp() {
 }
 
 function stopAll() {
-  ['dit', 'dah', 'key'].forEach(release); ptr.clear();
+  if (P.key) {                       // abort an interrupted press: don't key it or learn from it
+    P.key = false; keyTone(false);
+    if (openSeg) { openSeg.e = now(); openSeg = null; }
+    busy = false; elEnd = now(); if (pattern) waitForGaps();
+  }
+  release('dit'); release('dah'); ptr.clear(); held.clear();
 }
-function clearAll() { tokens = []; pattern = ''; charStart = null; marks.length = 0; segs.length = 0; drawPat(); drawText(); }
+function clearAll() { clearTimeout(wordT); tokens = []; pattern = ''; charStart = null; marks.length = 0; segs.length = 0; drawPat(); drawText(); }
 
 /* ---- output ---- */
 const esc = s => s.replace(/[&<>"']/g, m => '&#' + m.charCodeAt(0) + ';');
@@ -285,9 +298,12 @@ const kOf = e => {
   if (S.mode === 'straight') return L || R || e.key === ' ' ? 'key' : null;
   return L ? 'dit' : R ? 'dah' : null;
 };
-addEventListener('keydown', e => { if (e.repeat) return; const k = kOf(e); if (k) { e.preventDefault(); press(k); } });
-addEventListener('keyup', e => { const k = kOf(e); if (k) { e.preventDefault(); release(k); } });
+const held = new Map();             // keyboard key -> what it pressed, so Shift or a mode change can't strand it
+addEventListener('keydown', e => { if (e.repeat) return; const k = kOf(e); if (k) { e.preventDefault(); held.set(e.code, k); press(k); } });
+addEventListener('keyup', e => { const k = held.get(e.code); if (!k) return; e.preventDefault(); held.delete(e.code);
+  if (![...held.values()].includes(k) && ![...ptr.values()].includes(k)) release(k); });
 addEventListener('blur', stopAll);
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopAll(); });
 
 function ui() {
   document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === S.mode));
@@ -310,7 +326,7 @@ $('hzDn').addEventListener('click', () => setHz(S.hz - 20));
 $('hzUp').addEventListener('click', () => setHz(S.hz + 20));
 $('clear').addEventListener('click', clearAll);
 $('del').addEventListener('click', () => {
-  if (pattern) { clearTimeout(decT); pattern = ''; charStart = null; drawPat(); return; }  // drop the letter still being sent
+  if (pattern) { clearTimeout(decT); clearTimeout(wordT); pattern = ''; charStart = null; drawPat(); return; }  // drop the letter still being sent
   const t = tokens.pop();
   if (t && t.c !== ' ') marks.pop();
   drawText();
