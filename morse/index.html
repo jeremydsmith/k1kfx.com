@@ -291,12 +291,10 @@ const ptr = new Map();
   el.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') e.preventDefault(); });
 });
 const kOf = e => {
-  const L = ['z', 'Z', '[', ','].includes(e.key) || e.code === 'ControlLeft';
-  const R = ['x', 'X', ']', '/'].includes(e.key) || e.code === 'ControlRight';
-  if (S.mode === 'straight' && e.key === '.') return 'key';
-  if (e.key === '.') return 'dit';                                   // right hand: . = dit, / = dah
-  if (S.mode === 'straight') return L || R || ['c', 'C'].includes(e.key) ? 'key' : null;
-  return L ? 'dit' : R ? 'dah' : null;
+  const L = ['KeyZ', 'KeyX', 'KeyC', 'BracketLeft', 'ControlLeft'].includes(e.code);       // left hand
+  const R = ['Comma', 'Period', 'Slash', 'BracketRight', 'ControlRight'].includes(e.code); // right hand
+  if (S.mode === 'straight') return L || R ? 'key' : null;
+  return L ? 'dit' : R ? 'dah' : null;                                                     // paddles: left = dit, right = dah
 };
 const held = new Map();             // keyboard key -> what it pressed, so Shift or a mode change can't strand it
 addEventListener('keydown', e => { if (e.repeat) return; const k = kOf(e); if (k) { e.preventDefault(); held.set(e.code, k); press(k); } });
@@ -311,7 +309,7 @@ function ui() {
   document.body.classList.toggle('straight-mode', S.mode === 'straight');
   $('keys').innerHTML = S.mode === 'straight'
     ? 'Key with: <b>Z</b> <b>X</b> <b>C</b> <b>,</b> <b>.</b> <b>/</b>'
-    : 'Keyboard: <b>Z</b> <b>,</b> <b>.</b> = dit · <b>X</b> <b>/</b> = dah · hold both to alternate';
+    : 'Key with: <b>Z</b> <b>X</b> <b>C</b> = dit · <b>,</b> <b>.</b> <b>/</b> = dah · hold both to alternate';
   $('wpm').value = S.wpm; $('wpmV').textContent = S.wpm;
   $('hz').value = S.hz; $('hzV').textContent = S.hz;
 }
