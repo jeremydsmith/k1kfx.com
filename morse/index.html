@@ -29,7 +29,7 @@
   .seg button[aria-pressed=true] { background: var(--ink); color: var(--bg); }
 
   .ctrls { background: var(--card); border-radius: var(--radius); padding: 4px 12px; }
-  .row { display: grid; grid-template-columns: 4.2em 4.6em minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 48px; }
+  .row { display: grid; grid-template-columns: 3.3em 3.9em minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 48px; }
   .row + .row { border-top: 1px solid var(--line); }
   .lbl { font: 500 12px/1 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
   .row b { font: 400 20px/1 var(--font-display); white-space: nowrap; }
@@ -41,6 +41,9 @@
   .out { background: var(--card); border-radius: var(--radius); padding: 10px 12px; }
   .otop { display: flex; justify-content: space-between; align-items: center; }
   .otop span { font: 500 12px/1 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .otop { gap: 8px; }
+  .obtn { display: flex; gap: 6px; flex: none; }
+  .otop button { white-space: nowrap; }
   .otop button { border: 1px solid var(--line); background: var(--bg); border-radius: 8px; min-height: 34px; padding: 0 14px; font-size: 14px; }
   #text { font: 500 26px/1.3 var(--font-mono); letter-spacing: .04em; min-height: 2.6em; max-height: 2.6em; overflow-y: auto; overflow-wrap: anywhere; margin: 6px 0 2px; }
   #text .bad { color: var(--accent-text); }
@@ -70,7 +73,7 @@
   </header>
 
   <div class="seg" id="modes" role="group" aria-label="Key type">
-    <button data-m="paddles">Paddles</button><button data-m="straight">Straight key</button>
+    <button data-m="straight">Straight key</button><button data-m="paddles">Paddles</button>
   </div>
 
   <section class="ctrls" aria-label="Settings">
@@ -89,7 +92,7 @@
   </section>
 
   <section class="out" aria-label="What you're sending">
-    <div class="otop"><span>What you're sending<span id="hand"></span></span><button id="clear">Clear</button></div>
+    <div class="otop"><span>Sending<span id="hand"></span></span><div class="obtn"><button id="del" aria-label="Delete last character">⌫ Delete</button><button id="clear">Clear</button></div></div>
     <div id="text" aria-live="polite"></div>
     <div id="pat" aria-hidden="true"></div>
     <canvas id="tl" aria-hidden="true"></canvas>
@@ -107,8 +110,8 @@
 (() => {
 const $ = id => document.getElementById(id);
 const KEY = 'k1kfx-morse';
-const S = { mode: 'paddles', wpm: 15, hz: 600 };
-try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+const S = { mode: 'straight', wpm: 15, hz: 600, v: 2 };
+try { const saved = JSON.parse(localStorage.getItem(KEY) || '{}'); if (saved.v !== 2) delete saved.mode; Object.assign(S, saved, { v: 2 }); } catch (e) {}
 S.wpm = Math.min(20, Math.max(10, S.wpm));
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const unit = () => 1.2 / S.wpm;          // seconds per dit
@@ -210,7 +213,7 @@ function learn(d) {
 }
 function showHand() {
   const el = $('hand'); if (!el) return;
-  el.textContent = S.mode === 'straight' ? ' · reading ~' + Math.round(1.2 / handUnit()) + ' WPM' : '';
+  el.textContent = S.mode === 'straight' ? ' · ~' + Math.round(1.2 / handUnit()) + ' WPM' : '';
 }
 function keyDown() {
   const t = now(); busy = true; downT = t;
@@ -300,6 +303,12 @@ $('hz').addEventListener('input', e => setHz(+e.target.value));
 $('hzDn').addEventListener('click', () => setHz(S.hz - 20));
 $('hzUp').addEventListener('click', () => setHz(S.hz + 20));
 $('clear').addEventListener('click', clearAll);
+$('del').addEventListener('click', () => {
+  if (pattern) { clearTimeout(decT); pattern = ''; charStart = null; drawPat(); return; }  // drop the letter still being sent
+  const t = tokens.pop();
+  if (t && t.c !== ' ') marks.pop();
+  drawText();
+});
 
 resetEst(); ui(); drawText(); size(); requestAnimationFrame(frame);
 
