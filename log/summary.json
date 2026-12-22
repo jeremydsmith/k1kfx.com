@@ -1,9 +1,9 @@
 {
  "about": "Amateur radio log of K1KFX (Jeremy, Lincoln, Nebraska): Parks on the Air outings and contacts from home, HF only. Distances are miles from where K1KFX was. Dates are US Central time; times are UTC. An outing is a day with park contacts. Every contact: https://k1kfx.com/logs/qsos.json (keys: c call, t UTC time, b band, m mode, co country, st US state, p K1KFX's park, pp the other station's park, km distance in km). pota_credit counts a station once per park, band and mode group per UTC day, as POTA does. Pages: https://k1kfx.com/log/ and https://k1kfx.com/globe/",
- "updated": "2026-12-22T01:20:03.547Z",
+ "updated": "2026-12-22T01:30:03.225Z",
  "totals": {
-  "contacts": 602,
-  "countries": 46,
+  "contacts": 606,
+  "countries": 47,
   "us_states": 47,
   "parks_activated": 11,
   "park_outings": 8,
@@ -388,6 +388,15 @@
    "mode": "FT8",
    "country": "Greece",
    "miles": 5847,
+   "first_time_country": true
+  },
+  {
+   "call": "CX7BBR",
+   "time_utc": "2026-12-22T01:20:43Z",
+   "band": "20m",
+   "mode": "FT8",
+   "country": "Uruguay",
+   "miles": 5773,
    "first_time_country": true
   },
   {
@@ -812,6 +821,15 @@
    "mode": "FT8",
    "country": "Greece",
    "miles": 5847,
+   "first_time_country": true
+  },
+  {
+   "call": "CX7BBR",
+   "time_utc": "2026-12-22T01:20:43Z",
+   "band": "20m",
+   "mode": "FT8",
+   "country": "Uruguay",
+   "miles": 5773,
    "first_time_country": true
   },
   {
@@ -1622,6 +1640,15 @@
    "mode": "FT8",
    "country": "Antarctica",
    "miles": 9032,
+   "first_time_country": true
+  },
+  {
+   "call": "CX7BBR",
+   "time_utc": "2026-12-22T01:20:43Z",
+   "band": "20m",
+   "mode": "FT8",
+   "country": "Uruguay",
+   "miles": 5773,
    "first_time_country": true
   }
  ],
