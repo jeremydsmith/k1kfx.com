@@ -1,9 +1,9 @@
 {
  "about": "Amateur radio log of K1KFX (Jeremy, Lincoln, Nebraska): Parks on the Air outings and contacts from home, HF only. Distances are miles from where K1KFX was. Dates are US Central time; times are UTC. An outing is a day with park contacts. Every contact: https://k1kfx.com/logs/qsos.json (keys: c call, t UTC time, b band, m mode, co country, st US state, p K1KFX's park, pp the other station's park, km distance in km). pota_credit counts a station once per park, band and mode group per UTC day, as POTA does. Pages: https://k1kfx.com/log/ and https://k1kfx.com/globe/",
- "updated": "2026-12-19T03:00:03.342Z",
+ "updated": "2026-12-22T01:10:03.179Z",
  "totals": {
-  "contacts": 599,
-  "countries": 45,
+  "contacts": 601,
+  "countries": 46,
   "us_states": 47,
   "parks_activated": 11,
   "park_outings": 8,
@@ -310,6 +310,15 @@
    "first_time_country": true
   },
   {
+   "call": "DP1POL",
+   "time_utc": "2026-12-22T00:59:28Z",
+   "band": "20m",
+   "mode": "FT8",
+   "country": "Antarctica",
+   "miles": 9032,
+   "first_time_country": true
+  },
+  {
    "call": "VK2ZLX",
    "time_utc": "2026-12-06T21:14:13Z",
    "band": "15m",
@@ -526,7 +535,7 @@
    "band": "20m",
    "mode": "FT8",
    "country": "Isle of Man",
-   "miles": 4112,
+   "miles": 4084,
    "first_time_country": true
   },
   {
@@ -593,7 +602,7 @@
    "band": "40m",
    "mode": "FT8",
    "country": "Colombia",
-   "miles": 2860,
+   "miles": 2717,
    "first_time_country": true
   },
   {
@@ -617,14 +626,6 @@
    "first_time_country": true
   },
   {
-   "call": "WP4SBC",
-   "time_utc": "2026-12-18T02:29:20Z",
-   "band": "40m",
-   "mode": "FT4",
-   "country": "Puerto Rico",
-   "miles": 2479
-  },
-  {
    "call": "VP2V/WE9G",
    "time_utc": "2026-12-04T17:55:58Z",
    "band": "15m",
@@ -633,6 +634,14 @@
    "miles": 2449,
    "from_park": "US-13629 Killdeer Lake Wildlife Management Area",
    "first_time_country": true
+  },
+  {
+   "call": "WP4SBC",
+   "time_utc": "2026-12-18T02:29:20Z",
+   "band": "40m",
+   "mode": "FT4",
+   "country": "Puerto Rico",
+   "miles": 2415
   },
   {
    "call": "AL7KC",
@@ -725,6 +734,15 @@
    "first_time_country": true
   },
   {
+   "call": "DP1POL",
+   "time_utc": "2026-12-22T00:59:28Z",
+   "band": "20m",
+   "mode": "FT8",
+   "country": "Antarctica",
+   "miles": 9032,
+   "first_time_country": true
+  },
+  {
    "call": "VK2ZLX",
    "time_utc": "2026-12-06T21:14:13Z",
    "band": "15m",
@@ -744,12 +762,12 @@
   },
   {
    "call": "D2UY",
-   "time_utc": "2026-11-21T22:17:00Z",
-   "band": "17m",
+   "time_utc": "2026-12-04T17:18:28Z",
+   "band": "12m",
    "mode": "FT8",
    "country": "Angola",
-   "miles": 8041,
-   "first_time_country": true
+   "miles": 7512,
+   "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
   },
   {
    "call": "3D2USU",
@@ -868,16 +886,6 @@
    "from_park": "US-13629 Killdeer Lake Wildlife Management Area"
   },
   {
-   "call": "OP7B",
-   "time_utc": "2026-11-20T16:37:00Z",
-   "band": "17m",
-   "mode": "FT8",
-   "country": "Belgium",
-   "miles": 4533,
-   "from_park": "US-13629 Killdeer Lake Wildlife Management Area",
-   "first_time_country": true
-  },
-  {
    "call": "EA8TL",
    "time_utc": "2026-12-10T19:01:43Z",
    "band": "20m",
@@ -933,7 +941,7 @@
    "band": "20m",
    "mode": "FT8",
    "country": "Isle of Man",
-   "miles": 4112,
+   "miles": 4084,
    "first_time_country": true
   },
   {
@@ -1000,7 +1008,7 @@
    "band": "40m",
    "mode": "FT8",
    "country": "Colombia",
-   "miles": 2860,
+   "miles": 2717,
    "first_time_country": true
   },
   {
@@ -1024,14 +1032,6 @@
    "first_time_country": true
   },
   {
-   "call": "WP4SBC",
-   "time_utc": "2026-12-18T02:29:20Z",
-   "band": "40m",
-   "mode": "FT4",
-   "country": "Puerto Rico",
-   "miles": 2479
-  },
-  {
    "call": "VP2V/WE9G",
    "time_utc": "2026-12-04T17:55:58Z",
    "band": "15m",
@@ -1040,6 +1040,14 @@
    "miles": 2449,
    "from_park": "US-13629 Killdeer Lake Wildlife Management Area",
    "first_time_country": true
+  },
+  {
+   "call": "WP4SBC",
+   "time_utc": "2026-12-18T02:29:20Z",
+   "band": "40m",
+   "mode": "FT4",
+   "country": "Puerto Rico",
+   "miles": 2415
   },
   {
    "call": "AL7KC",
@@ -1121,47 +1129,6 @@
   }
  ],
  "first_time_last_30_days": [
-  {
-   "call": "W2VDZ",
-   "time_utc": "2026-11-20T15:26:00Z",
-   "band": "17m",
-   "mode": "SSB",
-   "country": "United States",
-   "state": "NJ",
-   "miles": 1159,
-   "from_park": "US-13629 Killdeer Lake Wildlife Management Area",
-   "first_time_state": true
-  },
-  {
-   "call": "K0OTC",
-   "time_utc": "2026-11-20T15:26:00Z",
-   "band": "17m",
-   "mode": "SSB",
-   "country": "United States",
-   "state": "MN",
-   "miles": 398,
-   "from_park": "US-13629 Killdeer Lake Wildlife Management Area",
-   "first_time_state": true
-  },
-  {
-   "call": "OP7B",
-   "time_utc": "2026-11-20T16:37:00Z",
-   "band": "17m",
-   "mode": "FT8",
-   "country": "Belgium",
-   "miles": 4533,
-   "from_park": "US-13629 Killdeer Lake Wildlife Management Area",
-   "first_time_country": true
-  },
-  {
-   "call": "D2UY",
-   "time_utc": "2026-11-21T22:17:00Z",
-   "band": "17m",
-   "mode": "FT8",
-   "country": "Angola",
-   "miles": 8041,
-   "first_time_country": true
-  },
   {
    "call": "4U1UN",
    "time_utc": "2026-11-25T15:48:00Z",
@@ -1609,7 +1576,7 @@
    "band": "40m",
    "mode": "FT4",
    "country": "Puerto Rico",
-   "miles": 2338,
+   "miles": 2364,
    "first_time_country": true
   },
   {
@@ -1636,7 +1603,7 @@
    "band": "20m",
    "mode": "FT8",
    "country": "Isle of Man",
-   "miles": 4112,
+   "miles": 4084,
    "first_time_country": true
   },
   {
@@ -1645,7 +1612,16 @@
    "band": "40m",
    "mode": "FT8",
    "country": "Colombia",
-   "miles": 2860,
+   "miles": 2717,
+   "first_time_country": true
+  },
+  {
+   "call": "DP1POL",
+   "time_utc": "2026-12-22T00:59:28Z",
+   "band": "20m",
+   "mode": "FT8",
+   "country": "Antarctica",
+   "miles": 9032,
    "first_time_country": true
   }
  ],
@@ -1656,7 +1632,8 @@
    "band": "20m",
    "mode": "FT4",
    "country": "United States",
-   "miles": 974,
+   "state": "TX",
+   "miles": 992,
    "their_park": "US-2987"
   },
   {
