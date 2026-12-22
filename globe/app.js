@@ -931,32 +931,14 @@
   // Places whose stations are in the FCC database (callook.info).
   var US_FCC = { 291: 1, 6: 1, 110: 1, 202: 1, 9: 1, 103: 1, 123: 1, 166: 1, 182: 1, 285: 1, 297: 1, 515: 1 };
   var ADD_BANDS = ["160m", "80m", "60m", "40m", "30m", "20m", "17m", "15m", "12m", "10m"];
-  var ADD_MODES = ["SSB", "FT8", "FT4", "FM", "FreeDV", "CW"];
-  var addBand = ADD_BANDS.indexOf(prefs.lastBand) >= 0 ? prefs.lastBand : "20m", addMode = prefs.lastMode;
-  function drawAddChips() {
-    $("#addBands").innerHTML = ADD_BANDS.map(function (b) { return chip(b, bandColor(b), b === addBand, 0, 'data-b="' + b + '" type="button"'); }).join("");
-    $("#addModes").innerHTML = ADD_MODES.map(function (m) { return chip(m, PLAIN, m === addMode, 0, 'data-m="' + m + '" type="button"'); }).join("");
-    document.querySelectorAll("#addBands .chip, #addModes .chip").forEach(function (c) { c.classList.remove("zero"); });
-  }
-  (function fillStates() {
-    var us = [], ca = [];
-    Object.keys(G.STATES).forEach(function (k) { (G.CA_PROV[k] ? ca : us).push([k, G.STATES[k][2]]); });
-    function opts(list) { return list.sort(function (a, b) { return a[1] < b[1] ? -1 : 1; }).map(function (s) { return '<option value="' + s[0] + '">' + esc(s[1]) + "</option>"; }).join(""); }
-    // Every other country too, for calls the prefix table doesn't know.
-    var dx = Object.keys(G.entities).map(function (n) { return G.entities[n]; })
-      .filter(function (e) { return e.dxcc && e.dxcc !== 291 && e.dxcc !== 1; })
-      .map(function (e) { return ["dx:" + e.dxcc, e.name]; });
-    $("#stateIn").insertAdjacentHTML("beforeend", '<optgroup label="United States">' + opts(us) + '</optgroup><optgroup label="Canada">' + opts(ca) +
-      '</optgroup><optgroup label="Other countries">' + opts(dx) + "</optgroup>");
-  })();
-  $("#addBands").addEventListener("click", function (e) { var b = e.target.closest("[data-b]"); if (b) { addBand = b.dataset.b; drawAddChips(); } });
-  $("#addModes").addEventListener("click", function (e) { var b = e.target.closest("[data-m]"); if (b) { addMode = b.dataset.m; drawAddChips(); } });
+  // The form asks only for the callsign: band and mode are the last ones used (20m SSB at first),
+  // just for the line's colour and the ADIF download.
+  var addBand = ADD_BANDS.indexOf(prefs.lastBand) >= 0 ? prefs.lastBand : "20m", addMode = prefs.lastMode || "SSB";
   var addSeq = 0; // each lookup's ticket; Cancel or a new lookup makes older ones stale
   $("#addBtn").addEventListener("click", function () {
     audio(); // start sound inside the tap, or iPhones and iPads stay silent
     if (!live.me) { openWhere(); $("#whereMsg").textContent = "First, where are you?"; return; }
-    drawAddChips();
-    $("#callIn").value = ""; $("#stateIn").value = ""; $("#addMsg").textContent = "";
+    $("#callIn").value = ""; $("#addMsg").textContent = "";
     $("#addGo").disabled = false;
     $("#addScrim").hidden = false;
     setTimeout(function () { $("#callIn").focus(); }, 50);
@@ -969,7 +951,6 @@
     if (!/^[A-Z0-9/]{3,15}$/.test(call) || !/\d/.test(call)) { msg.textContent = "That doesn't look like a callsign. It needs letters and a number."; return; }
     if (busy) endDrama();
     audio();
-    prefs.lastBand = addBand; prefs.lastMode = addMode; savePrefs();
     $("#addGo").disabled = true;
     msg.className = "msg ok"; msg.textContent = "Finding " + call + " on the map…";
     var ticket = ++addSeq;
@@ -979,11 +960,11 @@
       var sll = seaGrid && G.gridToLatLon(seaGrid);
       if (!sll) { msg.className = "msg"; msg.textContent = "They're at sea or in the air. Ask for their grid and type it after the call, like " + call + " FK49."; $("#addGo").disabled = false; return; }
       found = Promise.resolve({ lat: sll[0], lon: sll[1], grid: seaGrid, how: "grid" });
-    } else found = findStation(call, $("#stateIn").value);
+    } else found = findStation(call, "");
     found.then(function (loc) {
       if (ticket !== addSeq) return; // cancelled while looking
       msg.className = "msg";
-      if (!loc) { msg.textContent = "Couldn't work out where " + call + " is. Check the callsign, or pick their state or country below."; $("#addGo").disabled = false; return; }
+      if (!loc) { msg.textContent = "Couldn't work out where " + call + " is. Check the callsign and try again."; $("#addGo").disabled = false; return; }
       var q = {
         id: "L" + Date.now().toString(36), live: true, c: call, t: new Date().toISOString().slice(0, 19) + "Z", b: addBand, m: addMode,
         la: loc.lat, lo: loc.lon, g: loc.grid || undefined, q: loc.how, st: loc.st || undefined, d: loc.dxcc || undefined, co: loc.country || undefined,
