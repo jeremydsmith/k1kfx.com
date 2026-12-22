@@ -390,10 +390,19 @@
     if (m[2] === "8" || m[2] === "9" || m[2] === "0") return BY_NAME["Asiatic Russia"];
     return BY_NAME["European Russia"];
   }
+  // Permanent Antarctic bases that often send no grid. Antarctica's one point is McMurdo, which is
+  // a whole continent away from most of them (DP1POL, Neumayer III, is on the Atlantic side).
+  var BASES = {
+    DP1POL: "IB59uh", DP0GVN: "IB59uh", // Neumayer III (Germany)
+    KC4AAA: "JA00aa",                   // Amundsen–Scott, South Pole (US)
+    "8J1RL": "KC91sa"                   // Syowa (Japan)
+  };
+  function baseGrid(call) { return BASES[locationPart(call)] || ""; }
   // Callsign → country entry {name, dxcc, lat, lon}, or null.
   function prefixLookup(call) {
     var c = locationPart(call);
     if (!c) return null;
+    if (BASES[c]) return BY_NAME["Antarctica"];
     var ru = russia(c);
     if (ru) return ru;
     // KC4 is an ordinary US prefix; only KC4AAA–KC4AAF and KC4US… are Antarctic bases.
@@ -424,7 +433,7 @@
     gridToLatLon: gridToLatLon, latLonToGrid: latLonToGrid, grid4: grid4, grid6: grid6, gridSize: gridSize, distKm: distKm, KM_PER_MI: KM_PER_MI,
     STATES: STATES, CA_PROV: CA_PROV, entities: BY_NAME,
     baseCall: baseCall, callsMatch: callsMatch, locationPart: locationPart,
-    prefixLookup: prefixLookup, entityByDxcc: entityByDxcc, atSea: atSea, isUSA: isUSA, stateCentre: stateCentre
+    prefixLookup: prefixLookup, baseGrid: baseGrid, entityByDxcc: entityByDxcc, atSea: atSea, isUSA: isUSA, stateCentre: stateCentre
   };
   root.K1Geo = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

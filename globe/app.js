@@ -990,6 +990,8 @@
       if (!ll) return null;
       return Object.assign({ lat: ll[0], lon: ll[1], grid: g, how: how, dxcc: ent && ent.dxcc, country: ent && ent.name }, extra || {});
     }
+    // A known Antarctic base: its own grid, not McMurdo (and not Germany for DP1POL).
+    if (G.baseGrid && G.baseGrid(where)) return Promise.resolve(fromGrid(G.baseGrid(where), "grid"));
     var qrzP = Promise.resolve(null), callookP = Promise.resolve(null);
     if (window.K1Qrz && K1Qrz.available()) {
       qrzP = Promise.resolve().then(function () {
