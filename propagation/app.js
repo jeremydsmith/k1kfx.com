@@ -195,6 +195,7 @@
     .polygonGeoJsonGeometry("geo")
     .polygonAltitude(function (d) { return alt(d.h); })
     .polygonCapColor("color")
+    .polygonCapMaterial(function (d) { return d.mat || null; })
     .polygonSideColor(function () { return "rgba(0,0,0,0)"; })
     .polygonStrokeColor(function () { return false; })
     .polygonCapCurvatureResolution(2)
@@ -208,11 +209,37 @@
     }
     return { type: "Polygon", coordinates: [ring] };
   }
+  // One disk per sky bounce, glowing in the layer's colour at the centre and fading to clear at
+  // the edge. (It used to be three see-through plates stacked a hair apart; the graphics card
+  // couldn't tell which was in front, so they shimmered while the globe turned.) The fade is a
+  // small shader on a material made from the globe's own material class (globe.gl keeps
+  // three.js private). It writes no depth and sits a touch behind in depth, so it can't fight
+  // the line or the bounce beacons. Without the shader it falls back to one plain soft disk.
+  function glowMaterial(lat, lng, color) {
+    var M;
+    try { M = world.globeMaterial().constructor; } catch (e) {}
+    if (!M) return null;
+    var n = parseInt(color.slice(1), 16), p = world.getCoords(lat, lng, 0), r = Math.hypot(p.x, p.y, p.z) || 1;
+    var u = {
+      glowCol: { value: [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255] },
+      glowDir: { value: [p.x / r, p.y / r, p.z / r] },
+      glowRad: { value: DISK_DEG * D2R }
+    };
+    var m = new M({ transparent: true, depthWrite: false, side: 2, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
+    m.onBeforeCompile = function (sh) {
+      sh.uniforms.glowCol = u.glowCol; sh.uniforms.glowDir = u.glowDir; sh.uniforms.glowRad = u.glowRad;
+      sh.vertexShader = "varying vec3 vGlowPos;\nvoid main() {\n  vec4 w = modelMatrix * vec4(position, 1.0);\n  vGlowPos = w.xyz;\n  gl_Position = projectionMatrix * viewMatrix * w;\n}";
+      sh.fragmentShader = "uniform vec3 glowCol;\nuniform vec3 glowDir;\nuniform float glowRad;\nvarying vec3 vGlowPos;\nvoid main() {\n" +
+        "  float d = clamp(length(normalize(vGlowPos) - glowDir) / glowRad, 0.0, 1.0);\n" +
+        "  gl_FragColor = vec4(glowCol, mix(0.8, 0.32, smoothstep(0.0, 1.0, d)) * (1.0 - smoothstep(0.86, 1.0, d)));\n}";
+    };
+    m.customProgramCacheKey = function () { return "k1kfx-glow"; };
+    return m;
+  }
+  var glowMats = [];
   function layerDisks(lat, lng, h, color) {
-    return [[1, 0.22], [0.66, 0.3], [0.33, 0.5]].map(function (r, n) {
-      // each smaller disk sits a hair higher so the layers never fight over the same pixels
-      return { geo: disk(lat, lng, DISK_DEG * r[0]), h: h + n * 0.6, color: rgba(color, r[1]) };
-    });
+    var mat = glowMaterial(lat, lng, color);
+    return [{ geo: disk(lat, lng, DISK_DEG), h: h, color: rgba(color, 0.3), mat: mat }];
   }
 
   function mk(cls, inner) {
@@ -686,6 +713,9 @@
     world.pathsData(fadeSegments(b, color, cum).concat(pulse));
     world.htmlElementsData(marks.concat(sunMarks(j), stationMarks()));
     world.polygonsData(disks);
+    // the glow materials of the last path are no longer drawn: free them
+    glowMats.forEach(function (m) { m.dispose(); });
+    glowMats = disks.map(function (d) { return d.mat; }).filter(Boolean);
     var base = endRings(c);
     world.ringsData(base);
     anim = { pts: b.path, hits: hits, base: base, live: [], line: null, first: pulse[0] || null, t0: performance.now(), last: null };
