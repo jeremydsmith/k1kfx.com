@@ -1,9 +1,9 @@
 {
  "about": "Amateur radio log of K1KFX (Jeremy, Lincoln, Nebraska): Parks on the Air outings and contacts from home, HF only. Distances are miles from where K1KFX was. Dates are US Central time; times are UTC. An outing is a day with park contacts. Every contact: https://k1kfx.com/logs/qsos.json (keys: c call, t UTC time, b band, m mode, co country, st US state, p K1KFX's park, pp the other station's park, km distance in km). pota_credit counts a station once per park, band and mode group per UTC day, as POTA does. Pages: https://k1kfx.com/log/ and https://k1kfx.com/globe/",
- "updated": "2026-12-22T02:34:23.578Z",
+ "updated": "2026-12-22T14:10:03.413Z",
  "totals": {
-  "contacts": 613,
-  "countries": 48,
+  "contacts": 614,
+  "countries": 49,
   "us_states": 47,
   "parks_activated": 11,
   "park_outings": 8,
@@ -454,6 +454,15 @@
    "first_time_country": true
   },
   {
+   "call": "LY3PW",
+   "time_utc": "2026-12-22T14:07:43Z",
+   "band": "20m",
+   "mode": "FT4",
+   "country": "Lithuania",
+   "miles": 4964,
+   "first_time_country": true
+  },
+  {
    "call": "EA3NE",
    "time_utc": "2026-12-18T16:10:13Z",
    "band": "17m",
@@ -553,7 +562,7 @@
    "band": "17m",
    "mode": "FT8",
    "country": "Scotland",
-   "miles": 4065,
+   "miles": 4056,
    "first_time_country": true
   },
   {
@@ -887,6 +896,15 @@
    "first_time_country": true
   },
   {
+   "call": "LY3PW",
+   "time_utc": "2026-12-22T14:07:43Z",
+   "band": "20m",
+   "mode": "FT4",
+   "country": "Lithuania",
+   "miles": 4964,
+   "first_time_country": true
+  },
+  {
    "call": "EA3NE",
    "time_utc": "2026-12-18T16:10:13Z",
    "band": "17m",
@@ -977,7 +995,7 @@
    "band": "17m",
    "mode": "FT8",
    "country": "Scotland",
-   "miles": 4065,
+   "miles": 4056,
    "first_time_country": true
   },
   {
@@ -1621,7 +1639,7 @@
    "band": "17m",
    "mode": "FT8",
    "country": "Scotland",
-   "miles": 4065,
+   "miles": 4056,
    "first_time_country": true
   },
   {
@@ -1676,6 +1694,15 @@
    "mode": "FT8",
    "country": "Trinidad and Tobago",
    "miles": 3018,
+   "first_time_country": true
+  },
+  {
+   "call": "LY3PW",
+   "time_utc": "2026-12-22T14:07:43Z",
+   "band": "20m",
+   "mode": "FT4",
+   "country": "Lithuania",
+   "miles": 4964,
    "first_time_country": true
   }
  ],
