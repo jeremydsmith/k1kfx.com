@@ -79,6 +79,7 @@ function placeAt(countries, lat, lng, over) {
 // Which continent the far station is on, for the page's "Pick a contact" list. Rough boxes,
 // checked in this order; good enough for naming an example, not for awards.
 function continentAt(lat, lng) {
+  if (lat < -60) return "Antarctica";
   if (lat < -10 && (lng > 110 || lng < -150)) return "Oceania";
   if (lat > 18 && lat < 23 && lng > -161 && lng < -154) return "Oceania"; // Hawaii (Oceania in ham radio)
   if (lat > 7 && lat < 19 && lng > -93 && lng < -77) return "Central America";
@@ -90,7 +91,7 @@ function continentAt(lat, lng) {
   if (lng >= 25 && lng <= 180) return "Asia";
   return "North America";
 }
-const CONTINENT_ORDER = ["Africa", "Asia", "Central America", "Europe", "Oceania", "South America", "North America"];
+const CONTINENT_ORDER = ["Africa", "Antarctica", "Asia", "Central America", "Europe", "Oceania", "South America", "North America"];
 
 // ── where the sun had set (or risen) along the path ──
 function sunChanges(iono, countries) {

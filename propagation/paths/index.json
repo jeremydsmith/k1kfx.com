@@ -41,6 +41,19 @@
    "sky_bounces": 4
   },
   {
+   "file": "DP1POL-20261222T0059Z.json",
+   "call": "DP1POL",
+   "band": "20m",
+   "mode": "FT8",
+   "utc": "2026-12-22T00:59:28Z",
+   "to": "Antarctica (IB59uh)",
+   "lat": -70.683,
+   "lng": -8.267,
+   "continent": "Antarctica",
+   "km": 14187,
+   "sky_bounces": 5
+  },
+  {
    "file": "JA9KRO-20261210T2112Z.json",
    "call": "JA9KRO",
    "band": "20m",
@@ -172,5 +185,5 @@
    "sky_bounces": 4
   }
  ],
- "updated": "2026-12-12T05:55:40.697Z"
+ "updated": "2026-12-22T02:35:23.226Z"
 }
