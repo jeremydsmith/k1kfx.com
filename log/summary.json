@@ -1,9 +1,9 @@
 {
  "about": "Amateur radio log of K1KFX (Jeremy, Lincoln, Nebraska): Parks on the Air outings and contacts from home, HF only. Distances are miles from where K1KFX was. Dates are US Central time; times are UTC. An outing is a day with park contacts. Every contact: https://k1kfx.com/logs/qsos.json (keys: c call, t UTC time, b band, m mode, co country, st US state, p K1KFX's park, pp the other station's park, km distance in km). pota_credit counts a station once per park, band and mode group per UTC day, as POTA does. Pages: https://k1kfx.com/log/ and https://k1kfx.com/globe/",
- "updated": "2026-12-22T01:30:03.225Z",
+ "updated": "2026-12-22T01:40:03.355Z",
  "totals": {
-  "contacts": 606,
-  "countries": 47,
+  "contacts": 610,
+  "countries": 48,
   "us_states": 47,
   "parks_activated": 11,
   "park_outings": 8,
@@ -597,6 +597,15 @@
    "first_time_country": true
   },
   {
+   "call": "9Y4X",
+   "time_utc": "2026-12-22T01:33:28Z",
+   "band": "20m",
+   "mode": "FT8",
+   "country": "Trinidad and Tobago",
+   "miles": 3018,
+   "first_time_country": true
+  },
+  {
    "call": "J88IH",
    "time_utc": "2026-12-09T19:23:45Z",
    "band": "17m",
@@ -1009,6 +1018,15 @@
    "country": "Ecuador",
    "miles": 3181,
    "from_park": "US-5649 Pawnee State Recreation Area",
+   "first_time_country": true
+  },
+  {
+   "call": "9Y4X",
+   "time_utc": "2026-12-22T01:33:28Z",
+   "band": "20m",
+   "mode": "FT8",
+   "country": "Trinidad and Tobago",
+   "miles": 3018,
    "first_time_country": true
   },
   {
@@ -1649,6 +1667,15 @@
    "mode": "FT8",
    "country": "Uruguay",
    "miles": 5773,
+   "first_time_country": true
+  },
+  {
+   "call": "9Y4X",
+   "time_utc": "2026-12-22T01:33:28Z",
+   "band": "20m",
+   "mode": "FT8",
+   "country": "Trinidad and Tobago",
+   "miles": 3018,
    "first_time_country": true
   }
  ],
