@@ -1,9 +1,9 @@
 {
  "about": "Amateur radio log of K1KFX (Jeremy, Lincoln, Nebraska): Parks on the Air outings and contacts from home, HF only. Distances are miles from where K1KFX was. Dates are US Central time; times are UTC. An outing is a day with park contacts. Every contact: https://k1kfx.com/logs/qsos.json (keys: c call, t UTC time, b band, m mode, co country, st US state, p K1KFX's park, pp the other station's park, km distance in km). pota_credit counts a station once per park, band and mode group per UTC day, as POTA does. Pages: https://k1kfx.com/log/ and https://k1kfx.com/globe/",
- "updated": "2026-12-22T14:20:03.057Z",
+ "updated": "2026-12-24T19:00:02.850Z",
  "totals": {
-  "contacts": 617,
-  "countries": 49,
+  "contacts": 618,
+  "countries": 50,
   "us_states": 47,
   "parks_activated": 11,
   "park_outings": 8,
@@ -212,7 +212,7 @@
       "mode": "SSB",
       "country": "United States",
       "state": "NV",
-      "miles": 1210,
+      "miles": 1066,
       "from_park": "US-4022 Merganser Wildlife Management Area",
       "their_park": "US-4391"
      },
@@ -315,7 +315,7 @@
    "band": "20m",
    "mode": "FT8",
    "country": "Antarctica",
-   "miles": 8802,
+   "miles": 8801,
    "first_time_country": true
   },
   {
@@ -352,6 +352,15 @@
    "mode": "FT8",
    "country": "Fiji",
    "miles": 6793,
+   "first_time_country": true
+  },
+  {
+   "call": "VP8NO",
+   "time_utc": "2026-12-24T18:28:43Z",
+   "band": "10m",
+   "mode": "FT8",
+   "country": "Falkland Islands",
+   "miles": 6772,
    "first_time_country": true
   },
   {
@@ -454,21 +463,21 @@
    "first_time_country": true
   },
   {
-   "call": "LY3PW",
-   "time_utc": "2026-12-22T14:07:43Z",
-   "band": "20m",
-   "mode": "FT4",
-   "country": "Lithuania",
-   "miles": 4964,
-   "first_time_country": true
-  },
-  {
    "call": "EA3NE",
    "time_utc": "2026-12-18T16:10:13Z",
    "band": "17m",
    "mode": "FT8",
    "country": "Spain",
    "miles": 4881
+  },
+  {
+   "call": "LY3PW",
+   "time_utc": "2026-12-22T14:07:43Z",
+   "band": "20m",
+   "mode": "FT4",
+   "country": "Lithuania",
+   "miles": 4879,
+   "first_time_country": true
   },
   {
    "call": "F4MAJ",
@@ -592,7 +601,7 @@
    "band": "40m",
    "mode": "FT4",
    "country": "Azores",
-   "miles": 3408,
+   "miles": 3404,
    "first_time_country": true
   },
   {
@@ -766,7 +775,7 @@
    "band": "20m",
    "mode": "FT8",
    "country": "Antarctica",
-   "miles": 8802,
+   "miles": 8801,
    "first_time_country": true
   },
   {
@@ -803,6 +812,15 @@
    "mode": "FT8",
    "country": "Fiji",
    "miles": 6793,
+   "first_time_country": true
+  },
+  {
+   "call": "VP8NO",
+   "time_utc": "2026-12-24T18:28:43Z",
+   "band": "10m",
+   "mode": "FT8",
+   "country": "Falkland Islands",
+   "miles": 6772,
    "first_time_country": true
   },
   {
@@ -896,21 +914,21 @@
    "first_time_country": true
   },
   {
-   "call": "LY3PW",
-   "time_utc": "2026-12-22T14:07:43Z",
-   "band": "20m",
-   "mode": "FT4",
-   "country": "Lithuania",
-   "miles": 4964,
-   "first_time_country": true
-  },
-  {
    "call": "EA3NE",
    "time_utc": "2026-12-18T16:10:13Z",
    "band": "17m",
    "mode": "FT8",
    "country": "Spain",
    "miles": 4881
+  },
+  {
+   "call": "LY3PW",
+   "time_utc": "2026-12-22T14:07:43Z",
+   "band": "20m",
+   "mode": "FT4",
+   "country": "Lithuania",
+   "miles": 4879,
+   "first_time_country": true
   },
   {
    "call": "F1PBZ",
@@ -1025,7 +1043,7 @@
    "band": "40m",
    "mode": "FT4",
    "country": "Azores",
-   "miles": 3408,
+   "miles": 3404,
    "first_time_country": true
   },
   {
@@ -1407,7 +1425,7 @@
    "band": "40m",
    "mode": "FT4",
    "country": "Azores",
-   "miles": 3408,
+   "miles": 3404,
    "first_time_country": true
   },
   {
@@ -1675,7 +1693,7 @@
    "band": "20m",
    "mode": "FT8",
    "country": "Antarctica",
-   "miles": 8802,
+   "miles": 8801,
    "first_time_country": true
   },
   {
@@ -1702,7 +1720,16 @@
    "band": "20m",
    "mode": "FT4",
    "country": "Lithuania",
-   "miles": 4964,
+   "miles": 4879,
+   "first_time_country": true
+  },
+  {
+   "call": "VP8NO",
+   "time_utc": "2026-12-24T18:28:43Z",
+   "band": "10m",
+   "mode": "FT8",
+   "country": "Falkland Islands",
+   "miles": 6772,
    "first_time_country": true
   }
  ],
@@ -1734,7 +1761,7 @@
    "mode": "FT8",
    "country": "United States",
    "state": "CA",
-   "miles": 1302,
+   "miles": 1245,
    "their_park": "US-7377"
   }
  ],
@@ -1931,7 +1958,7 @@
        "mode": "SSB",
        "country": "United States",
        "state": "NV",
-       "miles": 1210,
+       "miles": 1066,
        "from_park": "US-4022 Merganser Wildlife Management Area",
        "their_park": "US-4391"
       },
