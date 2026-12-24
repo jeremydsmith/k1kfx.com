@@ -111,6 +111,9 @@
   .menu .val { font-family: var(--font-mono); font-size: 12px; color: var(--dim); }
   .menu hr { border: 0; border-top: 1px solid var(--edge); margin: 6px 4px; }
   .menu .head { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); padding: 8px 12px 4px; }
+  .ops { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px 8px 8px; }
+  .menu .ops .chip { --c: var(--hot); display: block; padding: 0 8px; text-align: center; font-size: 13.5px; }
+  .menu .ops .chip:not(.on) { color: var(--dim); }
   .live-list { padding: 0 4px 4px; }
   .live-list .row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; font-size: 13.5px; }
   .live-list .row .c { font-family: var(--font-mono); font-weight: 500; }
@@ -205,7 +208,7 @@
 
 <header class="top">
   <div>
-    <a class="brand" href="/">K1KFX <b>Globe</b></a>
+    <a class="brand" href="/"><span id="who">K1KFX</span> <b>Globe</b></a>
     <div class="brand-sub">Every contact · around the world</div>
   </div>
   <div class="spacer"></div>

@@ -31,7 +31,7 @@
   delete prefs.units; // miles only now; an old "km" choice must not linger
   // What the next visit starts with. A picked day is never saved (it would look like missing
   // contacts next time), and opening someone's shared link leaves this device's filters alone.
-  var FILTERS = ["bandsOff", "modesOff", "usa", "dx", "time", "showLog"];
+  var FILTERS = ["bandsOff", "modesOff", "usa", "dx", "time", "showLog", "op"];
   var keep = Object.assign({}, prefs), shared = false;
   function savePrefs() {
     Object.keys(prefs).forEach(function (k) {
@@ -44,6 +44,17 @@
   function saveLive() {
     try { localStorage.setItem(LIVE_KEY, JSON.stringify(live)); }
     catch (e) { toast("This browser won't store live contacts (private mode or full). Download them from the menu before you close it.", 7000); }
+  }
+
+  // Whose contacts: one published log per callsign, picked at the bottom of the menu.
+  var HOME_OP = "K1KFX", LOGS = { K1KFX: "../logs/qsos.json", KG0ANE: "../logs/kg0ane.json" };
+  if (!LOGS[prefs.op]) prefs.op = HOME_OP;
+  var ready = { K1KFX: true }; // callsigns whose log has contacts; the switch shows once there are two
+  function mine(q) { return (q.op || HOME_OP) === prefs.op; }
+  function myLive() { return live.qsos.filter(mine); }
+  function drawOp() {
+    $("#who").textContent = prefs.op;
+    document.title = prefs.op + " Globe · every contact, around the world";
   }
 
   var hist = [];         // published log
@@ -248,17 +259,42 @@
   // Resolves true when the log changed, false when it didn't, null when it couldn't be fetched
   // (a failed reload keeps what is already on screen).
   function loadLog() {
-    return fetch("../logs/qsos.json?ts=" + Date.now(), { cache: "no-store" })
+    var op = prefs.op;
+    return fetch(LOGS[op] + "?ts=" + Date.now(), { cache: "no-store" })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (j) {
+        if (op !== prefs.op) return false; // switched to someone else meanwhile
         if (meta && j && meta.updated === j.updated) return false;
         meta = j; hist = (j.qsos || []).filter(function (q) { return q.la != null && q.q !== "none" && onHF(q); });
+        if (hist.length) ready[op] = true;
         indexHist(); indexCrowd();
         // Thousands of pins: fewer sides each, so phones keep up.
         world.pointResolution(hist.length > 1500 ? 5 : hist.length > 600 ? 7 : 10);
         return true;
       })
       .catch(function () { return null; });
+  }
+
+  // Is there a log for the other callsigns yet? Asked quietly at the start.
+  function findOthers() {
+    Object.keys(LOGS).forEach(function (op) {
+      if (ready[op]) return;
+      fetch(LOGS[op] + "?ts=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) { if (j && (j.qsos || []).length) ready[op] = true; }).catch(function () {});
+    });
+  }
+  function setOp(op) {
+    if (op === prefs.op || busy) return;
+    var was = prefs.op, wasMeta = meta;
+    prefs.op = op; meta = null;
+    loadLog().then(function (ok) {
+      if (prefs.op !== op) return;
+      if (ok === null) { prefs.op = was; meta = wasMeta; toast("Couldn't load " + op + "'s contacts. Try again in a moment.", 4000); return; }
+      savePrefs(); drawOp(); hideCard();
+      if (range) setTime("custom", range); // the address bar's link follows
+      render(); flyHome();
+      toast("Showing " + op + "'s contacts");
+    });
   }
 
   // ── filters ──
@@ -313,7 +349,7 @@
     return d(r.from, md) + y1 + " – " + d(r.to, md) + (y1 && !y ? ", " + r.to.slice(0, 4) : y);
   }
   function rangeQuery(r) {
-    return "?day=" + r.from + (r.to !== r.from ? "&to=" + r.to : "") + (r.tz !== HOME_TZ ? "&tz=" + r.tz : "");
+    return "?day=" + r.from + (r.to !== r.from ? "&to=" + r.to : "") + (r.tz !== HOME_TZ ? "&tz=" + r.tz : "") + (prefs.op !== HOME_OP ? "&op=" + prefs.op.toLowerCase() : "");
   }
   // The address bar follows the picked day, so copying it or reloading works too.
   function setTime(t, r) {
@@ -323,7 +359,7 @@
   function shareRange() {
     var url = location.origin + location.pathname + rangeQuery(range);
     if (navigator.share && matchMedia("(pointer: coarse)").matches) {
-      navigator.share({ title: "K1KFX Globe", text: "K1KFX radio contacts, " + rangeLabel(range), url: url })
+      navigator.share({ title: prefs.op + " Globe", text: prefs.op + " radio contacts, " + rangeLabel(range), url: url })
         .catch(function (e) { if (!e || e.name !== "AbortError") copyLink(url); });
     } else copyLink(url);
   }
@@ -336,6 +372,8 @@
     var p = new URLSearchParams(location.search), r = makeRange(p.get("day"), p.get("to"), p.get("tz") || HOME_TZ);
     if (!r) return;
     shared = true; range = r;
+    var op = String(p.get("op") || "").toUpperCase();
+    prefs.op = LOGS[op] ? op : HOME_OP;
     Object.assign(prefs, { bandsOff: [], modesOff: [], usa: true, dx: true, showLog: true, time: "custom" });
   })();
 
@@ -369,7 +407,7 @@
   function buildPool() {
     var withLog = prefs.showLog || !live.on;
     var list = withLog ? hist.slice() : [];
-    var lq = live.qsos.filter(onHF);
+    var lq = myLive().filter(onHF);
     list = list.concat(withLog ? lq.filter(function (q) { return !inLog(q); }) : lq);
     return list;
   }
@@ -539,7 +577,7 @@
       (far ? tile(esc(far.c) + "<small>" + esc(far.co || "") + "</small>", "Farthest contact", true) : "");
     var upd = meta && meta.updated ? new Date(meta.updated) : null;
     $("#foot").innerHTML = (upd ? "Log updated " + upd.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "No log uploaded yet") +
-      (live.qsos.length ? " · " + live.qsos.length + " live on this device" : "") +
+      (myLive().length ? " · " + myLive().length + " live on this device" : "") +
       ' · <a href="https://iu2vwk.com/wkreporter/" target="_blank" rel="noopener">style after WK Reporter</a>';
   }
 
@@ -781,7 +819,7 @@
 
   // ── menu ──
   function drawMenu() {
-    var lq = live.qsos.slice().reverse();
+    var lq = myLive().reverse(), ops = Object.keys(LOGS).filter(function (o) { return ready[o] || o === prefs.op; });
     $("#menu").innerHTML =
       '<button data-act="live">Live mode <span class="val">' + (live.on ? "ON" : "off") + "</span></button>" +
       (live.on ? '<button data-act="showlog">Show my logbook too <span class="val">' + (prefs.showLog ? "yes" : "no") + "</span></button>" : "") +
@@ -795,7 +833,9 @@
       }).join("") : '<div class="none">None yet. Turn on Live mode and tap + Contact.</div>') + "</div>" +
       (lq.length ? '<button data-act="export">Download live contacts <span class="val">ADIF</span></button>' +
         '<button data-act="clearlive">Clear live contacts <span class="val">' + lq.length + "</span></button>" : "") +
-      "";
+      (ops.length > 1 ? '<hr><div class="head">Contacts from</div><div class="ops">' + ops.map(function (o) {
+        return '<button class="chip' + (o === prefs.op ? " on" : "") + '" data-op="' + o + '" aria-pressed="' + (o === prefs.op) + '">' + o + "</button>";
+      }).join("") + "</div>" : "");
   }
   function toggleMenu(open) {
     var m = $("#menu");
@@ -810,6 +850,7 @@
     var b = e.target.closest("button");
     if (!b) return;
     var act = b.dataset.act;
+    if (b.dataset.op) { toggleMenu(false); setOp(b.dataset.op); return; }
     if (b.dataset.del) {
       if (!confirm("Remove this live contact?")) return;
       live.qsos = live.qsos.filter(function (q) { return q.id !== b.dataset.del; });
@@ -822,8 +863,8 @@
     else if (act === "home") { toggleMenu(false); flyHome(); return; }
     else if (act === "refresh") { toggleMenu(false); refresh(true); return; }
     else if (act === "clearlive") {
-      if (!confirm("Remove all " + live.qsos.length + " live contacts from this device? Your uploaded log is not affected.")) return;
-      live.qsos = []; saveLive(); render();
+      if (!confirm("Remove all " + myLive().length + " live contacts from this device? Your uploaded log is not affected.")) return;
+      live.qsos = live.qsos.filter(function (q) { return !mine(q); }); saveLive(); render();
     }
     drawMenu();
   });
@@ -831,16 +872,16 @@
   function exportLive() {
     function f(name, v) { v = v == null ? "" : String(v); if (!v) return ""; return "<" + name + ":" + new TextEncoder().encode(v).length + ">" + v + " "; }
     var MODES = { FT4: ["MFSK", "FT4"], FreeDV: ["DIGITALVOICE", "FREEDV"], JS8: ["MFSK", "JS8"] };
-    var body = live.qsos.map(function (q) {
+    var body = myLive().map(function (q) {
       var mm = MODES[q.m] || [q.m, ""];
       return f("CALL", q.c) + f("QSO_DATE", q.t.slice(0, 10).replace(/-/g, "")) + f("TIME_ON", q.t.slice(11, 19).replace(/:/g, "")) +
         f("BAND", q.b) + f("MODE", mm[0]) + f("SUBMODE", mm[1]) + f("GRIDSQUARE", q.g) + f("STATE", q.st) + f("DXCC", q.d) +
-        f("MY_GRIDSQUARE", q.mg) + f("STATION_CALLSIGN", "K1KFX") + "<EOR>";
+        f("MY_GRIDSQUARE", q.mg) + f("STATION_CALLSIGN", prefs.op) + "<EOR>";
     }).join("\n");
     var text = "K1KFX Globe live contacts\n<ADIF_VER:5>3.1.5 <PROGRAMID:16>K1KFX Globe live <EOH>\n" + body + "\n";
     var a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
-    a.download = "k1kfx-live-" + new Date().toISOString().slice(0, 10) + ".adi";
+    a.download = prefs.op.toLowerCase() + "-live-" + new Date().toISOString().slice(0, 10) + ".adi";
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 3000);
   }
@@ -966,7 +1007,7 @@
       msg.className = "msg";
       if (!loc) { msg.textContent = "Couldn't work out where " + call + " is. Check the callsign and try again."; $("#addGo").disabled = false; return; }
       var q = {
-        id: "L" + Date.now().toString(36), live: true, c: call, t: new Date().toISOString().slice(0, 19) + "Z", b: addBand, m: addMode,
+        id: "L" + Date.now().toString(36), live: true, op: prefs.op, c: call, t: new Date().toISOString().slice(0, 19) + "Z", b: addBand, m: addMode,
         la: loc.lat, lo: loc.lon, g: loc.grid || undefined, q: loc.how, st: loc.st || undefined, d: loc.dxcc || undefined, co: loc.country || undefined,
         usa: loc.dxcc ? G.isUSA(loc.dxcc) : false, ml: [live.me.lat, live.me.lon], mg: live.me.grid ? live.me.grid.slice(0, 4) : undefined
       };
@@ -1036,7 +1077,7 @@
   }
 
   function badgesFor(q) {
-    var all = hist.concat(live.qsos);
+    var all = hist.concat(myLive());
     var dayStart = since("today");
     var today = all.filter(function (x) { return Date.parse(x.t) >= dayStart; });
     var b = [];
@@ -1193,6 +1234,7 @@
   $("#liveBtn").classList.toggle("on", live.on);
   $("#liveBtn").setAttribute("aria-pressed", live.on ? "true" : "false");
   $("#livebar").hidden = !live.on;
+  drawOp(); findOthers();
   applyView();
   world.pointOfView({ altitude: wholeAlt() }, 0);
   drawWhere();
@@ -1200,7 +1242,13 @@
   render();
   // LIVE left on from another day: yesterday's park is not where we are now.
   if (live.on && meStale() && !shared) useGps(true);
-  Promise.all([loadLog(), Promise.race([landReady, new Promise(function (r) { setTimeout(r, 2500); })])]).then(function () {
+  // If this device's choice can't be loaded, show K1KFX rather than an empty globe.
+  var first = loadLog().then(function (ok) {
+    if (ok !== null || prefs.op === HOME_OP) return ok;
+    prefs.op = HOME_OP; drawOp();
+    return loadLog();
+  });
+  Promise.all([first, Promise.race([landReady, new Promise(function (r) { setTimeout(r, 2500); })])]).then(function () {
     render();
     if (live.on && live.me && !shared) flyHome();
     else if (hist.length) { var last = (shared && shown[shown.length - 1]) || hist[hist.length - 1]; if (last.ml) world.pointOfView({ lat: last.ml[0] - 6, lng: last.ml[1] + 32, altitude: wholeAlt() }, 2000); }

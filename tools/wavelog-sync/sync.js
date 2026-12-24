@@ -17,6 +17,9 @@
 //   WAVELOG_TOKEN=wl2_...        v2 token with the qso:read scope only
 //   GITHUB_TOKEN=github_pat_...  fine-grained, jeremydsmith/k1kfx.com only, Contents: read and write
 // Optional:
+//   WAVELOG_TOKEN_SAMUEL=wl2_...  same kind of token from KG0ANE's own Wavelog account: his
+//                    contacts go to logs/kg0ane.json, for the globe's "Contacts from" switch.
+//                    A separate step after K1KFX's, so neither can hold up or change the other
 //   GITHUB_REPO=jeremydsmith/k1kfx.com
 //   FORCE=1          publish fixes and deletions now, even with no new contacts; also
 //                    looks up again the stations that only got a rough (state or country) pin
@@ -31,9 +34,10 @@ const S = require(path.join(__dirname, "summary.js"));
 
 const ME = "K1KFX";
 const envFile = process.argv[2] || path.join(os.homedir(), ".k1kfx-sync.env");
-const cfg = Object.assign({}, readEnv(envFile), pick(process.env, ["WAVELOG_URL", "WAVELOG_TOKEN", "GITHUB_TOKEN", "GITHUB_REPO", "ALLOW_SHRINK", "FORCE", "DRY_RUN", "LOCAL_QSOS"]));
+const cfg = Object.assign({}, readEnv(envFile), pick(process.env, ["WAVELOG_URL", "WAVELOG_TOKEN", "WAVELOG_TOKEN_SAMUEL", "GITHUB_TOKEN", "GITHUB_REPO", "ALLOW_SHRINK", "FORCE", "DRY_RUN", "LOCAL_QSOS"]));
 const REPO = cfg.GITHUB_REPO || "jeremydsmith/k1kfx.com";
 const QPATH = "logs/qsos.json", SPATH = "log/summary.json";
+const OTHERS = [{ call: "KG0ANE", token: "WAVELOG_TOKEN_SAMUEL", path: "logs/kg0ane.json" }];
 const FORCE = cfg.FORCE === "1", ALLOW_SHRINK = cfg.ALLOW_SHRINK === "1"; // "0" means off
 
 function readEnv(f) {
@@ -58,8 +62,8 @@ async function timed(url, opts = {}, ms = 20000) {
 }
 
 // ── Wavelog: all QSOs as ADIF, page by page (ascending id) ──
-async function wavelogAdif() {
-  const base = need("WAVELOG_URL").replace(/\/+$/, ""), token = need("WAVELOG_TOKEN");
+async function wavelogAdif(key = "WAVELOG_TOKEN") {
+  const base = need("WAVELOG_URL").replace(/\/+$/, ""), token = need(key);
   let since = 0, pages = [];
   for (let guard = 0; guard < 200; guard++) {
     const url = base + "/index.php/api/v2/qso?format=adif&per_page=5000&since_id=" + since;
@@ -78,9 +82,10 @@ async function wavelogAdif() {
 const gh = (p, opts = {}) => timed("https://api.github.com/repos/" + REPO + p, Object.assign({}, opts, {
   headers: Object.assign({ Authorization: "Bearer " + need("GITHUB_TOKEN"), Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "k1kfx-wavelog-sync" }, opts.headers || {})
 }));
-async function readCurrent() {
+async function readCurrent(file = QPATH) {
+  if (cfg.LOCAL_QSOS && file !== QPATH) return { json: { parks: {}, qsos: [] }, sha: null };
   if (cfg.LOCAL_QSOS) return { json: JSON.parse(fs.readFileSync(cfg.LOCAL_QSOS, "utf8")), sha: null };
-  const r = await gh("/contents/" + QPATH);
+  const r = await gh("/contents/" + file);
   if (r.status === 404) return { json: { parks: {}, qsos: [] }, sha: null };
   if (!r.ok) throw new Error("GitHub read " + r.status);
   const j = await r.json();
@@ -119,7 +124,7 @@ async function parkNames(refs, old) {
 // that landed meanwhile makes this run fail, and the next run starts again from the new state.
 async function writeFiles(files, message) {
   if (cfg.DRY_RUN) {
-    files.forEach((f, i) => { const out = i ? cfg.DRY_RUN.replace(/(\.json)?$/, ".summary.json") : cfg.DRY_RUN; fs.writeFileSync(out, f.text); log("dry run: wrote", out); });
+    files.forEach((f, i) => { const out = f.path !== QPATH && f.path !== SPATH ? cfg.DRY_RUN.replace(/(\.json)?$/, "." + path.basename(f.path)) : i ? cfg.DRY_RUN.replace(/(\.json)?$/, ".summary.json") : cfg.DRY_RUN; fs.writeFileSync(out, f.text); log("dry run: wrote", out); });
     return;
   }
   const who = { name: "K1KFX log sync", email: "280459966+jeremydalesmith-websites@users.noreply.github.com", date: new Date().toISOString() };
@@ -258,4 +263,52 @@ async function main() {
   log(msg, "| reused", reused, "known places");
 }
 
-main().catch(e => { log("ERROR", e.message); process.exit(1); });
+// ── another operator's log, into a file of its own (never K1KFX's log or summary) ──
+async function syncOther(o) {
+  if (!cfg[o.token]) return;
+  const fresh = [], seen = new Set();
+  let records = 0, notHF = 0, notThem = 0;
+  for (const text of await wavelogAdif(o.token)) {
+    for (const r of A.parseAdif(text).records) {
+      records++;
+      // Only contacts that plainly say they are theirs.
+      if (!G.callsMatch(String(r.station_callsign || r.operator || "").toUpperCase(), o.call)) { notThem++; continue; }
+      const q = A.normalise(r, "Wavelog");
+      if (!q) continue;
+      if (!A.onHF(q)) { notHF++; continue; }
+      if (seen.has(contactKey(q))) continue;
+      seen.add(contactKey(q));
+      fresh.push(q);
+    }
+  }
+  log(o.call + ":", records, "records,", fresh.length, "HF contacts", notHF ? "(" + notHF + " not HF)" : "", notThem ? "(" + notThem + " other stations)" : "");
+  const cur = (await readCurrent(o.path)).json, old = cur.qsos || [];
+  if (!fresh.length && !old.length) return;
+  if (!ALLOW_SHRINK && (!fresh.length || old.length - fresh.length > 5)) throw new Error("Wavelog has " + fresh.length + " contacts but the globe has " + old.length + "; leaving it alone");
+  const had = new Map(old.map(q => [contactKey(q), q]));
+  const newOnes = fresh.filter(q => !had.has(contactKey(q))).length;
+  if (!newOnes && !FORCE) { log(o.call + ": no new contacts"); return; }
+  for (const q of fresh) {
+    const was = had.get(contactKey(q));
+    if (was && !q.st && was.st && !G.atSea(q.c)) q.st = was.st;
+    if (q.st && [291, 6, 110].includes(q.d) && !G.stateCentre(q.st, q.d)) delete q.st;
+  }
+  const parks = Object.assign({}, cur.parks || {});
+  await A.locate(fresh, { parks, qrz: callook, parkLookup: parkGrid });
+  for (const q of fresh) { // a missing US state, as in main()
+    if (q.st || !q.usa || q.c.indexOf("/") >= 0 || G.atSea(q.c)) continue;
+    const r = await callook(q.c), sc = r && r.state && G.stateCentre(r.state, q.d);
+    if (sc && !(q.g && G.distKm([sc.lat, sc.lon], G.gridToLatLon(q.g)) > 900)) q.st = r.state;
+  }
+  fresh.sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : 0);
+  const msg = "Log: sync " + o.call + " from Wavelog (" + fresh.length + " contacts, " + newOnes + " new)";
+  await writeFiles([{ path: o.path, text: JSON.stringify(A.buildFile(fresh, parks)) }], msg);
+  log(msg);
+}
+
+(async () => {
+  try { await main(); } catch (e) { log("ERROR", e.message); process.exitCode = 1; }
+  for (const o of OTHERS) {
+    try { await syncOther(o); } catch (e) { log(o.call, "ERROR", e.message); process.exitCode = 1; }
+  }
+})();
