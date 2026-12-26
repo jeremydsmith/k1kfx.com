@@ -1,9 +1,9 @@
 {
  "about": "Amateur radio log of K1KFX (Jeremy, Lincoln, Nebraska): Parks on the Air outings and contacts from home, HF only. Distances are miles from where K1KFX was. Dates are US Central time; times are UTC. An outing is a day with park contacts. Every contact: https://k1kfx.com/logs/qsos.json (keys: c call, t UTC time, b band, m mode, co country, st US state, p K1KFX's park, pp the other station's park, km distance in km). pota_credit counts a station once per park, band and mode group per UTC day, as POTA does. Pages: https://k1kfx.com/log/ and https://k1kfx.com/globe/",
- "updated": "2026-12-26T02:30:03.300Z",
+ "updated": "2026-12-26T02:40:03.437Z",
  "totals": {
-  "contacts": 626,
-  "countries": 51,
+  "contacts": 627,
+  "countries": 52,
   "us_states": 47,
   "parks_activated": 11,
   "park_outings": 8,
@@ -371,6 +371,15 @@
    "country": "Chad",
    "miles": 6765,
    "from_park": "US-3493 Nine Mile Prairie National Historical Park",
+   "first_time_country": true
+  },
+  {
+   "call": "W1AW/5NM",
+   "time_utc": "2026-12-26T02:38:13Z",
+   "band": "20m",
+   "mode": "FT8",
+   "country": "Nigeria",
+   "miles": 6557,
    "first_time_country": true
   },
   {
@@ -840,6 +849,15 @@
    "country": "Chad",
    "miles": 6765,
    "from_park": "US-3493 Nine Mile Prairie National Historical Park",
+   "first_time_country": true
+  },
+  {
+   "call": "W1AW/5NM",
+   "time_utc": "2026-12-26T02:38:13Z",
+   "band": "20m",
+   "mode": "FT8",
+   "country": "Nigeria",
+   "miles": 6557,
    "first_time_country": true
   },
   {
@@ -1698,6 +1716,15 @@
    "mode": "FT8",
    "country": "Algeria",
    "miles": 5090,
+   "first_time_country": true
+  },
+  {
+   "call": "W1AW/5NM",
+   "time_utc": "2026-12-26T02:38:13Z",
+   "band": "20m",
+   "mode": "FT8",
+   "country": "Nigeria",
+   "miles": 6557,
    "first_time_country": true
   }
  ],
