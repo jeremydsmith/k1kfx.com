@@ -398,11 +398,21 @@
     "8J1RL": "KC91sa"                   // Syowa (Japan)
   };
   function baseGrid(call) { return BASES[locationPart(call)] || ""; }
+  // A US call signing its call area and state: W1AW/7WY is W1AW in Wyoming, W1AW/5NM in New
+  // Mexico. Read as prefixes, 7WY is Algeria and 5NM is Nigeria, so this comes first. The digit
+  // must be the state's own call area, which leaves real foreign prefixes alone.
+  var AREA = { "0": "CO IA KS MN MO NE ND SD", "1": "CT ME MA NH RI VT", "2": "NJ NY", "3": "DE DC MD PA", "4": "AL FL GA KY NC SC TN VA",
+    "5": "AR LA MS NM OK TX", "6": "CA", "7": "AZ ID MT NV OR UT WA WY", "8": "MI OH WV", "9": "IL IN WI" };
+  function portableState(call) {
+    var m = /^([AKNW][A-Z]?\d[A-Z]{1,3})\/(\d)([A-Z]{2})$/.exec(String(call || "").toUpperCase().trim());
+    return m && (" " + AREA[m[2]] + " ").indexOf(" " + m[3] + " ") >= 0 ? m[3] : "";
+  }
   // Callsign → country entry {name, dxcc, lat, lon}, or null.
   function prefixLookup(call) {
     var c = locationPart(call);
     if (!c) return null;
     if (BASES[c]) return BY_NAME["Antarctica"];
+    if (portableState(call)) return entityByDxcc(291);
     var ru = russia(c);
     if (ru) return ru;
     // KC4 is an ordinary US prefix; only KC4AAA–KC4AAF and KC4US… are Antarctic bases.
@@ -433,7 +443,7 @@
     gridToLatLon: gridToLatLon, latLonToGrid: latLonToGrid, grid4: grid4, grid6: grid6, gridSize: gridSize, distKm: distKm, KM_PER_MI: KM_PER_MI,
     STATES: STATES, CA_PROV: CA_PROV, entities: BY_NAME,
     baseCall: baseCall, callsMatch: callsMatch, locationPart: locationPart,
-    prefixLookup: prefixLookup, baseGrid: baseGrid, entityByDxcc: entityByDxcc, atSea: atSea, isUSA: isUSA, stateCentre: stateCentre
+    prefixLookup: prefixLookup, baseGrid: baseGrid, portableState: portableState, entityByDxcc: entityByDxcc, atSea: atSea, isUSA: isUSA, stateCentre: stateCentre
   };
   root.K1Geo = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

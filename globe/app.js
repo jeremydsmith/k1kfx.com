@@ -1031,6 +1031,9 @@
       if (!ll) return null;
       return Object.assign({ lat: ll[0], lon: ll[1], grid: g, how: how, dxcc: ent && ent.dxcc, country: ent && ent.name }, extra || {});
     }
+    // W1AW/7WY says its own state; a lookup would find W1AW's home in Connecticut.
+    var here = G.portableState && G.portableState(call), hs = here && G.stateCentre(here, 291);
+    if (hs) return Promise.resolve({ lat: hs.lat, lon: hs.lon, how: "state", st: here, dxcc: 291, country: "United States" });
     // A known Antarctic base: its own grid, not McMurdo (and not Germany for DP1POL).
     if (G.baseGrid && G.baseGrid(where)) return Promise.resolve(fromGrid(G.baseGrid(where), "grid"));
     var qrzP = Promise.resolve(null), callookP = Promise.resolve(null);

@@ -172,6 +172,9 @@
     // At sea or in the air: no state or country (ADIF DXCC 0), and the portable rule below
     // must not throw away the ship's grid.
     if (G.atSea(q.c)) { delete q.st; delete q.d; }
+    // W1AW/7WY: the call itself says Wyoming, whatever country the logger made of "7WY".
+    var here = G.portableState && G.portableState(q.c);
+    if (here) { q.st = here; q.d = 291; }
     // JJ00 is 0°,0° in the Gulf of Guinea: a logbook's "no position", never a real station.
     if (G.grid4(q.g) === "JJ00") delete q.g;
     if (G.grid4(q.mg) === "JJ00") delete q.mg;
