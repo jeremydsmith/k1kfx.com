@@ -1,6 +1,6 @@
 {
  "about": "Amateur radio log of K1KFX (Jeremy, Lincoln, Nebraska): Parks on the Air outings and contacts from home, HF only. Distances are miles from where K1KFX was. Dates are US Central time; times are UTC. An outing is a day with park contacts. Every contact: https://k1kfx.com/logs/qsos.json (keys: c call, t UTC time, b band, m mode, co country, st US state, p K1KFX's park, pp the other station's park, km distance in km). pota_credit counts a station once per park, band and mode group per UTC day, as POTA does. Pages: https://k1kfx.com/log/ and https://k1kfx.com/globe/",
- "updated": "2026-12-26T03:17:58.609Z",
+ "updated": "2026-12-26T03:30:58.707Z",
  "totals": {
   "contacts": 629,
   "countries": 50,
@@ -360,7 +360,7 @@
    "band": "10m",
    "mode": "FT8",
    "country": "Falkland Islands",
-   "miles": 6772,
+   "miles": 6790,
    "first_time_country": true
   },
   {
@@ -820,7 +820,7 @@
    "band": "10m",
    "mode": "FT8",
    "country": "Falkland Islands",
-   "miles": 6772,
+   "miles": 6790,
    "first_time_country": true
   },
   {
@@ -1670,7 +1670,7 @@
    "band": "10m",
    "mode": "FT8",
    "country": "Falkland Islands",
-   "miles": 6772,
+   "miles": 6790,
    "first_time_country": true
   },
   {
@@ -2452,7 +2452,7 @@
    "weekday": "Saturday",
    "contacts": 36,
    "countries_outside_us": [],
-   "us_states": 18,
+   "us_states": 17,
    "first_time_countries": [],
    "first_time_states": [],
    "parks": [
