@@ -1,8 +1,8 @@
 {
  "about": "Amateur radio log of K1KFX (Jeremy, Lincoln, Nebraska): Parks on the Air outings and contacts from home, HF only. Distances are miles from where K1KFX was. Dates are US Central time; times are UTC. An outing is a day with park contacts. Every contact: https://k1kfx.com/logs/qsos.json (keys: c call, t UTC time, b band, m mode, co country, st US state, p K1KFX's park, pp the other station's park, km distance in km). pota_credit counts a station once per park, band and mode group per UTC day, as POTA does. Pages: https://k1kfx.com/log/ and https://k1kfx.com/globe/",
- "updated": "2026-12-24T19:00:02.850Z",
+ "updated": "2026-12-26T00:50:03.031Z",
  "totals": {
-  "contacts": 618,
+  "contacts": 619,
   "countries": 50,
   "us_states": 47,
   "parks_activated": 11,
@@ -1189,68 +1189,9 @@
    "miles": 1609,
    "from_park": "US-5651 Olive Creek Lake State Recreation Area",
    "their_park": "CU-0536"
-  },
-  {
-   "call": "4U1UN",
-   "time_utc": "2026-11-25T15:48:00Z",
-   "band": "20m",
-   "mode": "FT8",
-   "country": "United Nations Headquarters",
-   "miles": 1205,
-   "first_time_country": true
   }
  ],
  "first_time_last_30_days": [
-  {
-   "call": "4U1UN",
-   "time_utc": "2026-11-25T15:48:00Z",
-   "band": "20m",
-   "mode": "FT8",
-   "country": "United Nations Headquarters",
-   "miles": 1205,
-   "first_time_country": true
-  },
-  {
-   "call": "KM4QZN",
-   "time_utc": "2026-11-25T15:56:00Z",
-   "band": "20m",
-   "mode": "FT8",
-   "country": "United States",
-   "state": "ND",
-   "miles": 587,
-   "first_time_state": true
-  },
-  {
-   "call": "N1WI",
-   "time_utc": "2026-11-25T16:01:00Z",
-   "band": "20m",
-   "mode": "FT8",
-   "country": "United States",
-   "state": "CT",
-   "miles": 1225,
-   "first_time_state": true
-  },
-  {
-   "call": "KJ5DZV",
-   "time_utc": "2026-11-25T16:06:00Z",
-   "band": "20m",
-   "mode": "FT8",
-   "country": "United States",
-   "state": "LA",
-   "miles": 771,
-   "first_time_state": true
-  },
-  {
-   "call": "KB9YY",
-   "time_utc": "2026-11-25T20:21:00Z",
-   "band": "20m",
-   "mode": "SSB",
-   "country": "United States",
-   "state": "IL",
-   "miles": 390,
-   "from_park": "US-5652 Bluestem Lake State Recreation Area",
-   "first_time_state": true
-  },
   {
    "call": "W5USN",
    "time_utc": "2026-11-27T19:05:08Z",
